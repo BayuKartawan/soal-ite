@@ -236,9 +236,9 @@ const mcLayout = computed(() => {
 
 <style scoped>
 .f4-page {
-  /* F4 size: 215.9mm x 330.2mm */
+  /* F4 size: 215.9mm x 330mm */
   width: 215.9mm;
-  min-height: 330.2mm;
+  min-height: 330mm;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -260,7 +260,7 @@ const mcLayout = computed(() => {
 
 @media print {
   @page {
-    size: 215.9mm 330.2mm;
+    size: 215.9mm 330mm;
     margin: 0;
   }
   
@@ -290,9 +290,9 @@ const mcLayout = computed(() => {
   .f4-page {
     position: relative !important;
     width: 215.9mm !important;
-    height: 330.2mm !important;
+    height: 330mm !important;
     margin: 0 !important;
-    padding: 15mm !important;
+    padding: 8mm !important;
     box-shadow: none !important;
     border: none !important;
     transform: none !important;
