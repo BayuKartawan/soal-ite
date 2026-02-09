@@ -54,46 +54,46 @@ const mcLayout = computed(() => {
     <!-- Controls Panel -->
     <div class="w-full lg:w-96 space-y-6 print:hidden">
       <div class="mb-4">
-        <h1 class="text-3xl font-bold text-white mb-2">Lembar Jawaban</h1>
-        <p class="text-gray-400 text-sm">Generate lembar jawaban otomatis ukuran F4.</p>
+        <h1 class="text-3xl font-bold text-slate-900 dark:text-white mb-2">Lembar Jawaban</h1>
+        <p class="text-slate-500 dark:text-gray-400 text-sm">Generate lembar jawaban otomatis ukuran F4.</p>
       </div>
 
       <!-- Madrasah Identity -->
-      <div class="glass p-6 rounded-3xl border border-white/10 space-y-4">
-        <div class="flex items-center gap-2 text-indigo-400 font-bold text-xs uppercase tracking-widest mb-2">
+      <div class="glass p-6 rounded-3xl border border-slate-300 dark:border-white/10 space-y-4">
+        <div class="flex items-center gap-2 text-indigo-600 dark:text-indigo-400 font-bold text-xs uppercase tracking-widest mb-2">
           <School :size="16" />
           Identitas Madrasah
         </div>
         
         <div class="space-y-3">
           <div>
-            <label class="text-xs text-gray-500 font-medium ml-1">Nama Madrasah</label>
-            <input v-model="madrasahInfo.name" type="text" class="w-full bg-slate-900/50 border border-white/10 rounded-xl py-2 px-4 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+            <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Nama Madrasah</label>
+            <input v-model="madrasahInfo.name" type="text" class="w-full bg-slate-200 dark:bg-slate-900/50 border border-slate-300 dark:border-white/10 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
           </div>
           <div>
-            <label class="text-xs text-gray-500 font-medium ml-1">Alamat/Instansi</label>
-            <input v-model="madrasahInfo.address" type="text" class="w-full bg-slate-900/50 border border-white/10 rounded-xl py-2 px-4 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+            <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Alamat/Instansi</label>
+            <input v-model="madrasahInfo.address" type="text" class="w-full bg-slate-200 dark:bg-slate-900/50 border border-slate-300 dark:border-white/10 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
           </div>
           <div>
-            <label class="text-xs text-gray-500 font-medium ml-1">Nama Ujian</label>
-            <input v-model="madrasahInfo.examName" type="text" class="w-full bg-slate-900/50 border border-white/10 rounded-xl py-2 px-4 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+            <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Nama Ujian</label>
+            <input v-model="madrasahInfo.examName" type="text" class="w-full bg-slate-200 dark:bg-slate-900/50 border border-slate-300 dark:border-white/10 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
           </div>
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label class="text-xs text-gray-500 font-medium ml-1">Mata Pelajaran</label>
-              <input v-model="madrasahInfo.subject" type="text" class="w-full bg-slate-900/50 border border-white/10 rounded-xl py-2 px-4 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+              <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Mata Pelajaran</label>
+              <input v-model="madrasahInfo.subject" type="text" class="w-full bg-slate-200 dark:bg-slate-900/50 border border-slate-300 dark:border-white/10 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
             </div>
             <div>
-              <label class="text-xs text-gray-500 font-medium ml-1">Tahun Ajaran</label>
-              <input v-model="madrasahInfo.academicYear" type="text" class="w-full bg-slate-900/50 border border-white/10 rounded-xl py-2 px-4 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+              <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Tahun Ajaran</label>
+              <input v-model="madrasahInfo.academicYear" type="text" class="w-full bg-slate-200 dark:bg-slate-900/50 border border-slate-300 dark:border-white/10 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
             </div>
           </div>
         </div>
       </div>
 
       <!-- Configuration -->
-      <div class="glass p-6 rounded-3xl border border-white/10 space-y-4">
-        <div class="flex items-center gap-2 text-indigo-400 font-bold text-xs uppercase tracking-widest mb-2">
+      <div class="glass p-6 rounded-3xl border border-slate-300 dark:border-white/10 space-y-4">
+        <div class="flex items-center gap-2 text-indigo-600 dark:text-indigo-400 font-bold text-xs uppercase tracking-widest mb-2">
           <ListChecks :size="16" />
           Konfigurasi Soal
         </div>
@@ -101,23 +101,23 @@ const mcLayout = computed(() => {
         <div class="space-y-4">
           <div>
             <div class="flex justify-between items-center mb-1">
-              <label class="text-xs text-gray-500 font-medium ml-1">Jumlah Pilihan Ganda</label>
-              <span class="text-xs font-bold text-indigo-400">{{ config.mcCount }}</span>
+              <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Jumlah Pilihan Ganda</label>
+              <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400">{{ config.mcCount }}</span>
             </div>
-            <input v-model.number="config.mcCount" type="range" min="0" max="40" step="1" class="w-full h-1.5 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-indigo-500" />
+            <input v-model.number="config.mcCount" type="range" min="0" max="40" step="1" class="w-full h-1.5 bg-slate-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer accent-indigo-500" />
           </div>
 
           <div>
             <div class="flex justify-between items-center mb-1">
-              <label class="text-xs text-gray-500 font-medium ml-1">Jumlah Essay</label>
-              <span class="text-xs font-bold text-indigo-400">{{ config.essayCount }}</span>
+              <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Jumlah Essay</label>
+              <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400">{{ config.essayCount }}</span>
             </div>
-            <input v-model.number="config.essayCount" type="range" min="0" max="10" step="1" class="w-full h-1.5 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-indigo-500" />
+            <input v-model.number="config.essayCount" type="range" min="0" max="10" step="1" class="w-full h-1.5 bg-slate-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer accent-indigo-500" />
           </div>
 
           <div>
-            <label class="text-xs text-gray-500 font-medium ml-1">Opsi Jawaban</label>
-            <select v-model="config.optionsPerQuestion" class="w-full bg-slate-900/50 border border-white/10 rounded-xl py-2 px-4 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50">
+            <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Opsi Jawaban</label>
+            <select v-model="config.optionsPerQuestion" class="w-full bg-slate-200 dark:bg-slate-900/50 border border-slate-300 dark:border-white/10 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50">
               <option :value="3">A, B, C (3 Opsi)</option>
               <option :value="4">A, B, C, D (4 Opsi)</option>
               <option :value="5">A, B, C, D, E (5 Opsi)</option>

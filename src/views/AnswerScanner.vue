@@ -132,8 +132,8 @@ const deleteHistory = (id) => {
   <div class="space-y-8 animate-in fade-in duration-500 pb-20">
     <div class="flex items-center justify-between">
       <div>
-        <h1 class="text-3xl font-bold text-white mb-2">Rekap Jawaban AI</h1>
-        <p class="text-gray-400">Scan lembar jawaban siswa dan koreksi otomatis menggunakan kecerdasan buatan.</p>
+        <h1 class="text-3xl font-bold text-slate-900 dark:text-white mb-2">Rekap Jawaban AI</h1>
+        <p class="text-slate-500 dark:text-gray-400">Scan lembar jawaban siswa dan koreksi otomatis menggunakan kecerdasan buatan.</p>
       </div>
       <div class="hidden md:block">
         <FileSearch :size="48" class="text-indigo-500 opacity-20" />
@@ -143,19 +143,19 @@ const deleteHistory = (id) => {
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
       <!-- Input Panel -->
       <div class="lg:col-span-1 space-y-6">
-        <div class="glass p-6 rounded-3xl border border-white/10 space-y-6">
+        <div class="glass p-6 rounded-3xl border border-slate-300 dark:border-white/10 space-y-6">
           <div class="space-y-4">
-            <label class="text-xs font-bold text-gray-400 uppercase tracking-widest block">1. Kunci Jawaban (Opsional)</label>
+            <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest block">1. Kunci Jawaban (Opsional)</label>
             <textarea 
                 v-model="answerKey"
                 placeholder="Misal: 1.A, 2.B, 3.C, 4.D, 5.E..."
-                class="w-full bg-slate-900 border border-white/5 rounded-xl py-3 px-4 text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all h-32 text-sm"
+                class="w-full bg-slate-200 dark:bg-slate-900 border border-slate-300 dark:border-white/5 rounded-xl py-3 px-4 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all h-32 text-sm"
             ></textarea>
-            <p class="text-[10px] text-gray-500 italic">Masukkan kunci jawaban untuk mendapatkan skor otomatis.</p>
+            <p class="text-[10px] text-slate-500 dark:text-gray-500 italic">Masukkan kunci jawaban untuk mendapatkan skor otomatis.</p>
           </div>
 
           <div class="space-y-4">
-            <label class="text-xs font-bold text-gray-400 uppercase tracking-widest block">2. Ambil / Upload Gambar</label>
+            <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest block">2. Ambil / Upload Gambar</label>
             
             <div v-if="!imagePreview" class="relative group">
                 <input 
@@ -165,19 +165,19 @@ const deleteHistory = (id) => {
                     @change="handleFileUpload" 
                     class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
                 />
-                <div class="aspect-[3/4] rounded-2xl border-2 border-dashed border-white/10 flex flex-col items-center justify-center gap-4 group-hover:border-indigo-500/50 transition-all bg-white/5">
-                    <div class="w-16 h-16 bg-indigo-500/10 rounded-full flex items-center justify-center text-indigo-400 group-hover:scale-110 transition-transform">
+                <div class="aspect-[3/4] rounded-2xl border-2 border-dashed border-slate-400 dark:border-white/10 flex flex-col items-center justify-center gap-4 group-hover:border-indigo-500/50 transition-all bg-slate-200 dark:bg-white/5">
+                    <div class="w-16 h-16 bg-indigo-500/10 rounded-full flex items-center justify-center text-indigo-500 dark:text-indigo-400 group-hover:scale-110 transition-transform">
                         <Camera :size="32" />
                     </div>
                     <div class="text-center">
-                        <p class="text-white font-medium">Klik untuk Scan</p>
-                        <p class="text-xs text-gray-500">Ambil foto atau upload gambar</p>
+                        <p class="text-slate-900 dark:text-white font-medium">Klik untuk Scan</p>
+                        <p class="text-xs text-slate-500 dark:text-gray-500">Ambil foto atau upload gambar</p>
                     </div>
                 </div>
             </div>
 
             <div v-else class="relative group">
-                <img :src="imagePreview" class="w-full aspect-[3/4] object-cover rounded-2xl border border-white/10" />
+                <img :src="imagePreview" class="w-full aspect-[3/4] object-cover rounded-2xl border border-slate-300 dark:border-white/10" />
                 <button 
                     @click="reset" 
                     class="absolute top-4 right-4 p-2 bg-red-500/80 hover:bg-red-500 text-white rounded-xl shadow-lg transition-colors"
@@ -201,57 +201,57 @@ const deleteHistory = (id) => {
 
       <!-- Result Panel -->
       <div class="lg:col-span-2 space-y-6">
-        <div v-if="!results && !loading" class="h-full min-h-[400px] glass rounded-3xl border border-dashed border-white/10 flex flex-col items-center justify-center p-12 text-center">
-          <div class="w-20 h-20 bg-white/5 rounded-full flex items-center justify-center mb-6">
-            <ClipboardList :size="32" class="text-gray-600" />
+        <div v-if="!results && !loading" class="h-full min-h-[400px] glass rounded-3xl border border-dashed border-slate-400 dark:border-white/10 flex flex-col items-center justify-center p-12 text-center">
+          <div class="w-20 h-20 bg-slate-200 dark:bg-white/5 rounded-full flex items-center justify-center mb-6">
+            <ClipboardList :size="32" class="text-slate-400 dark:text-gray-600" />
           </div>
-          <h3 class="text-xl font-bold text-white mb-2">Siap untuk memproses</h3>
-          <p class="text-gray-500 max-w-sm">Upload foto lembar jawaban siswa untuk mulai melakukan rekap data otomatis dengan AI.</p>
+          <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">Siap untuk memproses</h3>
+          <p class="text-slate-500 dark:text-gray-500 max-w-sm">Upload foto lembar jawaban siswa untuk mulai melakukan rekap data otomatis dengan AI.</p>
         </div>
 
-        <div v-if="loading" class="h-full min-h-[400px] glass rounded-3xl border border-white/10 flex flex-col items-center justify-center p-12 text-center">
+        <div v-if="loading" class="h-full min-h-[400px] glass rounded-3xl border border-slate-300 dark:border-white/10 flex flex-col items-center justify-center p-12 text-center">
           <div class="relative w-24 h-24 mb-8">
             <div class="absolute inset-0 rounded-full border-4 border-indigo-500/20"></div>
             <div class="absolute inset-0 rounded-full border-4 border-indigo-500 border-t-transparent animate-spin"></div>
-            <div class="absolute inset-4 rounded-full bg-indigo-500/10 flex items-center justify-center text-indigo-400">
+            <div class="absolute inset-4 rounded-full bg-indigo-500/10 flex items-center justify-center text-indigo-500 dark:text-indigo-400">
                <Sparkles :size="32" class="animate-pulse" />
             </div>
           </div>
-          <h3 class="text-xl font-bold text-white mb-2">AI sedang menganalisis gambar...</h3>
-          <p class="text-gray-500">Mengekstrak teks, mengenali jawaban, dan menghitung skor.</p>
+          <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">AI sedang menganalisis gambar...</h3>
+          <p class="text-slate-500 dark:text-gray-500">Mengekstrak teks, mengenali jawaban, dan menghitung skor.</p>
         </div>
 
         <div v-if="results && !loading" class="space-y-6 animate-in slide-in-from-bottom duration-500">
           <!-- Summary Card -->
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div class="glass p-6 rounded-3xl border border-white/10 bg-indigo-500/5">
+            <div class="glass p-6 rounded-3xl border border-slate-300 dark:border-white/10 bg-indigo-500/5">
                 <div class="flex items-center gap-3 mb-4">
-                    <div class="p-2 bg-indigo-500/10 rounded-lg text-indigo-400">
+                    <div class="p-2 bg-indigo-500/10 rounded-lg text-indigo-600 dark:text-indigo-400">
                         <User :size="20" />
                     </div>
-                    <span class="text-xs font-bold text-gray-400 uppercase tracking-widest">Siswa</span>
+                    <span class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Siswa</span>
                 </div>
-                <h4 class="text-lg font-bold text-white">{{ results.siswa.nama }}</h4>
-                <p class="text-sm text-gray-500">{{ results.siswa.nomor || 'No. Peserta -' }}</p>
+                <h4 class="text-lg font-bold text-slate-900 dark:text-white">{{ results.siswa.nama }}</h4>
+                <p class="text-sm text-slate-500 dark:text-gray-500">{{ results.siswa.nomor || 'No. Peserta -' }}</p>
             </div>
-            <div class="glass p-6 rounded-3xl border border-white/10">
+            <div class="glass p-6 rounded-3xl border border-slate-300 dark:border-white/10">
                 <div class="flex items-center gap-3 mb-4">
-                    <div class="p-2 bg-violet-500/10 rounded-lg text-violet-400">
+                    <div class="p-2 bg-violet-500/10 rounded-lg text-violet-500 dark:text-violet-400">
                         <BookOpen :size="20" />
                     </div>
-                    <span class="text-xs font-bold text-gray-400 uppercase tracking-widest">Mata Pelajaran</span>
+                    <span class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Mata Pelajaran</span>
                 </div>
-                <h4 class="text-lg font-bold text-white">{{ results.siswa.mapel }}</h4>
+                <h4 class="text-lg font-bold text-slate-900 dark:text-white">{{ results.siswa.mapel }}</h4>
             </div>
-            <div class="glass p-6 rounded-3xl border border-white/10 bg-green-500/5 relative overflow-hidden">
+            <div class="glass p-6 rounded-3xl border border-slate-300 dark:border-white/10 bg-green-500/5 relative overflow-hidden">
                 <div class="flex items-center gap-3 mb-4">
-                    <div class="p-2 bg-green-500/10 rounded-lg text-green-400">
+                    <div class="p-2 bg-green-500/10 rounded-lg text-green-500 dark:text-green-400">
                         <CheckCircle2 :size="20" />
                     </div>
-                    <span class="text-xs font-bold text-gray-400 uppercase tracking-widest">Skor Akhir</span>
+                    <span class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Skor Akhir</span>
                 </div>
-                <h4 class="text-4xl font-black text-white">{{ results.ringkasan.nilai_persentase }}%</h4>
-                <p class="text-xs text-green-500 font-medium mt-1">{{ results.ringkasan.benar }} Benar dari {{ results.ringkasan.total_soal }} Soal</p>
+                <h4 class="text-4xl font-black text-slate-900 dark:text-white">{{ results.ringkasan.nilai_persentase }}%</h4>
+                <p class="text-xs text-green-600 dark:text-green-500 font-medium mt-1">{{ results.ringkasan.benar }} Benar dari {{ results.ringkasan.total_soal }} Soal</p>
                 <div class="absolute -right-4 -bottom-4 opacity-10">
                     <CheckCircle2 :size="80" class="text-green-500" />
                 </div>
@@ -259,30 +259,30 @@ const deleteHistory = (id) => {
           </div>
 
           <!-- Detail Table -->
-          <div class="glass rounded-3xl border border-white/10 overflow-hidden">
-            <div class="p-6 border-b border-white/5 flex items-center justify-between">
-                <h3 class="font-bold text-white flex items-center gap-2">
-                    <ClipboardList :size="20" class="text-indigo-400" />
+          <div class="glass rounded-3xl border border-slate-300 dark:border-white/10 overflow-hidden">
+            <div class="p-6 border-b border-slate-300 dark:border-white/5 flex items-center justify-between">
+                <h3 class="font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <ClipboardList :size="20" class="text-indigo-600 dark:text-indigo-400" />
                     Detail Koreksi
                 </h3>
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse">
                     <thead>
-                        <tr class="bg-white/5">
-                            <th class="p-4 text-xs font-bold text-gray-500 uppercase">No</th>
-                            <th class="p-4 text-xs font-bold text-gray-500 uppercase">Jawaban Siswa</th>
-                            <th class="p-4 text-xs font-bold text-gray-500 uppercase">Kunci</th>
-                            <th class="p-4 text-xs font-bold text-gray-500 uppercase">Status</th>
+                        <tr class="bg-slate-200 dark:bg-white/5">
+                            <th class="p-4 text-xs font-bold text-slate-500 dark:text-gray-500 uppercase">No</th>
+                            <th class="p-4 text-xs font-bold text-slate-500 dark:text-gray-500 uppercase">Jawaban Siswa</th>
+                            <th class="p-4 text-xs font-bold text-slate-500 dark:text-gray-500 uppercase">Kunci</th>
+                            <th class="p-4 text-xs font-bold text-slate-500 dark:text-gray-500 uppercase">Status</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-white/5">
-                        <tr v-for="item in results.hasil" :key="item.no" class="hover:bg-white/5 transition-colors">
-                            <td class="p-4 text-sm text-gray-400 font-medium">{{ item.no }}</td>
-                            <td class="p-4 font-bold" :class="item.status === 'benar' ? 'text-green-400' : item.status === 'salah' ? 'text-red-400' : 'text-white'">
+                    <tbody class="divide-y divide-slate-300 dark:divide-white/5">
+                        <tr v-for="item in results.hasil" :key="item.no" class="hover:bg-slate-50 dark:hover:bg-white/5 transition-colors">
+                            <td class="p-4 text-sm text-slate-500 dark:text-gray-400 font-medium">{{ item.no }}</td>
+                            <td class="p-4 font-bold" :class="item.status === 'benar' ? 'text-green-600 dark:text-green-400' : item.status === 'salah' ? 'text-red-500 dark:text-red-400' : 'text-slate-900 dark:text-white'">
                                 {{ item.jawaban_siswa || '-' }}
                             </td>
-                            <td class="p-4 text-sm text-gray-500">{{ item.kunci || '-' }}</td>
+                            <td class="p-4 text-sm text-slate-500 dark:text-gray-500">{{ item.kunci || '-' }}</td>
                             <td class="p-4">
                                 <div v-if="item.status === 'benar'" class="flex items-center gap-1.5 text-green-500 text-xs font-bold bg-green-500/10 px-2 py-1 rounded-lg w-fit">
                                     <CheckCircle2 :size="14" /> BENAR
@@ -301,19 +301,19 @@ const deleteHistory = (id) => {
 
         <!-- History Section (Bottom) -->
         <div v-if="scanHistory.length > 0" class="space-y-4">
-            <h3 class="text-lg font-bold text-white px-2">Riwayat Terbaru</h3>
+            <h3 class="text-lg font-bold text-slate-900 dark:text-white px-2">Riwayat Terbaru</h3>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div v-for="h in scanHistory" :key="h.id" class="glass p-5 rounded-2xl border border-white/10 group hover:border-white/20 transition-all flex items-center justify-between">
+                <div v-for="h in scanHistory" :key="h.id" class="glass p-5 rounded-2xl border border-slate-200 dark:border-white/10 group hover:border-slate-300 dark:hover:border-white/20 transition-all flex items-center justify-between">
                     <div class="flex items-center gap-4">
-                        <div class="w-12 h-12 bg-white/5 rounded-xl flex items-center justify-center text-indigo-400 font-bold text-xl">
+                        <div class="w-12 h-12 bg-slate-100 dark:bg-white/5 rounded-xl flex items-center justify-center text-indigo-600 dark:text-indigo-400 font-bold text-xl">
                             {{ h.ringkasan.nilai_persentase }}
                         </div>
                         <div>
-                            <p class="text-white font-bold text-sm">{{ h.siswa.nama }}</p>
-                            <p class="text-[10px] text-gray-500">{{ h.siswa.mapel }} • {{ new Date(h.id).toLocaleDateString() }}</p>
+                            <p class="text-slate-900 dark:text-white font-bold text-sm">{{ h.siswa.nama }}</p>
+                            <p class="text-[10px] text-slate-500 dark:text-gray-500">{{ h.siswa.mapel }} • {{ new Date(h.id).toLocaleDateString() }}</p>
                         </div>
                     </div>
-                    <button @click="deleteHistory(h.id)" class="p-2 text-gray-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-all">
+                    <button @click="deleteHistory(h.id)" class="p-2 text-slate-500 hover:text-red-500 dark:text-gray-600 dark:hover:text-red-400 opacity-0 group-hover:opacity-100 transition-all">
                         <Trash2 :size="16" />
                     </button>
                 </div>
@@ -324,10 +324,4 @@ const deleteHistory = (id) => {
   </div>
 </template>
 
-<style scoped>
-.glass {
-  background: rgba(255, 255, 255, 0.03);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-}
-</style>
+

@@ -1,28 +1,65 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted, watch } from 'vue'
 import Sidebar from './components/Sidebar.vue'
-import { Menu, X } from 'lucide-vue-next'
+import Navbar from './components/Navbar.vue'
 
 const isSidebarOpen = ref(false)
+const isSidebarCollapsed = ref(localStorage.getItem('sidebar_collapsed') === 'true')
+const theme = ref(localStorage.getItem('theme') || 'system')
 
 const toggleSidebar = () => {
   isSidebarOpen.value = !isSidebarOpen.value
 }
+
+const toggleCollapse = () => {
+  isSidebarCollapsed.value = !isSidebarCollapsed.value
+  localStorage.setItem('sidebar_collapsed', isSidebarCollapsed.value)
+}
+
+const changeTheme = (newTheme) => {
+  theme.value = newTheme
+  localStorage.setItem('theme', newTheme)
+  applyTheme()
+}
+
+const applyTheme = () => {
+  const root = document.documentElement
+  let effectiveTheme = theme.value
+
+  if (theme.value === 'system') {
+    effectiveTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  }
+
+  if (effectiveTheme === 'dark') {
+    root.classList.add('dark')
+  } else {
+    root.classList.remove('dark')
+  }
+}
+
+onMounted(() => {
+  applyTheme()
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+    if (theme.value === 'system') applyTheme()
+  })
+  window.addEventListener('storage', (e) => {
+    if (e.key === 'theme') {
+      theme.value = e.newValue || 'system'
+      applyTheme()
+    }
+  })
+})
 </script>
 
 <template>
-  <div class="flex min-h-screen bg-slate-950 text-slate-50 relative overflow-x-hidden">
-    <!-- Mobile Toggle Button -->
-    <button 
-      @click="toggleSidebar"
-      class="lg:hidden fixed top-4 right-4 z-[60] p-3 bg-indigo-500 rounded-xl shadow-lg shadow-indigo-500/20 hover:bg-indigo-600 transition-colors"
-    >
-      <Menu v-if="!isSidebarOpen" :size="24" />
-      <X v-else :size="24" />
-    </button>
-
+  <div class="flex min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-50 relative overflow-x-hidden transition-colors duration-300">
     <!-- Sidebar -->
-    <Sidebar :is-open="isSidebarOpen" @close="isSidebarOpen = false" />
+    <Sidebar 
+      :is-open="isSidebarOpen" 
+      :is-collapsed="isSidebarCollapsed"
+      @close="isSidebarOpen = false" 
+      @toggle-collapse="toggleCollapse"
+    />
 
     <!-- Overlay for mobile -->
     <div 
@@ -31,21 +68,33 @@ const toggleSidebar = () => {
       class="lg:hidden fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-40 transition-opacity"
     ></div>
 
-    <!-- Main Content -->
-    <main 
-      class="flex-1 lg:ml-64 p-4 md:p-8 lg:p-12 overflow-y-auto min-h-screen"
-      :class="{ 'opacity-50 lg:opacity-100 pointer-events-none lg:pointer-events-auto': isSidebarOpen }"
+    <!-- Main Content Area -->
+    <div 
+      class="flex-1 flex flex-col min-h-screen transition-all duration-300 ease-in-out"
+      :class="[
+        isSidebarCollapsed ? 'lg:ml-20' : 'lg:ml-64',
+        { 'opacity-50 lg:opacity-100 pointer-events-none lg:pointer-events-auto': isSidebarOpen }
+      ]"
     >
-      <router-view v-slot="{ Component }">
-        <transition name="fade" mode="out-in">
-          <component :is="Component" />
-        </transition>
-      </router-view>
-    </main>
+      <Navbar 
+        :is-sidebar-open="isSidebarOpen" 
+        :theme="theme"
+        @toggle-sidebar="toggleSidebar"
+        @change-theme="changeTheme"
+      />
+
+      <main class="flex-1 p-4 md:p-8 lg:p-12 overflow-y-auto">
+        <router-view v-slot="{ Component }">
+          <transition name="fade" mode="out-in">
+            <component :is="Component" />
+          </transition>
+        </router-view>
+      </main>
+    </div>
 
     <!-- Background Decorative Elements -->
-    <div class="fixed top-[-10%] left-[-10%] w-[40%] h-[40%] bg-indigo-500/10 blur-[120px] rounded-full -z-10 animate-pulse"></div>
-    <div class="fixed bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-violet-500/10 blur-[120px] rounded-full -z-10 animate-pulse" style="animation-delay: 2s"></div>
+    <div class="fixed top-[-10%] left-[-10%] w-[40%] h-[40%] bg-indigo-500/10 dark:bg-indigo-500/5 blur-[120px] rounded-full -z-10 animate-pulse"></div>
+    <div class="fixed bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-violet-500/10 dark:bg-violet-500/5 blur-[120px] rounded-full -z-10 animate-pulse" style="animation-delay: 2s"></div>
   </div>
 </template>
 

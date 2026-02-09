@@ -180,8 +180,8 @@ const downloadAsDocx = async () => {
   <div class="space-y-8 animate-in fade-in duration-500 pb-20">
     <div class="flex items-center justify-between">
       <div>
-        <h1 class="text-3xl font-bold text-white mb-2">Pembuat Soal (Edisi MI)</h1>
-        <p class="text-gray-400">Pembuat soal otomatis khusus jenjang Madrasah Ibtida'iyah.</p>
+        <h1 class="text-3xl font-bold text-slate-900 dark:text-white mb-2">Pembuat Soal (Edisi MI)</h1>
+        <p class="text-slate-500 dark:text-gray-400">Pembuat soal otomatis khusus jenjang Madrasah Ibtida'iyah.</p>
       </div>
       <div class="hidden md:block">
         <BrainCircuit :size="48" class="text-indigo-500 opacity-20" />
@@ -191,29 +191,29 @@ const downloadAsDocx = async () => {
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
       <!-- Config Panel -->
       <div class="lg:col-span-1 space-y-6">
-        <div class="glass p-6 rounded-3xl border border-white/10 space-y-6">
+        <div class="glass p-6 rounded-3xl border border-slate-300 dark:border-white/10 space-y-6">
           <div class="grid grid-cols-1 gap-4">
             <div class="space-y-2">
-              <label class="text-xs font-bold text-gray-400 uppercase tracking-widest">Kurikulum</label>
-              <select v-model="config.curriculum" class="w-full bg-slate-900 border border-white/5 rounded-xl py-3 px-4 text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all">
+              <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Kurikulum</label>
+              <select v-model="config.curriculum" class="w-full bg-slate-200 dark:bg-slate-900 border border-slate-300 dark:border-white/5 rounded-xl py-3 px-4 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all">
                 <option>Kurikulum Merdeka</option>
                 <option>Kurikulum 2013 (K13)</option>
               </select>
             </div>
             
             <div class="space-y-2">
-              <label class="text-xs font-bold text-gray-400 uppercase tracking-widest">Mata Pelajaran</label>
+              <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Mata Pelajaran</label>
               <input 
                 v-model="config.subject"
                 type="text" 
                 placeholder="Misal: Akidah Akhlak, Fikih, IPA..."
-                class="w-full bg-slate-900 border border-white/5 rounded-xl py-3 px-4 text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all"
+                class="w-full bg-slate-200 dark:bg-slate-900 border border-slate-300 dark:border-white/5 rounded-xl py-3 px-4 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all"
               />
             </div>
 
             <div class="space-y-2">
-              <label class="text-xs font-bold text-gray-400 uppercase tracking-widest">Kelas (MI)</label>
-              <select v-model="config.grade" class="w-full bg-slate-900 border border-white/5 rounded-xl py-3 px-4 text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all">
+              <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Kelas (MI)</label>
+              <select v-model="config.grade" class="w-full bg-slate-200 dark:bg-slate-900 border border-slate-300 dark:border-white/5 rounded-xl py-3 px-4 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all">
                 <option v-for="i in 6" :key="i" :value="i">{{ i }} (Ibtida'iyah)</option>
               </select>
             </div>
@@ -222,8 +222,8 @@ const downloadAsDocx = async () => {
           <!-- Topics Dynamic Input -->
           <div class="space-y-3">
             <div class="flex items-center justify-between">
-              <label class="text-xs font-bold text-gray-400 uppercase tracking-widest">Daftar Materi Semester</label>
-              <button @click="addTopic" class="text-indigo-400 hover:text-indigo-300 transition-colors">
+              <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Daftar Materi Semester</label>
+              <button @click="addTopic" class="text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 dark:hover:text-indigo-300 transition-colors">
                 <Plus :size="18" />
               </button>
             </div>
@@ -232,12 +232,12 @@ const downloadAsDocx = async () => {
                 v-model="config.topics[index]"
                 type="text" 
                 :placeholder="'Materi ' + (index + 1)"
-                class="flex-1 bg-slate-900 border border-white/5 rounded-xl py-2 px-4 text-sm text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all"
+                class="flex-1 bg-slate-200 dark:bg-slate-900 border border-slate-300 dark:border-white/5 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all"
               />
               <button 
                 v-if="config.topics.length > 1"
                 @click="removeTopic(index)" 
-                class="p-2 text-gray-500 hover:text-red-400 transition-colors"
+                class="p-2 text-slate-500 dark:text-gray-500 hover:text-red-600 dark:hover:text-red-400 transition-colors"
               >
                 <Trash2 :size="16" />
               </button>
@@ -246,16 +246,16 @@ const downloadAsDocx = async () => {
 
           <div class="grid grid-cols-2 gap-4">
             <div class="space-y-2">
-              <label class="text-xs font-bold text-gray-400 uppercase tracking-widest">Jumlah Soal</label>
+              <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Jumlah Soal</label>
               <input 
                 v-model="config.count"
                 type="number" 
-                class="w-full bg-slate-900 border border-white/5 rounded-xl py-3 px-4 text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all"
+                class="w-full bg-slate-200 dark:bg-slate-900 border border-slate-300 dark:border-white/5 rounded-xl py-3 px-4 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all"
               />
             </div>
             <div class="space-y-2">
-              <label class="text-xs font-bold text-gray-400 uppercase tracking-widest">Tipe Soal</label>
-              <select v-model="config.type" class="w-full bg-slate-900 border border-white/5 rounded-xl py-3 px-4 text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all">
+              <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Tipe Soal</label>
+              <select v-model="config.type" class="w-full bg-slate-200 dark:bg-slate-900 border border-slate-300 dark:border-white/5 rounded-xl py-3 px-4 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all">
                 <option>Pilihan Ganda</option>
                 <option>Essay</option>
               </select>
@@ -263,8 +263,8 @@ const downloadAsDocx = async () => {
           </div>
 
           <div class="space-y-2">
-            <label class="text-xs font-bold text-gray-400 uppercase tracking-widest">Model Gemini</label>
-            <select v-model="config.model" class="w-full bg-slate-900 border border-white/5 rounded-xl py-3 px-4 text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all">
+            <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Model Gemini</label>
+            <select v-model="config.model" class="w-full bg-slate-200 dark:bg-slate-900 border border-slate-300 dark:border-white/5 rounded-xl py-3 px-4 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all">
               <optgroup label="Gemini 3 (Terbaru)">
                 <option value="gemini-3-pro-preview">Gemini 3 Pro Preview</option>
                 <option value="gemini-3-flash-preview">Gemini 3 Flash Preview</option>
@@ -291,15 +291,15 @@ const downloadAsDocx = async () => {
 
       <!-- Result Panel -->
       <div class="lg:col-span-2 space-y-6">
-        <div v-if="!results && !loading" class="h-full min-h-[400px] glass rounded-3xl border border-dashed border-white/10 flex flex-col items-center justify-center p-12 text-center">
-          <div class="w-20 h-20 bg-white/5 rounded-full flex items-center justify-center mb-6">
-            <Sparkles :size="32" class="text-gray-600" />
+        <div v-if="!results && !loading" class="h-full min-h-[400px] glass rounded-3xl border border-dashed border-slate-300 dark:border-white/10 flex flex-col items-center justify-center p-12 text-center">
+          <div class="w-20 h-20 bg-slate-200 dark:bg-white/5 rounded-full flex items-center justify-center mb-6">
+            <Sparkles :size="32" class="text-slate-400 dark:text-gray-600" />
           </div>
-          <h3 class="text-xl font-bold text-white mb-2">Belum ada soal dihasilkan</h3>
-          <p class="text-gray-500 max-w-sm">Lengkapi data Kurikulum, Mapel, dan Materi di sebelah kiri untuk mulai membuat soal.</p>
+          <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">Belum ada soal dihasilkan</h3>
+          <p class="text-slate-500 dark:text-gray-500 max-w-sm">Lengkapi data Kurikulum, Mapel, dan Materi di sebelah kiri untuk mulai membuat soal.</p>
         </div>
 
-        <div v-if="loading" class="h-full min-h-[400px] glass rounded-3xl border border-white/10 flex flex-col items-center justify-center p-12 text-center">
+        <div v-if="loading" class="h-full min-h-[400px] glass rounded-3xl border border-slate-300 dark:border-white/10 flex flex-col items-center justify-center p-12 text-center">
           <div class="relative w-24 h-24 mb-8">
             <div class="absolute inset-0 rounded-full border-4 border-indigo-500/20"></div>
             <div class="absolute inset-0 rounded-full border-4 border-indigo-500 border-t-transparent animate-spin"></div>
@@ -307,23 +307,23 @@ const downloadAsDocx = async () => {
               <BrainCircuit :size="32" class="text-indigo-400" />
             </div>
           </div>
-          <h3 class="text-xl font-bold text-white mb-2">AI sedang menyusun soal MI...</h3>
-          <p class="text-gray-500">Mencocokkan materi dengan kurikulum dan tingkat pemahaman anak MI.</p>
+          <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">AI sedang menyusun soal MI...</h3>
+          <p class="text-slate-500 dark:text-gray-500">Mencocokkan materi dengan kurikulum dan tingkat pemahaman anak MI.</p>
         </div>
 
         <div v-if="results && !loading" class="space-y-6">
           <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 px-4">
             <div>
-              <h2 class="text-xl font-bold text-white">Hasil Soal {{ config.subject }}</h2>
-              <p class="text-xs text-gray-500">Kelas {{ config.grade }} MI • {{ config.curriculum }}</p>
+              <h2 class="text-xl font-bold text-slate-900 dark:text-white">Hasil Soal {{ config.subject }}</h2>
+              <p class="text-xs text-slate-500 dark:text-gray-500">Kelas {{ config.grade }} MI • {{ config.curriculum }}</p>
             </div>
             <div class="flex gap-2 w-full sm:w-auto">
-              <button @click="copyToClipboard" class="flex-1 sm:flex-initial flex items-center justify-center gap-2 p-3 glass rounded-xl text-gray-400 hover:text-white transition-colors relative">
+              <button @click="copyToClipboard" class="flex-1 sm:flex-initial flex items-center justify-center gap-2 p-3 glass rounded-xl text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white transition-colors relative">
                 <Copy v-if="!copied" :size="20" />
                 <Check v-else :size="20" class="text-green-400" />
                 <span class="sm:hidden text-xs font-bold">Salin JSON</span>
               </button>
-              <button @click="downloadAsDocx" class="flex-1 sm:flex-initial flex items-center justify-center gap-2 p-3 glass rounded-xl text-gray-400 hover:text-white transition-colors">
+              <button @click="downloadAsDocx" class="flex-1 sm:flex-initial flex items-center justify-center gap-2 p-3 glass rounded-xl text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white transition-colors">
                 <Download :size="20" />
                 <span class="sm:hidden text-xs font-bold">Unduh DOCX</span>
               </button>
@@ -331,19 +331,19 @@ const downloadAsDocx = async () => {
           </div>
 
           <div class="space-y-4">
-            <div v-for="q in results" :key="q.no" class="glass p-6 rounded-3xl border border-white/10 hover:border-white/20 transition-all">
+            <div v-for="q in results" :key="q.no" class="glass p-6 rounded-3xl border border-slate-300 dark:border-white/10 hover:border-indigo-500/50 dark:hover:border-white/20 transition-all">
               <div class="flex gap-4">
-                <span class="w-8 h-8 bg-indigo-500/10 text-indigo-400 rounded-lg flex items-center justify-center font-bold flex-shrink-0 text-sm">
+                <span class="w-8 h-8 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 rounded-lg flex items-center justify-center font-bold flex-shrink-0 text-sm">
                   {{ q.no }}
                 </span>
                 <div class="space-y-4 flex-1 min-w-0">
-                  <p class="text-white text-base sm:text-lg font-medium leading-relaxed">{{ q.pertanyaan }}</p>
+                  <p class="text-slate-900 dark:text-white text-base sm:text-lg font-medium leading-relaxed">{{ q.pertanyaan }}</p>
                   
                   <div v-if="q.pilihan" class="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <div 
                       v-for="(opt, idx) in q.pilihan" 
                       :key="idx"
-                      :class="opt.startsWith(q.kunci) ? 'bg-green-500/10 border-green-500/30 text-green-300' : 'bg-white/5 border-white/5 text-gray-400'"
+                      :class="opt.startsWith(q.kunci) ? 'bg-green-500/10 border-green-500/30 text-green-600 dark:text-green-300' : 'bg-slate-100 dark:bg-white/5 border-slate-300 dark:border-white/5 text-slate-600 dark:text-gray-400'"
                       class="p-4 rounded-2xl border text-sm transition-colors"
                     >
                       {{ opt }}
@@ -351,13 +351,13 @@ const downloadAsDocx = async () => {
                   </div>
 
                   <div v-if="q.jawaban_referensi" class="p-4 bg-indigo-500/10 border border-indigo-500/30 rounded-2xl">
-                    <p class="text-xs font-bold text-indigo-400 uppercase mb-2">Jawaban Referensi:</p>
-                    <p class="text-sm text-gray-300">{{ q.jawaban_referensi }}</p>
+                    <p class="text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase mb-2">Jawaban Referensi:</p>
+                    <p class="text-sm text-slate-700 dark:text-gray-300">{{ q.jawaban_referensi }}</p>
                   </div>
 
-                  <div v-if="q.penjelasan" class="p-4 bg-slate-900 rounded-2xl border border-white/5">
-                    <p class="text-xs font-bold text-gray-500 uppercase mb-2">Penjelasan:</p>
-                    <p class="text-xs text-gray-400 italic">{{ q.penjelasan }}</p>
+                  <div v-if="q.penjelasan" class="p-4 bg-slate-200 dark:bg-slate-900 rounded-2xl border border-slate-300 dark:border-white/5">
+                    <p class="text-xs font-bold text-slate-500 dark:text-gray-500 uppercase mb-2">Penjelasan:</p>
+                    <p class="text-xs text-slate-500 dark:text-gray-400 italic">{{ q.penjelasan }}</p>
                   </div>
                 </div>
               </div>

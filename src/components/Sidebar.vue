@@ -1,6 +1,16 @@
 <script setup>
-import { LayoutDashboard, FilePlus, ClipboardList, Settings, LogOut, ListChecks } from 'lucide-vue-next'
+import { 
+  LayoutDashboard, 
+  FilePlus, 
+  ClipboardList, 
+  Settings, 
+  LogOut, 
+  ListChecks,
+  ChevronLeft,
+  ChevronRight
+} from 'lucide-vue-next'
 import { useRouter, useRoute } from 'vue-router'
+import { ref, onMounted, onUnmounted } from 'vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -19,10 +29,14 @@ const props = defineProps({
   isOpen: {
     type: Boolean,
     default: false
+  },
+  isCollapsed: {
+    type: Boolean,
+    default: false
   }
 })
 
-const emit = defineEmits(['close'])
+const emit = defineEmits(['close', 'toggle-collapse'])
 
 const handleNavClick = () => {
   if (window.innerWidth < 1024) {
@@ -30,7 +44,6 @@ const handleNavClick = () => {
   }
 }
 
-import { ref, onMounted, onUnmounted } from 'vue'
 const hasApiKey = ref(false)
 
 const checkApiKey = () => {
@@ -49,39 +62,80 @@ onUnmounted(() => {
 
 <template>
   <aside 
-    class="w-64 h-screen glass border-r border-white/10 flex flex-col fixed left-0 top-0 z-50 transition-transform duration-300 ease-in-out"
-    :class="isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'"
+    class="h-screen glass border-r border-slate-300 dark:border-white/10 flex flex-col fixed left-0 top-0 z-50 transition-all duration-300 ease-in-out"
+    :class="[
+      isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
+      isCollapsed ? 'w-20' : 'w-64'
+    ]"
   >
-    <div class="p-8 flex items-center gap-3">
-      <div class="w-10 h-10 bg-indigo-500 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-500/20">
-        <span class="text-white font-bold text-xl">S</span>
+    <div class="p-6 flex items-center justify-between overflow-hidden">
+      <div class="flex items-center gap-3 min-w-max">
+
+        <h1 
+          v-show="!isCollapsed"
+          class="text-xl font-bold bg-gradient-to-r from-slate-900 to-slate-500 dark:from-white dark:to-gray-400 bg-clip-text text-transparent transition-opacity duration-300"
+        >
+          Soal-ITe
+        </h1>
       </div>
-      <h1 class="text-xl font-bold bg-gradient-to-r from-white to-gray-400 bg-clip-text text-transparent">Soal-ITe</h1>
+      
+      <button 
+        @click="$emit('toggle-collapse')"
+        class="hidden lg:flex p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-white/10 text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white transition-colors"
+      >
+        <ChevronLeft v-if="!isCollapsed" :size="18" />
+        <ChevronRight v-else :size="18" />
+      </button>
     </div>
 
-    <nav class="flex-1 px-4 space-y-2 mt-4">
+    <nav class="flex-1 px-3 space-y-2 mt-4 overflow-x-hidden">
       <router-link
         v-for="item in navItems"
         :key="item.path"
         :to="item.path"
         @click="handleNavClick"
-        class="flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 group"
-        :class="isActive(item.path) 
-          ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20' 
-          : 'text-gray-400 hover:text-white hover:bg-white/5'"
+        class="flex items-center gap-3 px-3 py-3 rounded-xl transition-all duration-200 group border"
+        :class="[
+          isActive(item.path) 
+            ? 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20' 
+            : 'text-slate-600 dark:text-gray-400 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 border-transparent',
+          isCollapsed ? 'justify-center' : ''
+        ]"
       >
-        <component :is="item.icon" :size="20" :class="isActive(item.path) ? 'text-indigo-400' : 'group-hover:scale-110 transition-transform'" />
-        <span class="font-medium">{{ item.name }}</span>
+        <component 
+          :is="item.icon" 
+          :size="20" 
+          :class="[
+            isActive(item.path) ? 'text-indigo-600 dark:text-indigo-400' : 'group-hover:scale-110 transition-transform',
+            'shrink-0'
+          ]" 
+        />
+        <span 
+          v-show="!isCollapsed"
+          class="font-medium whitespace-nowrap transition-opacity duration-300"
+        >
+          {{ item.name }}
+        </span>
       </router-link>
     </nav>
 
-    <div class="p-4 border-t border-white/5">
-      <div class="p-4 glass rounded-2xl bg-white/5 border border-white/10">
-        <p class="text-xs text-gray-400 mb-2 uppercase tracking-wider font-bold">Status API</p>
-        <div class="flex items-center gap-2">
-          <div class="w-2 h-2 rounded-full" :class="hasApiKey ? 'bg-green-500' : 'bg-red-500'"></div>
-          <span class="text-sm text-gray-300 font-medium">{{ hasApiKey ? 'Terhubung' : 'Belum Dikonfigurasi' }}</span>
-        </div>
+    <div class="p-4 border-t border-slate-300 dark:border-white/5 overflow-hidden">
+      <div 
+        class="p-4 glass rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 transition-all duration-300"
+        :class="isCollapsed ? 'p-2' : 'p-4'"
+      >
+        <template v-if="!isCollapsed">
+          <p class="text-xs text-slate-500 dark:text-gray-400 mb-2 uppercase tracking-wider font-bold">Status API</p>
+          <div class="flex items-center gap-2">
+            <div class="w-2 h-2 rounded-full" :class="hasApiKey ? 'bg-green-500' : 'bg-red-500'"></div>
+            <span class="text-sm text-slate-700 dark:text-gray-300 font-medium whitespace-nowrap">{{ hasApiKey ? 'Terhubung' : 'Belum Dikonfigurasi' }}</span>
+          </div>
+        </template>
+        <template v-else>
+          <div class="flex justify-center">
+            <div class="w-2.5 h-2.5 rounded-full" :class="hasApiKey ? 'bg-green-500' : 'bg-red-500'"></div>
+          </div>
+        </template>
       </div>
     </div>
   </aside>
