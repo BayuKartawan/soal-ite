@@ -2,7 +2,9 @@
 import { ref, onMounted, watch } from 'vue'
 import Sidebar from './components/Sidebar.vue'
 import Navbar from './components/Navbar.vue'
+import { useAuth } from './auth'
 
+const { isAuthenticated } = useAuth()
 const isSidebarOpen = ref(false)
 const isSidebarCollapsed = ref(localStorage.getItem('sidebar_collapsed') === 'true')
 const theme = ref(localStorage.getItem('theme') || 'system')
@@ -55,6 +57,7 @@ onMounted(() => {
   <div class="flex min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-50 relative overflow-x-hidden transition-colors duration-300">
     <!-- Sidebar -->
     <Sidebar 
+      v-if="isAuthenticated"
       :is-open="isSidebarOpen" 
       :is-collapsed="isSidebarCollapsed"
       @close="isSidebarOpen = false" 
@@ -63,27 +66,29 @@ onMounted(() => {
 
     <!-- Overlay for mobile -->
     <div 
-      v-if="isSidebarOpen" 
+      v-if="isSidebarOpen && isAuthenticated" 
       @click="isSidebarOpen = false"
       class="lg:hidden fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-40 transition-opacity"
     ></div>
 
     <!-- Main Content Area -->
     <div 
-      class="flex-1 flex flex-col min-h-screen transition-all duration-300 ease-in-out"
+      class="flex-1 flex flex-col min-h-screen transition-all duration-300 ease-in-out w-full max-w-full overflow-x-hidden"
       :class="[
-        isSidebarCollapsed ? 'lg:ml-20' : 'lg:ml-64',
-        { 'opacity-50 lg:opacity-100 pointer-events-none lg:pointer-events-auto': isSidebarOpen }
+        isAuthenticated && isSidebarCollapsed ? 'lg:ml-20' : (isAuthenticated ? 'lg:ml-64' : ''),
+        { 'opacity-50 lg:opacity-100 pointer-events-none lg:pointer-events-auto': isSidebarOpen && isAuthenticated }
       ]"
     >
       <Navbar 
+        v-if="isAuthenticated"
         :is-sidebar-open="isSidebarOpen" 
-        :theme="theme"
         @toggle-sidebar="toggleSidebar"
-        @change-theme="changeTheme"
       />
 
-      <main class="flex-1 p-4 md:p-8 lg:p-12 overflow-y-auto">
+      <main 
+        class="flex-1 overflow-y-auto"
+        :class="isAuthenticated ? 'p-4 md:p-8 lg:p-12' : ''"
+      >
         <router-view v-slot="{ Component }">
           <transition name="fade" mode="out-in">
             <component :is="Component" />

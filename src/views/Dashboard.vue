@@ -55,8 +55,8 @@ const formatDate = (dateString) => {
 <template>
   <div class="space-y-8 animate-in fade-in duration-700">
     <div>
-      <h1 class="text-3xl font-bold text-slate-900 dark:text-white mb-2">Selamat Datang</h1>
-      <p class="text-slate-500 dark:text-gray-400">Kelola dan buat soal ujian dengan kekuatan AI Gemini.</p>
+      <h1 class="text-3xl font-bold text-slate-900 dark:text-white mb-2">Selamat Datang Pisikidibi</h1>
+      <p class="text-slate-500 dark:text-gray-400">Piaq soil kinci kisi-kisi dibinti kicirdisin piaan (Pisikidibi)</p>
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">

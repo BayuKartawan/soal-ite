@@ -1,23 +1,141 @@
 <script setup>
-import { ref, computed } from 'vue'
-import { Printer, Download, Save, School, User, ListChecks, FileText, ChevronLeft, ChevronRight } from 'lucide-vue-next'
+import { ref, computed, onMounted } from 'vue'
+import { Printer, Download, Save, School, User, ListChecks, FileText, ChevronLeft, ChevronRight, History, FileSpreadsheet, Info } from 'lucide-vue-next'
+import QrcodeVue from 'qrcode.vue'
 
-const madrasahInfo = ref({
+const activeTab = ref('manual') // 'manual' or 'kisi'
+const kisiHistory = ref([])
+const selectedKisiIndex = ref(-1)
+
+onMounted(() => {
+  const history = JSON.parse(localStorage.getItem('kisi_history') || '[]')
+  kisiHistory.value = history
+})
+
+const selectKisi = (index) => {
+  selectedKisiIndex.value = index
+  const kisi = kisiHistory.value[index]
+  if (kisi) {
+    madrasahInfo.value.subject = kisi.subject
+    // Calculate counts from kisi results
+    let pg = 0
+    let isian = 0
+    let uraian = 0
+    
+    kisi.results.forEach(item => {
+      const type = (item.bentuk || item.BentukSoal || '').toLowerCase()
+      const count = parseInt(item.jumlah || item.JumlahSoal || 1)
+      if (type.includes('pg') || type.includes('pilihan ganda')) pg += count
+      else if (type.includes('isian')) isian += count
+      else if (type.includes('uraian') || type.includes('essay')) uraian += count
+    })
+    
+    config.value.mcCount = pg
+    config.value.isianCount = isian
+    config.value.uraianCount = uraian
+  }
+}
+
+const examOptions = [
+  'Asesmen Sumatif Akhir Semester Ganjil',
+  'Asesmen Sumatif Akhir Semester Genap',
+  'Ujian Madrasah',
+  'Input Manual'
+]
+
+const subjectOptions = [
+  'Pendidikan Agama Islam dan Budi Pekerti',
+  'Pendidikan Pancasila',
+  'Bahasa Indonesia',
+  'Matematika',
+  'Pendidikan Jasmani Olahraga dan Kesehatan',
+  'Seni dan Budaya',
+  'Bahasa Inggris',
+  'Ilmu Pengetahuan Alam dan Sosial',
+  'Akidah Akhlak',
+  'Fikih',
+  'Quran Hadits',
+  'Sejarah Kebudayaan Islam',
+  'Bahasa Arab'
+]
+
+const generateAcademicYears = () => {
+  const currentYear = new Date().getFullYear()
+  const currentMonth = new Date().getMonth() + 1 // 1-12
+
+  // Jika bulan Juli-Desember, tahun ajaran dimulai dari tahun ini
+  // Jika bulan Januari-Juni, tahun ajaran dimulai dari tahun lalu
+  const startYear = currentMonth >= 7 ? currentYear : currentYear - 1
+
+  const years = []
+  // 1 tahun kebelakang sampai 2 tahun kedepan
+  for (let i = -1; i <= 2; i++) {
+    const year1 = startYear + i
+    const year2 = year1 + 1
+    years.push(`${year1}/${year2}`)
+  }
+  return years
+}
+
+const academicYearOptions = generateAcademicYears()
+
+const madrasahData = {
   name: 'MADRASAH IBTIDAIYAH NEGERI 1',
   address: 'Jl. Pendidikan No. 123, Kota Pendidikan',
-  examName: 'PENILAIAN AKHIR SEMESTER (PAS)',
+  nsm: '111234567890',
+  npsn: '12345678',
+  akreditasi: 'B',
+  website: 'https://min1kotapendidikan.sch.id',
+  email: 'min1@kemenag.go.id',
+  phone: '(0274) 1234567'
+}
+
+const madrasahInfo = ref({
+  name: madrasahData.name,
+  address: madrasahData.address,
+  examName: 'Asesmen Sumatif Akhir Semester Ganjil',
+  examNameCustom: '',
   semester: 'GANJIL',
-  academicYear: '2023/2024',
-  subject: 'Teknologi Informasi dan Komunikasi'
+  academicYear: academicYearOptions[1], // Default: tahun ajaran berjalan
+  subject: 'Pendidikan Agama Islam dan Budi Pekerti'
 })
 
 const config = ref({
   mcCount: 40,
-  essayCount: 5,
+  isianCount: 5,
+  uraianCount: 5,
   optionsPerQuestion: 4, // A, B, C, D
+  paperSize: 'f4', // f4 or a4
 })
 
-const options = ['A', 'B', 'C', 'D', 'E']
+const options = ['a', 'b', 'c', 'd', 'e']
+
+const qrCodeData = ref('')
+
+const generateQRCodeData = () => {
+  const printDate = new Date().toLocaleDateString('id-ID', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric'
+  })
+
+  return `${madrasahData.name}
+NSM: ${madrasahData.nsm}
+NPSN: ${madrasahData.npsn}
+Akreditasi: ${madrasahData.akreditasi}
+${madrasahData.address}
+Website: ${madrasahData.website}
+Email: ${madrasahData.email}
+Telp: ${madrasahData.phone}
+Dicetak: ${printDate}`
+}
+
+const qrDataText = computed(() => generateQRCodeData())
+
+const paperSizeClass = computed(() => {
+  return config.value.paperSize === 'a4' ? 'a4-page' : 'f4-page'
+})
 
 const printAnswerSheet = () => {
   window.print()
@@ -31,200 +149,330 @@ const getQuestionsPerRow = (total) => {
 
 const mcLayout = computed(() => {
   const count = config.value.mcCount
-  const cols = 4 // Fixed to 4 columns as requested
-  const perCol = Math.ceil(count / cols)
-  
-  const columns = []
-  for (let i = 0; i < cols; i++) {
-    const start = i * perCol
-    const end = Math.min(start + perCol, count)
-    const questions = []
-    for (let j = start; j < end; j++) {
-      questions.push(j + 1)
+  const groups = []
+
+  // Create groups of 5 questions
+  for (let i = 0; i < count; i += 5) {
+    const groupQuestions = []
+    const end = Math.min(i + 5, count)
+    for (let j = i; j < end; j++) {
+      groupQuestions.push(j + 1)
     }
-    columns.push(questions)
+    groups.push(groupQuestions)
   }
-  return columns
+
+  return groups
+})
+
+const displayExamName = computed(() => {
+  if (madrasahInfo.value.examName === 'Input Manual') {
+    return madrasahInfo.value.examNameCustom || 'Input Manual'
+  }
+  return madrasahInfo.value.examName
 })
 
 </script>
 
 <template>
-  <div class="flex flex-col lg:flex-row gap-8 min-h-screen pb-12 print:p-0 print:m-0">
+  <div
+    class="flex flex-col lg:flex-row gap-6 lg:gap-8 min-h-screen bg-slate-50 dark:bg-slate-950 w-full overflow-x-hidden selection:bg-indigo-500 selection:text-white">
     <!-- Controls Panel -->
-    <div class="w-full lg:w-96 space-y-6 print:hidden">
-      <div class="mb-4">
-        <h1 class="text-3xl font-bold text-slate-900 dark:text-white mb-2">Lembar Jawaban</h1>
-        <p class="text-slate-500 dark:text-gray-400 text-sm">Generate lembar jawaban otomatis ukuran F4.</p>
-      </div>
-
-      <!-- Madrasah Identity -->
-      <div class="glass p-6 rounded-3xl border border-slate-300 dark:border-white/10 space-y-4">
-        <div class="flex items-center gap-2 text-indigo-600 dark:text-indigo-400 font-bold text-xs uppercase tracking-widest mb-2">
-          <School :size="16" />
-          Identitas Madrasah
-        </div>
-        
-        <div class="space-y-3">
-          <div>
-            <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Nama Madrasah</label>
-            <input v-model="madrasahInfo.name" type="text" class="w-full bg-slate-200 dark:bg-slate-900/50 border border-slate-300 dark:border-white/10 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
-          </div>
-          <div>
-            <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Alamat/Instansi</label>
-            <input v-model="madrasahInfo.address" type="text" class="w-full bg-slate-200 dark:bg-slate-900/50 border border-slate-300 dark:border-white/10 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
-          </div>
-          <div>
-            <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Nama Ujian</label>
-            <input v-model="madrasahInfo.examName" type="text" class="w-full bg-slate-200 dark:bg-slate-900/50 border border-slate-300 dark:border-white/10 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
-          </div>
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Mata Pelajaran</label>
-              <input v-model="madrasahInfo.subject" type="text" class="w-full bg-slate-200 dark:bg-slate-900/50 border border-slate-300 dark:border-white/10 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
-            </div>
-            <div>
-              <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Tahun Ajaran</label>
-              <input v-model="madrasahInfo.academicYear" type="text" class="w-full bg-slate-200 dark:bg-slate-900/50 border border-slate-300 dark:border-white/10 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Configuration -->
-      <div class="glass p-6 rounded-3xl border border-slate-300 dark:border-white/10 space-y-4">
-        <div class="flex items-center gap-2 text-indigo-600 dark:text-indigo-400 font-bold text-xs uppercase tracking-widest mb-2">
-          <ListChecks :size="16" />
-          Konfigurasi Soal
+    <div class="w-full lg:w-96 shrink-0 relative z-10 print:hidden flex flex-col pt-4 lg:pt-8 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-white/5">
+      <div class="px-4 lg:px-6 space-y-6 pb-24 lg:pb-8 overflow-y-auto custom-scrollbar">
+        <!-- Tab Switcher -->
+        <div class="flex p-1 bg-slate-100 dark:bg-slate-800/50 rounded-2xl border border-slate-200 dark:border-white/5">
+          <button 
+            @click="activeTab = 'manual'"
+            :class="activeTab === 'manual' ? 'bg-white dark:bg-white/10 shadow-sm text-indigo-600 dark:text-indigo-400 font-bold' : 'text-slate-500 dark:text-gray-500 hover:text-slate-700 dark:hover:text-gray-300'"
+            class="flex-1 py-2 px-4 rounded-xl text-xs transition-all flex items-center justify-center gap-2"
+          >
+            <User :size="14" />
+            Manual
+          </button>
+          <button 
+            @click="activeTab = 'kisi'"
+            :class="activeTab === 'kisi' ? 'bg-white dark:bg-white/10 shadow-sm text-indigo-600 dark:text-indigo-400 font-bold' : 'text-slate-500 dark:text-gray-500 hover:text-slate-700 dark:hover:text-gray-300'"
+            class="flex-1 py-2 px-4 rounded-xl text-xs transition-all flex items-center justify-center gap-2"
+          >
+            <History :size="14" />
+            Dari Kisi-kisi
+          </button>
         </div>
 
-        <div class="space-y-4">
-          <div>
-            <div class="flex justify-between items-center mb-1">
-              <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Jumlah Pilihan Ganda</label>
-              <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400">{{ config.mcCount }}</span>
-            </div>
-            <input v-model.number="config.mcCount" type="range" min="0" max="40" step="1" class="w-full h-1.5 bg-slate-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer accent-indigo-500" />
+        <!-- Kisi-kisi Selector -->
+        <div v-if="activeTab === 'kisi'" class="space-y-3">
+          <div class="flex items-center gap-2 text-indigo-600 dark:text-indigo-400 font-bold text-[10px] uppercase tracking-widest px-1">
+            <FileSpreadsheet :size="14" />
+            Pilih Riwayat Kisi-kisi
           </div>
-
-          <div>
-            <div class="flex justify-between items-center mb-1">
-              <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Jumlah Essay</label>
-              <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400">{{ config.essayCount }}</span>
-            </div>
-            <input v-model.number="config.essayCount" type="range" min="0" max="10" step="1" class="w-full h-1.5 bg-slate-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer accent-indigo-500" />
+          <div v-if="kisiHistory.length === 0" class="p-4 bg-amber-500/5 border border-amber-500/10 rounded-2xl flex items-start gap-3">
+            <Info :size="16" class="text-amber-500 shrink-0 mt-0.5" />
+            <p class="text-[10px] text-amber-600 dark:text-amber-400 leading-relaxed font-medium">Belum ada riwayat kisi-kisi. Buat kisi-kisi terlebih dahulu.</p>
           </div>
-
-          <div>
-            <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Opsi Jawaban</label>
-            <select v-model="config.optionsPerQuestion" class="w-full bg-slate-200 dark:bg-slate-900/50 border border-slate-300 dark:border-white/10 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50">
-              <option :value="3">A, B, C (3 Opsi)</option>
-              <option :value="4">A, B, C, D (4 Opsi)</option>
-              <option :value="5">A, B, C, D, E (5 Opsi)</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <button 
-        @click="printAnswerSheet"
-        class="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-4 rounded-2xl font-bold flex items-center justify-center gap-2 transition-all shadow-lg shadow-indigo-600/20 active:scale-[0.98]"
-      >
-        <Printer :size="20" />
-        Cetak Lembar Jawaban
-      </button>
-    </div>
-
-    <!-- Preview Canvas -->
-    <div class="flex-1 flex justify-center bg-black/20 rounded-3xl p-4 lg:p-8 overflow-auto print:bg-white print:p-0 print:overflow-visible">
-      <div id="f4-canvas" class="f4-page bg-white text-black p-[10mm] shadow-2xl origin-top print:shadow-none">
-        <!-- Header Madrasah -->
-        <div class="border-b-[3px] border-black pb-3 mb-4 flex items-center gap-4">
-          <div class="w-20 h-20 border-2 border-black flex items-center justify-center text-[10px] text-black text-center uppercase font-bold">
-            Logo<br>Madrasah
-          </div>
-          <div class="flex-1 text-center">
-            <h2 class="text-lg font-bold uppercase leading-tight">{{ madrasahInfo.name }}</h2>
-            <p class="text-[10px] font-medium leading-tight">{{ madrasahInfo.address }}</p>
-            <div class="mt-1 text-base font-bold border-t-2 border-black pt-1 uppercase">
-              {{ madrasahInfo.examName }}
-            </div>
+          <div v-else class="space-y-2 max-h-[220px] overflow-y-auto pr-1 custom-scrollbar">
+            <button 
+              v-for="(history, index) in kisiHistory" 
+              :key="history.id"
+              @click="selectKisi(index)"
+              :class="selectedKisiIndex === index ? 'border-indigo-500 bg-indigo-500/5 ring-1 ring-indigo-500' : 'border-slate-200 dark:border-white/5 hover:border-indigo-500/30 hover:bg-slate-50 dark:hover:bg-white/5'"
+              class="w-full text-left p-3 rounded-xl border transition-all text-xs"
+            >
+              <div class="font-bold text-slate-900 dark:text-white mb-1 truncate">{{ history.subject }}</div>
+              <div class="flex justify-between items-center text-[10px] text-slate-500">
+                <span>Kelas {{ history.grade }}</span>
+                <span>{{ new Date(history.date).toLocaleDateString('id-ID') }}</span>
+              </div>
+            </button>
           </div>
         </div>
 
-        <!-- Student Identity -->
-        <div class="grid grid-cols-2 gap-x-10 gap-y-1 mb-4">
-          <div class="space-y-0.5">
-            <div class="flex items-center gap-2">
-              <span class="w-24 text-[11px] font-bold uppercase">Nama Siswa</span>
-              <span>:</span>
-              <div class="flex-1 border-b border-black h-4"></div>
+        <div class="grid grid-cols-1 gap-4 lg:gap-6">
+          <!-- Madrasah Identity -->
+          <div class="glass p-5 lg:p-6 rounded-3xl border border-slate-300 dark:border-white/10 space-y-4 shadow-sm">
+            <div
+              class="flex items-center gap-2 text-indigo-600 dark:text-indigo-400 font-bold text-xs uppercase tracking-widest mb-2">
+              <School :size="16" />
+              Identitas Madrasah
             </div>
-            <div class="flex items-center gap-2">
-              <span class="w-24 text-[11px] font-bold uppercase">No. Peserta</span>
-              <span>:</span>
-              <div class="flex-1 border-b border-black h-4"></div>
-            </div>
-            <div class="flex items-center gap-2">
-              <span class="w-24 text-[11px] font-bold uppercase">Mata Pelajaran</span>
-              <span>:</span>
-              <span class="text-[11px] font-bold uppercase">{{ madrasahInfo.subject }}</span>
-            </div>
-          </div>
-          <div class="space-y-0.5">
-            <div class="flex items-center gap-2">
-              <span class="w-24 text-[11px] font-bold uppercase">Kelas</span>
-              <span>:</span>
-              <div class="flex-1 border-b border-black h-4"></div>
-            </div>
-            <div class="flex items-center gap-2">
-              <span class="w-24 text-[11px] font-bold uppercase">Hari / Tanggal</span>
-              <span>:</span>
-              <div class="flex-1 border-b border-black h-4"></div>
-            </div>
-             <div class="flex items-center gap-2">
-              <span class="w-24 text-[11px] font-bold uppercase">Tanda Tangan</span>
-              <span>:</span>
-              <div class="flex-1 border-b border-black h-4"></div>
-            </div>
-          </div>
-        </div>
 
-        <div v-if="config.mcCount > 0" class="mb-4">
-          <div class="border-y-2 border-black py-1 mb-3 flex justify-between items-center">
-            <h3 class="text-[11px] font-bold uppercase italic">I. Pilihan Ganda</h3>
-            <span class="text-[9px] font-medium italic">*(Hitamkan dengan pensil pada huruf jawaban yang dianggap benar)</span>
+            <div class="space-y-3">
+              <div>
+                <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Nama Ujian</label>
+                <select v-model="madrasahInfo.examName"
+                  class="w-full bg-slate-200 dark:bg-slate-900/50 border border-slate-300 dark:border-white/10 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50">
+                  <option v-for="exam in examOptions" :key="exam" :value="exam">{{ exam }}</option>
+                </select>
+              </div>
+              <div v-if="madrasahInfo.examName === 'Input Manual'">
+                <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Nama Ujian Custom</label>
+                <input v-model="madrasahInfo.examNameCustom" type="text" placeholder="Ketik nama ujian..."
+                  class="w-full bg-slate-200 dark:bg-slate-900/50 border border-slate-300 dark:border-white/10 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+              </div>
+              <div>
+                <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Tahun Ajaran</label>
+                <select v-model="madrasahInfo.academicYear"
+                  class="w-full bg-slate-200 dark:bg-slate-900/50 border border-slate-300 dark:border-white/10 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50">
+                  <option v-for="year in academicYearOptions" :key="year" :value="year">{{ year }}</option>
+                </select>
+              </div>
+            </div>
           </div>
-          
-          <div class="flex justify-between gap-4">
-            <div v-for="(col, colIdx) in mcLayout" :key="colIdx" class="flex-1 max-w-fit space-y-0.5">
-              <div v-for="n in col" :key="n" class="flex items-center gap-1 py-0.5 border-b border-gray-100">
-                <span class="w-4 text-[10px] font-bold text-right">{{ n }}.</span>
-                <div class="flex gap-1">
-                  <div v-for="opt in options.slice(0, config.optionsPerQuestion)" :key="opt" 
-                    class="w-5 h-5 border border-black rounded-full flex items-center justify-center text-[9px] font-bold hover:bg-gray-100 transition-colors"
-                  >
-                    {{ opt }}
+
+          <!-- Configuration -->
+          <div class="glass p-5 lg:p-6 rounded-3xl border border-slate-300 dark:border-white/10 space-y-4 shadow-sm">
+            <div
+              class="flex items-center gap-2 text-indigo-600 dark:text-indigo-400 font-bold text-xs uppercase tracking-widest mb-2">
+              <ListChecks :size="16" />
+              Konfigurasi Soal
+            </div>
+
+            <div class="space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
+                <div>
+                  <div class="flex justify-between items-center mb-1">
+                    <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Pilihan Ganda</label>
+                    <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400">{{ config.mcCount }}</span>
                   </div>
+                  <input v-model.number="config.mcCount" type="range" min="0" max="40" step="5"
+                    class="w-full h-1.5 bg-slate-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer accent-indigo-500" />
+                </div>
+
+                <div>
+                  <div class="flex justify-between items-center mb-1">
+                    <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Isian Singkat</label>
+                    <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400">{{ config.isianCount }}</span>
+                  </div>
+                  <input v-model.number="config.isianCount" type="range" min="0" max="10" step="5"
+                    class="w-full h-1.5 bg-slate-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer accent-indigo-500" />
+                </div>
+              </div>
+
+              <div>
+                <div class="flex justify-between items-center mb-1">
+                  <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Uraian</label>
+                  <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400">{{ config.uraianCount }}</span>
+                </div>
+                <input v-model.number="config.uraianCount" type="range" min="0" max="10" step="5"
+                  class="w-full h-1.5 bg-slate-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer accent-indigo-500" />
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
+                <div>
+                  <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Opsi Jawaban</label>
+                  <select v-model="config.optionsPerQuestion"
+                    class="w-full bg-slate-200 dark:bg-slate-900/50 border border-slate-300 dark:border-white/10 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50">
+                    <option :value="3">3 Opsi (A,B,C)</option>
+                    <option :value="4">4 Opsi (A,B,C,D)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Ukuran Kertas</label>
+                  <select v-model="config.paperSize"
+                    class="w-full bg-slate-200 dark:bg-slate-900/50 border border-slate-300 dark:border-white/10 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50">
+                    <option value="f4">F4 (Standard)</option>
+                    <option value="a4">A4 (Small)</option>
+                  </select>
                 </div>
               </div>
             </div>
           </div>
         </div>
+      </div>
 
-        <!-- Essay -->
-        <div v-if="config.essayCount > 0">
-          <div class="border-y-2 border-black py-1 mb-3 flex justify-between items-center">
-            <h3 class="text-[11px] font-bold uppercase italic">II. Essay / Uraian</h3>
-            <span class="text-[9px] font-medium italic">*(Jawablah dengan singkat, tepat, dan jelas pada baris yang tersedia)</span>
-          </div>
-          <div class="space-y-2">
-            <div v-for="n in config.essayCount" :key="n" class="flex items-start gap-2">
-              <div class="text-[11px] font-bold min-w-[20px] h-7 flex items-end pb-1.5">{{ n }}.</div>
-              <div class="flex-1">
-                <div class="w-full border-b border-black h-7"></div>
-                <div class="w-full border-b border-black h-7"></div>
-                <div class="w-full border-b border-black h-7"></div>
+      <!-- Sticky Button Mobile -->
+      <div
+        class="fixed bottom-0 left-0 right-0 p-4 bg-white/90 dark:bg-slate-900/90 backdrop-blur-lg border-t border-slate-200 dark:border-white/10 lg:static lg:bg-transparent lg:p-0 lg:border-none z-50 lg:hidden">
+        <button @click="printAnswerSheet"
+          class="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-3 lg:py-4 rounded-xl lg:rounded-2xl font-bold flex items-center justify-center gap-2 transition-all shadow-lg shadow-indigo-600/20 active:scale-[0.98]">
+          <Printer :size="20" />
+          Cetak Lembar Jawaban
+        </button>
+      </div>
+
+      <!-- Desktop Button (Inside flow) -->
+      <div class="hidden lg:block px-6 pb-8">
+        <button @click="printAnswerSheet"
+          class="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-4 rounded-2xl font-bold flex items-center justify-center gap-2 transition-all shadow-lg shadow-indigo-600/20 active:scale-[0.98]">
+          <Printer :size="20" />
+          Cetak Lembar Jawaban
+        </button>
+      </div>
+    </div>
+
+    <!-- Preview Canvas -->
+    <div
+      class="flex-1 w-full max-w-full flex flex-col bg-transparent lg:bg-black/5 dark:lg:bg-black/20 lg:rounded-3xl lg:my-8 lg:mr-8 overflow-hidden print:bg-white print:p-0 print:overflow-visible print:m-0">
+      <div
+        class="w-full h-full overflow-x-auto overflow-y-auto p-4 lg:p-8 flex flex-col items-center lg:block custom-scrollbar">
+        <div class="min-w-fit mx-auto shadow-2xl print:shadow-none">
+          <div id="f4-canvas" :class="paperSizeClass"
+            class="bg-white text-black p-[8mm] lg:p-[10mm] shadow-xl lg:shadow-2xl print:shadow-none mx-auto shrink-0">
+            <!-- Header Madrasah -->
+            <div class="border-b-[3px] border-black pb-3 mb-4 flex items-center gap-4">
+              <div class="w-20 h-20 border-2 border-black flex items-center justify-center bg-white p-1">
+                <qrcode-vue :value="qrDataText" :size="72" level="M" render-as="svg" />
+              </div>
+              <div class="flex-1 text-center">
+                <h2 class="text-lg font-bold uppercase leading-tight">{{ madrasahData.name }}</h2>
+                <p class="text-[9px] font-medium leading-tight mt-0.5">NSM: {{ madrasahData.nsm }} | NPSN: {{
+                  madrasahData.npsn }} | Akreditasi: {{ madrasahData.akreditasi }}</p>
+                <div class="mt-1 text-base font-bold border-t-2 border-black pt-1 uppercase">
+                  {{ displayExamName }}
+                </div>
+              </div>
+            </div>
+
+            <!-- Student Identity -->
+            <div class="grid grid-cols-2 gap-x-10 gap-y-1 mb-4">
+              <div class="space-y-0.5">
+                <div class="flex items-center gap-2">
+                  <span class="w-24 text-[11px] font-bold uppercase">Nama Siswa</span>
+                  <span>:</span>
+                  <div class="flex-1 border-b border-black h-4"></div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="w-24 text-[11px] font-bold uppercase">No. Peserta</span>
+                  <span>:</span>
+                  <div class="flex-1 border-b border-black h-4"></div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="w-24 text-[11px] font-bold uppercase">Mapel</span>
+                  <span>:</span>
+                  <div class="flex-1 border-b border-black h-4"></div>
+                </div>
+              </div>
+              <div class="space-y-0.5">
+                <div class="flex items-center gap-2">
+                  <span class="w-24 text-[11px] font-bold uppercase">Kelas</span>
+                  <span>:</span>
+                  <div class="flex-1 border-b border-black h-4"></div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="w-24 text-[11px] font-bold uppercase">Hari / Tanggal</span>
+                  <span>:</span>
+                  <div class="flex-1 border-b border-black h-4"></div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="w-24 text-[11px] font-bold uppercase">Tanda Tangan</span>
+                  <span>:</span>
+                  <div class="flex-1 border-b border-black h-4"></div>
+                </div>
+              </div>
+            </div>
+
+            <div v-if="config.mcCount > 0" class="mb-4">
+              <div class="border-y-2 border-black py-1 mb-3">
+                <div class="flex justify-between items-center">
+                  <h3 class="text-[11px] font-bold uppercase italic">I. Pilihan Ganda</h3>
+                  <div class="flex items-center gap-3">
+                    <span class="text-[9px] font-medium italic">*(Hitamkan/Silang pada kotak jawaban yang dianggap
+                      benar) (Jangan di coblos ya!)</span>
+                    <div class="flex items-center gap-2">
+                      <span class="text-[8px] font-medium">Contoh:</span>
+                      <div class="flex gap-1">
+                        <div class="w-4 h-4 border border-black flex items-center justify-center">
+                          <svg class="w-3 h-3" viewBox="0 0 12 12">
+                            <line x1="2" y1="2" x2="10" y2="10" stroke="black" stroke-width="1.5" />
+                            <line x1="10" y1="2" x2="2" y2="10" stroke="black" stroke-width="1.5" />
+                          </svg>
+                        </div>
+                        <span class="text-[8px] self-center">atau</span>
+                        <div class="w-4 h-4 border border-black bg-black"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-4 gap-x-4 gap-y-3">
+                <div v-for="(group, groupIdx) in mcLayout" :key="groupIdx" class="border border-black p-1">
+                  <div v-for="n in group" :key="n" class="flex items-center gap-1 py-0.5">
+                    <span class="w-5 text-[10px] font-bold text-right">{{ n }}.</span>
+                    <div class="flex gap-1.5">
+                      <div v-for="opt in options.slice(0, config.optionsPerQuestion)" :key="opt"
+                        class="w-5 h-5 border border-black flex items-center justify-center text-[11px] font-bold hover:bg-gray-100 transition-colors">
+                        {{ opt }}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Isian -->
+            <div v-if="config.isianCount > 0" class="mb-4">
+              <div class="border-y-2 border-black py-1 mb-3 flex justify-between items-center">
+                <h3 class="text-[11px] font-bold uppercase italic">II. Isian Singkat</h3>
+                <span class="text-[9px] font-medium italic">*(Jawablah dengan singkat dan tepat pada baris yang
+                  tersedia)</span>
+              </div>
+              <div class="space-y-1">
+                <div v-for="n in config.isianCount" :key="n" class="flex items-start gap-2">
+                  <div class="text-[11px] font-bold min-w-[20px] h-6 flex items-end pb-1">{{ n }}.</div>
+                  <div class="flex-1">
+                    <div class="w-full border-b border-black h-6"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Uraian -->
+            <div v-if="config.uraianCount > 0">
+              <div class="border-y-2 border-black py-1 mb-3 flex justify-between items-center">
+                <h3 class="text-[11px] font-bold uppercase italic">III. Uraian</h3>
+                <span class="text-[9px] font-medium italic">*(Jawablah dengan jelas dan rinci pada baris yang
+                  tersedia)</span>
+              </div>
+              <div class="space-y-2">
+                <div v-for="n in config.uraianCount" :key="n" class="flex items-start gap-2">
+                  <div class="text-[11px] font-bold min-w-[20px] h-7 flex items-end pb-1.5">{{ n }}.</div>
+                  <div class="flex-1">
+                    <div class="w-full border-b border-black h-7"></div>
+                    <div class="w-full border-b border-black h-7"></div>
+                    <div class="w-full border-b border-black h-7"></div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -242,66 +490,151 @@ const mcLayout = computed(() => {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
+  page: f4;
 }
 
-@media screen and (max-width: 1024px) {
-  .f4-page {
-    transform: scale(0.6);
-    margin-top: -150px;
+.a4-page {
+  /* A4 size: 210mm x 297mm */
+  width: 210mm;
+  min-height: 297mm;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  page: a4;
+}
+
+/* Adjust layout for A4 - smaller spacing */
+.a4-page .border-b-\[3px\] {
+  padding-bottom: 8px !important;
+  margin-bottom: 12px !important;
+}
+
+.a4-page .mb-4 {
+  margin-bottom: 12px !important;
+}
+
+.a4-page .gap-y-3 {
+  row-gap: 8px !important;
+}
+
+.a4-page .space-y-2>*+* {
+  margin-top: 6px !important;
+}
+
+.a4-page .h-7 {
+  height: 24px !important;
+}
+
+.a4-page .h-6 {
+  height: 20px !important;
+}
+
+/* Fix dropdown options color in dark mode */
+select option {
+  background-color: rgb(15 23 42);
+  color: white;
+}
+
+@media (prefers-color-scheme: light) {
+  select option {
+    background-color: rgb(226 232 240);
+    color: rgb(15 23 42);
   }
 }
 
 @media screen and (max-width: 768px) {
-  .f4-page {
-    transform: scale(0.4);
-    margin-top: -250px;
+
+  /* Ensure canvas container allows scrolling */
+  .custom-scrollbar {
+    -webkit-overflow-scrolling: touch;
   }
 }
 
+
 @media print {
   @page {
-    size: 215.9mm 330mm;
     margin: 0;
   }
-  
-  /* Hide everything except the canvas */
+
+  /* Use named pages to handle different sizes */
+  @page f4 {
+    size: 215.9mm 330mm;
+  }
+
+  @page a4 {
+    size: A4;
+  }
+
+  /* Reset body and html */
+  html,
   body {
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
     background: white !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
 
-  /* Hide background decorative elements from App.vue */
-  div[class*="fixed top-[-10%]"],
-  div[class*="fixed bottom-[-10%]"],
-  aside,
-  button,
-  .print\:hidden {
+  /* Hide absolutely everything first */
+  body>* {
     display: none !important;
   }
 
-  main {
-    margin: 0 !important;
-    padding: 0 !important;
-    margin-left: 0 !important;
-    width: 100% !important;
+  /* Show only the parent container of f4-canvas */
+  body>div {
+    display: block !important;
   }
 
-  .f4-page {
-    position: relative !important;
-    width: 215.9mm !important;
-    height: 330mm !important;
+  /* Hide all children except the preview canvas container */
+  body>div>* {
+    display: none !important;
+  }
+
+  /* Show only the flex container that holds the canvas */
+  .flex.flex-col.lg\:flex-row {
+    display: flex !important;
+  }
+
+  /* Hide the controls panel */
+  .flex.flex-col.lg\:flex-row>.w-full.lg\:w-96 {
+    display: none !important;
+  }
+
+  /* Show only the preview canvas container */
+  .flex.flex-col.lg\:flex-row>.flex-1 {
+    display: block !important;
+    background: white !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+  }
+
+  /* Position the canvas at the top-left of the page */
+  #f4-canvas {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
     margin: 0 !important;
     padding: 8mm !important;
     box-shadow: none !important;
     border: none !important;
     transform: none !important;
-    visibility: visible !important;
+    background: white !important;
     display: flex !important;
   }
 
-  #f4-canvas * {
-    visibility: visible !important;
+  /* F4 specific print dimensions */
+  #f4-canvas.f4-page {
+    width: 215.9mm !important;
+    height: 330mm !important;
+  }
+
+  /* A4 specific print dimensions */
+  #f4-canvas.a4-page {
+    width: 210mm !important;
+    height: 297mm !important;
+    padding: 6mm !important;
   }
 }
 

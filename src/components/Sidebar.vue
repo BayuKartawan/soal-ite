@@ -7,7 +7,8 @@ import {
   LogOut, 
   ListChecks,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  FileSpreadsheet
 } from 'lucide-vue-next'
 import { useRouter, useRoute } from 'vue-router'
 import { ref, onMounted, onUnmounted } from 'vue'
@@ -17,6 +18,7 @@ const route = useRoute()
 
 const navItems = [
   { name: 'Beranda', path: '/', icon: LayoutDashboard },
+  { name: 'Kisi-kisi', path: '/kisi-kisi', icon: FileSpreadsheet },
   { name: 'Buat Soal', path: '/generate', icon: FilePlus },
   { name: 'Lembar Jawaban', path: '/answer-sheet', icon: ClipboardList },
   { name: 'Rekap Jawaban', path: '/rekap-jawaban', icon: ListChecks },
@@ -58,6 +60,9 @@ onMounted(() => {
 onUnmounted(() => {
   window.removeEventListener('storage', checkApiKey)
 })
+
+const appName = import.meta.env.VITE_APP_NAME
+const appVersion = import.meta.env.VITE_APP_VERSION
 </script>
 
 <template>
@@ -75,7 +80,7 @@ onUnmounted(() => {
           v-show="!isCollapsed"
           class="text-xl font-bold bg-gradient-to-r from-slate-900 to-slate-500 dark:from-white dark:to-gray-400 bg-clip-text text-transparent transition-opacity duration-300"
         >
-          Soal-ITe
+          {{ appName }} {{ appVersion }}
         </h1>
       </div>
       

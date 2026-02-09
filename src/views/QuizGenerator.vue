@@ -1,7 +1,7 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { Sparkles, Loader2, Copy, Check, Download, BrainCircuit, Plus, Trash2 } from 'lucide-vue-next'
+import { Sparkles, Loader2, Copy, Check, Download, BrainCircuit, Plus, Trash2, ChevronLeft, ChevronRight, History, FileSpreadsheet, Info } from 'lucide-vue-next'
 import { GoogleGenerativeAI } from '@google/generative-ai'
 import PizZip from 'pizzip'
 import Docxtemplater from 'docxtemplater'
@@ -9,21 +9,97 @@ import { saveAs } from 'file-saver'
 
 const route = useRoute()
 
+const activeTab = ref('manual') // 'manual' or 'kisi'
+const kisiHistory = ref([])
+const selectedKisiIndex = ref(-1)
+
 const config = ref({
   curriculum: 'Kurikulum Merdeka',
   subject: '',
   grade: '1',
   topics: [''],
-  count: 10,
-  type: 'Pilihan Ganda',
+  pilganCount: 0,
+  pilganOptions: 4,
+  isianCount: 0,
+  uraianCount: 0,
   model: 'gemini-2.5-flash'
 })
+
+
+
+const selectKisi = (index) => {
+  selectedKisiIndex.value = index
+  const kisi = kisiHistory.value[index]
+  if (kisi) {
+    config.value.subject = kisi.subject
+    config.value.grade = kisi.grade
+    config.value.curriculum = kisi.curriculum
+    config.value.topics = [...kisi.topics]
+    
+    // Calculate counts
+    let pg = 0
+    let isian = 0
+    let uraian = 0
+    
+    kisi.results.forEach(item => {
+      const type = (item.bentuk || item.BentukSoal || '').toLowerCase()
+      const count = parseInt(item.jumlah || item.JumlahSoal || 1)
+      if (type.includes('pg') || type.includes('pilihan ganda')) pg += count
+      else if (type.includes('isian')) isian += count
+      else if (type.includes('uraian') || type.includes('essay')) uraian += count
+    })
+    
+    config.value.pilganCount = pg
+    config.value.isianCount = isian
+    config.value.uraianCount = uraian
+  }
+}
 
 const loading = ref(false)
 const results = ref(null)
 const copied = ref(false)
 
+// Pagination
+const currentPage = ref(1)
+const itemsPerPage = 10
+
+// Computed untuk validasi minimal 1 soal
+const hasValidQuestionCount = computed(() => {
+  return config.value.pilganCount > 0 || config.value.isianCount > 0 || config.value.uraianCount > 0
+})
+
+// Computed untuk total soal
+const totalQuestions = computed(() => {
+  return (parseInt(config.value.pilganCount) || 0) + 
+         (parseInt(config.value.isianCount) || 0) + 
+         (parseInt(config.value.uraianCount) || 0)
+})
+
+// Computed untuk pagination
+const paginatedResults = computed(() => {
+  if (!results.value) return []
+  const start = (currentPage.value - 1) * itemsPerPage
+  const end = start + itemsPerPage
+  return results.value.slice(start, end)
+})
+
+const totalPages = computed(() => {
+  if (!results.value) return 0
+  return Math.ceil(results.value.length / itemsPerPage)
+})
+
+const goToPage = (page) => {
+  if (page >= 1 && page <= totalPages.value) {
+    currentPage.value = page
+    // Scroll to top of results
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+}
+
 onMounted(() => {
+  const kHistory = JSON.parse(localStorage.getItem('kisi_history') || '[]')
+  kisiHistory.value = kHistory
+
   const historyId = route.query.id
   if (historyId) {
     const history = JSON.parse(localStorage.getItem('quiz_history') || '[]')
@@ -33,9 +109,11 @@ onMounted(() => {
         curriculum: item.curriculum,
         subject: item.subject,
         grade: item.grade,
-        topics: Array.isArray(item.topics) ? item.topics : [item.subject], // Fallback if topics not saved correctly
-        count: item.count,
-        type: item.type,
+        topics: Array.isArray(item.topics) ? item.topics : [item.subject],
+        pilganCount: item.pilganCount || 0,
+        pilganOptions: item.pilganOptions || 4,
+        isianCount: item.isianCount || 0,
+        uraianCount: item.uraianCount || 0,
         model: item.model
       }
       results.value = item.results
@@ -60,21 +138,84 @@ const generateQuestions = async () => {
     return
   }
 
+  if (!hasValidQuestionCount.value) {
+    alert('Harap isi minimal 1 jenis soal (Pilihan Ganda, Isian, atau Uraian).')
+    return
+  }
+
   loading.value = true
+  currentPage.value = 1 // Reset ke halaman 1
   
   try {
     const genAI = new GoogleGenerativeAI(apiKey)
     const model = genAI.getGenerativeModel({ model: config.value.model })
 
     const topicsString = config.value.topics.filter(t => t.trim() !== '').join(', ')
-    const prompt = `Buatkan ${config.value.count} soal ${config.value.type} untuk jenjang MI (Madrasah Ibtida'iyah) Kelas ${config.value.grade} dengan Kurikulum ${config.value.curriculum} pada Mata Pelajaran ${config.value.subject}. 
-    Materi yang harus dicakup meliputi: ${topicsString}.
-    Soal ini ditujukan untuk evaluasi semester, jadi pastikan bobot soal sesuai dan mencakup materi tersebut secara merata.
     
-    Format jawaban harus dalam JSON array dengan struktur: 
-    [{ "no": 1, "pertanyaan": "...", "pilihan": ["A...", "B...", "C...", "D..."], "kunci": "A", "penjelasan": "..." }]
-    Jika tipe soal adalah Essay, hilangkan field "pilihan" dan "kunci", ganti dengan "jawaban_referensi".
-    Gunakan Bahasa Indonesia yang baik dan benar, serta sesuaikan bahasa untuk anak tingkat MI.`
+    // Build prompt berdasarkan tipe soal yang diminta dengan penomoran terpisah
+    let sections = []
+    let jsonStructureExamples = []
+    
+    if (config.value.pilganCount > 0) {
+      const optionLabels = config.value.pilganOptions === 3 ? 'A, B, C' : 'A, B, C, D'
+      sections.push(`
+BAGIAN 1 - PILIHAN GANDA (${config.value.pilganCount} soal)
+- Buat ${config.value.pilganCount} soal pilihan ganda dengan ${config.value.pilganOptions} opsi (${optionLabels})
+- Nomor urut: 1 sampai ${config.value.pilganCount}
+- Setiap soal harus memiliki field "tipe": "pilgan"`)
+      
+      const pilganExample = config.value.pilganOptions === 3 
+        ? '{ "tipe": "pilgan", "no": 1, "pertanyaan": "...", "pilihan": ["A. ...", "B. ...", "C. ..."], "kunci": "A", "penjelasan": "..." }'
+        : '{ "tipe": "pilgan", "no": 1, "pertanyaan": "...", "pilihan": ["A. ...", "B. ...", "C. ...", "D. ..."], "kunci": "A", "penjelasan": "..." }'
+      jsonStructureExamples.push(pilganExample)
+    }
+    
+    if (config.value.isianCount > 0) {
+      sections.push(`
+BAGIAN 2 - ISIAN SINGKAT (${config.value.isianCount} soal)
+- Buat ${config.value.isianCount} soal isian singkat (jawaban maksimal 2-3 kata atau satu kalimat pendek)
+- Nomor urut: 1 sampai ${config.value.isianCount} (mulai dari 1 lagi)
+- Setiap soal harus memiliki field "tipe": "isian"`)
+      jsonStructureExamples.push('{ "tipe": "isian", "no": 1, "pertanyaan": "...", "jawaban_singkat": "...", "penjelasan": "..." }')
+    }
+    
+    if (config.value.uraianCount > 0) {
+      sections.push(`
+BAGIAN 3 - URAIAN (${config.value.uraianCount} soal)
+- Buat ${config.value.uraianCount} soal uraian (jawaban minimal 3-5 kalimat)
+- Nomor urut: 1 sampai ${config.value.uraianCount} (mulai dari 1 lagi)
+- Setiap soal harus memiliki field "tipe": "uraian"`)
+      jsonStructureExamples.push('{ "tipe": "uraian", "no": 1, "pertanyaan": "...", "jawaban_referensi": "...", "penjelasan": "..." }')
+    }
+
+    let prompt = `Buatkan soal untuk jenjang MI (Madrasah Ibtida'iyah) Kelas ${config.value.grade} dengan Kurikulum ${config.value.curriculum} pada Mata Pelajaran ${config.value.subject}.
+
+Materi yang harus dicakup: ${topicsString}
+\n`
+
+    if (activeTab.value === 'kisi' && selectedKisiIndex.value !== -1) {
+      const selectedKisi = kisiHistory.value[selectedKisiIndex.value]
+      prompt += `PENTING: Gunakan KISI-KISI berikut sebagai panduan utama. 
+Buatlah soal yang sesuai dengan Materi, Indikator Soal, dan Level Kognitif yang tertera di kisi-kisi ini:
+${JSON.stringify(selectedKisi.results)}
+\n`
+    }
+
+    prompt += `${sections.join('\n')}
+
+PENTING:
+- Soal ditujukan untuk evaluasi semester, pastikan bobot soal sesuai dan mencakup materi secara merata
+- SETIAP TIPE SOAL MEMILIKI PENOMORAN SENDIRI yang dimulai dari 1
+- Contoh: PG nomor 1-10, Isian nomor 1-5, Uraian nomor 1-5
+- Gunakan Bahasa Indonesia yang baik dan benar, sesuaikan untuk anak tingkat MI
+- Urutkan hasil dalam array: semua soal pilgan dulu, lalu isian, lalu uraian
+
+Format jawaban harus dalam JSON array dengan struktur:
+[
+  ${jsonStructureExamples.join(',\n  ')}
+]
+
+PENTING: Berikan HANYA JSON array tanpa penjelasan tambahan, tanpa markdown code block, tanpa backtick.`
 
     const result = await model.generateContent(prompt)
     const response = await result.response
@@ -82,8 +223,19 @@ const generateQuestions = async () => {
     
     const jsonMatch = text.match(/\[[\s\S]*\]/)
     if (jsonMatch) {
-      results.value = JSON.parse(jsonMatch[0])
-      saveToHistory(results.value)
+      const parsedResults = JSON.parse(jsonMatch[0])
+      
+      // Sortir: pilgan dulu, lalu isian, lalu uraian
+      const sorted = parsedResults.sort((a, b) => {
+        const typeOrder = { pilgan: 1, isian: 2, uraian: 3 }
+        if (typeOrder[a.tipe] !== typeOrder[b.tipe]) {
+          return typeOrder[a.tipe] - typeOrder[b.tipe]
+        }
+        return a.no - b.no
+      })
+      
+      results.value = sorted
+      saveToHistory(sorted)
     } else {
       throw new Error('Gagal memproses format response AI.')
     }
@@ -105,13 +257,14 @@ const saveToHistory = (data) => {
       grade: config.value.grade,
       curriculum: config.value.curriculum,
       topics: [...config.value.topics],
-      type: config.value.type,
-      count: config.value.count,
+      pilganCount: config.value.pilganCount,
+      pilganOptions: config.value.pilganOptions,
+      isianCount: config.value.isianCount,
+      uraianCount: config.value.uraianCount,
       model: config.value.model,
       results: data
     }
     
-    // Add to beginning and limit to 10
     const updatedHistory = [newEntry, ...history].slice(0, 10)
     localStorage.setItem('quiz_history', JSON.stringify(updatedHistory))
   } catch (e) {
@@ -129,40 +282,34 @@ const downloadAsDocx = async () => {
   if (!results.value) return
 
   try {
-    // 1. Ambil template dari folder public
     const response = await fetch('/template.docx')
     if (!response.ok) {
         throw new Error('Template file "public/template.docx" tidak ditemukan. Harap pastikan file tersebut sudah ada di folder public.')
     }
     const content = await response.arrayBuffer()
 
-    // 2. Load template menggunakan PizZip
     const zip = new PizZip(content)
     
-    // 3. Inisialisasi Docxtemplater
     const doc = new Docxtemplater(zip, {
       paragraphLoop: true,
       linebreaks: true,
     })
 
-    // 4. Siapkan data untuk dikirim ke template
     const data = {
       subject: config.value.subject,
       grade: config.value.grade,
       curriculum: config.value.curriculum,
-      type: config.value.type,
+      total_questions: totalQuestions.value,
       results: results.value.map(q => ({
         ...q,
-        // Helper untuk mempermudah pengecekan di template
-        is_mcq: !!q.pilihan,
-        is_essay: !!q.jawaban_referensi
+        is_mcq: q.tipe === 'pilgan' || !!q.pilihan,
+        is_isian: q.tipe === 'isian' || !!q.jawaban_singkat,
+        is_essay: q.tipe === 'uraian' || !!q.jawaban_referensi
       }))
     }
 
-    // 5. Render data ke dalam template
     doc.render(data)
 
-    // 6. Generate blob dan download
     const out = doc.getZip().generate({
       type: "blob",
       mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -173,6 +320,44 @@ const downloadAsDocx = async () => {
     console.error(error)
     alert('Gagal mendownload DOCX: ' + error.message)
   }
+}
+
+// Helper untuk mendapatkan badge tipe soal
+const getTypeBadge = (question) => {
+  if (question.tipe === 'pilgan' || question.pilihan) {
+    return { text: 'PG', class: 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/30' }
+  } else if (question.tipe === 'isian' || question.jawaban_singkat) {
+    return { text: 'Isian', class: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30' }
+  } else if (question.tipe === 'uraian' || question.jawaban_referensi) {
+    return { text: 'Uraian', class: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/30' }
+  }
+  return { text: '?', class: 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/30' }
+}
+
+// Helper untuk mendapatkan section header
+const getSectionHeader = (index) => {
+  if (!results.value || index === 0) return null
+  
+  const currentType = results.value[index].tipe
+  const prevType = results.value[index - 1].tipe
+  
+  if (currentType !== prevType) {
+    if (currentType === 'isian') {
+      return 'B. ISIAN SINGKAT'
+    } else if (currentType === 'uraian') {
+      return 'C. URAIAN'
+    }
+  }
+  return null
+}
+
+const getFirstSectionHeader = () => {
+  if (!results.value || results.value.length === 0) return null
+  const firstType = results.value[0].tipe
+  if (firstType === 'pilgan') return 'A. PILIHAN GANDA'
+  if (firstType === 'isian') return 'B. ISIAN SINGKAT'
+  if (firstType === 'uraian') return 'C. URAIAN'
+  return null
 }
 </script>
 
@@ -192,6 +377,53 @@ const downloadAsDocx = async () => {
       <!-- Config Panel -->
       <div class="lg:col-span-1 space-y-6">
         <div class="glass p-6 rounded-3xl border border-slate-300 dark:border-white/10 space-y-6">
+          <!-- Tab Switcher -->
+          <div class="flex p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-white/10">
+            <button 
+              @click="activeTab = 'manual'"
+              :class="activeTab === 'manual' ? 'bg-white dark:bg-white/10 shadow-sm text-indigo-600 dark:text-indigo-400 font-bold' : 'text-slate-500 dark:text-gray-400 hover:text-slate-700 dark:hover:text-gray-200'"
+              class="flex-1 py-2 px-4 rounded-xl text-xs transition-all flex items-center justify-center gap-2"
+            >
+              <Plus :size="14" />
+              Input Manual
+            </button>
+            <button 
+              @click="activeTab = 'kisi'"
+              :class="activeTab === 'kisi' ? 'bg-white dark:bg-white/10 shadow-sm text-indigo-600 dark:text-indigo-400 font-bold' : 'text-slate-500 dark:text-gray-400 hover:text-slate-700 dark:hover:text-gray-200'"
+              class="flex-1 py-2 px-4 rounded-xl text-xs transition-all flex items-center justify-center gap-2"
+            >
+              <History :size="14" />
+              Dari Kisi-kisi
+            </button>
+          </div>
+
+          <!-- Kisi-kisi Selector -->
+          <div v-if="activeTab === 'kisi'" class="space-y-3">
+            <div class="flex items-center gap-2 text-indigo-600 dark:text-indigo-400 font-bold text-[10px] uppercase tracking-widest px-1">
+              <FileSpreadsheet :size="14" />
+              Pilih Riwayat Kisi-kisi
+            </div>
+            <div v-if="kisiHistory.length === 0" class="p-4 bg-amber-500/10 border border-amber-500/20 rounded-xl flex items-start gap-3">
+              <Info :size="16" class="text-amber-500 shrink-0 mt-0.5" />
+              <p class="text-xs text-amber-600 dark:text-amber-400 leading-relaxed font-medium">Belum ada riwayat kisi-kisi.</p>
+            </div>
+            <div v-else class="space-y-2 max-h-[220px] overflow-y-auto pr-2 custom-scrollbar">
+              <button 
+                v-for="(history, index) in kisiHistory" 
+                :key="history.id"
+                @click="selectKisi(index)"
+                :class="selectedKisiIndex === index ? 'border-indigo-500 bg-indigo-500/5 ring-1 ring-indigo-500' : 'border-slate-300 dark:border-white/10 hover:border-indigo-500/50 hover:bg-slate-100 dark:hover:bg-white/5'"
+                class="w-full text-left p-3 rounded-xl border transition-all text-xs"
+              >
+                <div class="font-bold text-slate-900 dark:text-white mb-1 truncate">{{ history.subject }}</div>
+                <div class="flex justify-between items-center text-[10px] text-slate-500">
+                  <span>Kelas {{ history.grade }}</span>
+                  <span>{{ new Date(history.date).toLocaleDateString('id-ID') }}</span>
+                </div>
+              </button>
+            </div>
+          </div>
+
           <div class="grid grid-cols-1 gap-4">
             <div class="space-y-2">
               <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Kurikulum</label>
@@ -203,12 +435,29 @@ const downloadAsDocx = async () => {
             
             <div class="space-y-2">
               <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Mata Pelajaran</label>
-              <input 
+              <select 
                 v-model="config.subject"
-                type="text" 
-                placeholder="Misal: Akidah Akhlak, Fikih, IPA..."
                 class="w-full bg-slate-200 dark:bg-slate-900 border border-slate-300 dark:border-white/5 rounded-xl py-3 px-4 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all"
-              />
+              >
+                <option value="" disabled>Pilih Mata Pelajaran</option>
+                <optgroup label="Mata Pelajaran PAI">
+                  <option value="Akidah Akhlak">Akidah Akhlak</option>
+                  <option value="Fikih">Fikih</option>
+                  <option value="Qur'an Hadits">Qur'an Hadits</option>
+                  <option value="Sejarah Kebudayaan Islam (SKI)">Sejarah Kebudayaan Islam (SKI)</option>
+                  <option value="Bahasa Arab">Bahasa Arab</option>
+                </optgroup>
+                <optgroup label="Mata Pelajaran Umum">
+                  <option value="Bahasa Indonesia">Bahasa Indonesia</option>
+                  <option value="Matematika">Matematika</option>
+                  <option value="IPA (Ilmu Pengetahuan Alam)">IPA (Ilmu Pengetahuan Alam)</option>
+                  <option value="IPS (Ilmu Pengetahuan Sosial)">IPS (Ilmu Pengetahuan Sosial)</option>
+                  <option value="PPKn (Pendidikan Pancasila dan Kewarganegaraan)">PPKn</option>
+                  <option value="Bahasa Inggris">Bahasa Inggris</option>
+                  <option value="PJOK (Pendidikan Jasmani, Olahraga dan Kesehatan)">PJOK</option>
+                  <option value="Seni Budaya dan Prakarya (SBdP)">Seni Budaya dan Prakarya</option>
+                </optgroup>
+              </select>
             </div>
 
             <div class="space-y-2">
@@ -244,21 +493,71 @@ const downloadAsDocx = async () => {
             </div>
           </div>
 
-          <div class="grid grid-cols-2 gap-4">
+          <!-- Jumlah Soal per Tipe -->
+          <div class="space-y-4 p-4 bg-slate-100 dark:bg-slate-900/50 rounded-2xl border border-slate-300 dark:border-white/5">
+            <div class="flex items-center justify-between mb-2">
+              <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Jumlah Soal per Tipe</label>
+              <span v-if="totalQuestions > 0" class="text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                Total: {{ totalQuestions }}
+              </span>
+            </div>
+            
+            <!-- Pilihan Ganda -->
             <div class="space-y-2">
-              <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Jumlah Soal</label>
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-semibold text-purple-600 dark:text-purple-400">Pilihan Ganda</label>
+                <span class="text-[10px] text-slate-400 dark:text-gray-500">maks. 40 soal</span>
+              </div>
+              <div class="flex gap-2">
+                <input 
+                  v-model.number="config.pilganCount"
+                  type="number" 
+                  min="0"
+                  max="40"
+                  placeholder="0"
+                  class="flex-1 bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none transition-all"
+                />
+                <select 
+                  v-model.number="config.pilganOptions"
+                  :disabled="!config.pilganCount || config.pilganCount === 0"
+                  class="bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 rounded-xl py-2 px-3 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none transition-all disabled:opacity-50"
+                >
+                  <option :value="3">3 Opsi</option>
+                  <option :value="4">4 Opsi</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Isian Singkat -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-semibold text-blue-600 dark:text-blue-400">Isian Singkat</label>
+                <span class="text-[10px] text-slate-400 dark:text-gray-500">maks. 10 soal</span>
+              </div>
               <input 
-                v-model="config.count"
+                v-model.number="config.isianCount"
                 type="number" 
-                class="w-full bg-slate-200 dark:bg-slate-900 border border-slate-300 dark:border-white/5 rounded-xl py-3 px-4 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all"
+                min="0"
+                max="10"
+                placeholder="0"
+                class="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500/50 outline-none transition-all"
               />
             </div>
+
+            <!-- Uraian -->
             <div class="space-y-2">
-              <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Tipe Soal</label>
-              <select v-model="config.type" class="w-full bg-slate-200 dark:bg-slate-900 border border-slate-300 dark:border-white/5 rounded-xl py-3 px-4 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all">
-                <option>Pilihan Ganda</option>
-                <option>Essay</option>
-              </select>
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-semibold text-indigo-600 dark:text-indigo-400">Uraian</label>
+                <span class="text-[10px] text-slate-400 dark:text-gray-500">maks. 10 soal</span>
+              </div>
+              <input 
+                v-model.number="config.uraianCount"
+                type="number" 
+                min="0"
+                max="10"
+                placeholder="0"
+                class="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all"
+              />
             </div>
           </div>
 
@@ -279,13 +578,17 @@ const downloadAsDocx = async () => {
 
           <button 
             @click="generateQuestions"
-            :disabled="loading || !config.subject || config.topics.every(t => !t)"
+            :disabled="loading || !config.subject || config.topics.every(t => !t) || !hasValidQuestionCount"
             class="w-full bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 disabled:opacity-50 text-white py-4 px-6 rounded-2xl font-bold flex items-center justify-center gap-3 transition-all shadow-xl shadow-indigo-600/20 group text-sm sm:text-base"
           >
             <Loader2 v-if="loading" class="animate-spin" :size="20" />
             <Sparkles v-else class="group-hover:rotate-12 transition-transform" :size="20" />
             {{ loading ? 'Memproses...' : 'Buat Soal' }}
           </button>
+          
+          <p v-if="!hasValidQuestionCount && !loading" class="text-xs text-center text-amber-600 dark:text-amber-400">
+            * Isi minimal 1 jenis soal
+          </p>
         </div>
       </div>
 
@@ -315,7 +618,9 @@ const downloadAsDocx = async () => {
           <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 px-4">
             <div>
               <h2 class="text-xl font-bold text-slate-900 dark:text-white">Hasil Soal {{ config.subject }}</h2>
-              <p class="text-xs text-slate-500 dark:text-gray-500">Kelas {{ config.grade }} MI • {{ config.curriculum }}</p>
+              <p class="text-xs text-slate-500 dark:text-gray-500">
+                Kelas {{ config.grade }} MI • {{ config.curriculum }} • {{ totalQuestions }} soal
+              </p>
             </div>
             <div class="flex gap-2 w-full sm:w-auto">
               <button @click="copyToClipboard" class="flex-1 sm:flex-initial flex items-center justify-center gap-2 p-3 glass rounded-xl text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white transition-colors relative">
@@ -330,38 +635,120 @@ const downloadAsDocx = async () => {
             </div>
           </div>
 
+          <!-- Pagination Controls Top -->
+          <div v-if="totalPages > 1" class="flex items-center justify-center gap-2 px-4">
+            <button 
+              @click="goToPage(currentPage - 1)"
+              :disabled="currentPage === 1"
+              class="p-2 glass rounded-xl border border-slate-300 dark:border-white/5 disabled:opacity-30 hover:border-indigo-500/50 transition-colors"
+            >
+              <ChevronLeft :size="20" class="text-slate-600 dark:text-gray-400" />
+            </button>
+            
+            <div class="flex gap-1">
+              <button
+                v-for="page in totalPages"
+                :key="page"
+                @click="goToPage(page)"
+                :class="currentPage === page ? 'bg-indigo-600 text-white' : 'glass text-slate-600 dark:text-gray-400 hover:border-indigo-500/50'"
+                class="w-10 h-10 rounded-xl border border-slate-300 dark:border-white/5 font-semibold text-sm transition-all"
+              >
+                {{ page }}
+              </button>
+            </div>
+            
+            <button 
+              @click="goToPage(currentPage + 1)"
+              :disabled="currentPage === totalPages"
+              class="p-2 glass rounded-xl border border-slate-300 dark:border-white/5 disabled:opacity-30 hover:border-indigo-500/50 transition-colors"
+            >
+              <ChevronRight :size="20" class="text-slate-600 dark:text-gray-400" />
+            </button>
+          </div>
+
           <div class="space-y-4">
-            <div v-for="q in results" :key="q.no" class="glass p-6 rounded-3xl border border-slate-300 dark:border-white/10 hover:border-indigo-500/50 dark:hover:border-white/20 transition-all">
-              <div class="flex gap-4">
-                <span class="w-8 h-8 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 rounded-lg flex items-center justify-center font-bold flex-shrink-0 text-sm">
-                  {{ q.no }}
-                </span>
-                <div class="space-y-4 flex-1 min-w-0">
-                  <p class="text-slate-900 dark:text-white text-base sm:text-lg font-medium leading-relaxed">{{ q.pertanyaan }}</p>
+            <!-- Section Header for First Item on Page -->
+            <div v-if="currentPage === 1 && getFirstSectionHeader()" class="px-4">
+              <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-2">{{ getFirstSectionHeader() }}</h3>
+              <div class="h-1 w-20 bg-gradient-to-r from-indigo-600 to-violet-600 rounded-full"></div>
+            </div>
+
+            <div v-for="(q, index) in paginatedResults" :key="'q-' + q.tipe + '-' + q.no">
+              <!-- Section Headers ketika ganti tipe -->
+              <div v-if="getSectionHeader((currentPage - 1) * itemsPerPage + index)" class="px-4 mt-8 mb-4">
+                <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-2">{{ getSectionHeader((currentPage - 1) * itemsPerPage + index) }}</h3>
+                <div class="h-1 w-20 bg-gradient-to-r from-indigo-600 to-violet-600 rounded-full"></div>
+              </div>
+
+              <div class="glass p-6 rounded-3xl border border-slate-300 dark:border-white/10 hover:border-indigo-500/50 dark:hover:border-white/20 transition-all">
+                <div class="flex gap-4">
+                  <div class="flex flex-col items-center gap-2 flex-shrink-0">
+                    <span class="w-10 h-10 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 rounded-xl flex items-center justify-center font-bold text-base">
+                      {{ q.no }}
+                    </span>
+                    <span :class="getTypeBadge(q).class" class="text-[10px] font-bold px-2 py-1 rounded-md uppercase border">
+                      {{ getTypeBadge(q).text }}
+                    </span>
+                  </div>
                   
-                  <div v-if="q.pilihan" class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <div 
-                      v-for="(opt, idx) in q.pilihan" 
-                      :key="idx"
-                      :class="opt.startsWith(q.kunci) ? 'bg-green-500/10 border-green-500/30 text-green-600 dark:text-green-300' : 'bg-slate-100 dark:bg-white/5 border-slate-300 dark:border-white/5 text-slate-600 dark:text-gray-400'"
-                      class="p-4 rounded-2xl border text-sm transition-colors"
-                    >
-                      {{ opt }}
+                  <div class="space-y-4 flex-1 min-w-0">
+                    <p class="text-slate-900 dark:text-white text-base sm:text-lg font-medium leading-relaxed">{{ q.pertanyaan }}</p>
+                    
+                    <!-- Pilihan Ganda -->
+                    <div v-if="q.pilihan" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div 
+                        v-for="(opt, idx) in q.pilihan" 
+                        :key="idx"
+                        :class="opt.startsWith(q.kunci) ? 'bg-green-500/10 border-green-500/30 text-green-600 dark:text-green-300' : 'bg-slate-100 dark:bg-white/5 border-slate-300 dark:border-white/5 text-slate-600 dark:text-gray-400'"
+                        class="p-4 rounded-2xl border text-sm transition-colors"
+                      >
+                        {{ opt }}
+                      </div>
                     </div>
-                  </div>
 
-                  <div v-if="q.jawaban_referensi" class="p-4 bg-indigo-500/10 border border-indigo-500/30 rounded-2xl">
-                    <p class="text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase mb-2">Jawaban Referensi:</p>
-                    <p class="text-sm text-slate-700 dark:text-gray-300">{{ q.jawaban_referensi }}</p>
-                  </div>
+                    <!-- Isian Singkat -->
+                    <div v-if="q.jawaban_singkat" class="p-4 bg-blue-500/10 border border-blue-500/30 rounded-2xl">
+                      <p class="text-xs font-bold text-blue-600 dark:text-blue-400 uppercase mb-2">Jawaban Singkat:</p>
+                      <p class="text-sm font-semibold text-slate-700 dark:text-gray-300">{{ q.jawaban_singkat }}</p>
+                    </div>
 
-                  <div v-if="q.penjelasan" class="p-4 bg-slate-200 dark:bg-slate-900 rounded-2xl border border-slate-300 dark:border-white/5">
-                    <p class="text-xs font-bold text-slate-500 dark:text-gray-500 uppercase mb-2">Penjelasan:</p>
-                    <p class="text-xs text-slate-500 dark:text-gray-400 italic">{{ q.penjelasan }}</p>
+                    <!-- Uraian -->
+                    <div v-if="q.jawaban_referensi" class="p-4 bg-indigo-500/10 border border-indigo-500/30 rounded-2xl">
+                      <p class="text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase mb-2">Jawaban Referensi:</p>
+                      <p class="text-sm text-slate-700 dark:text-gray-300 leading-relaxed">{{ q.jawaban_referensi }}</p>
+                    </div>
+
+                    <div v-if="q.penjelasan" class="p-4 bg-slate-200 dark:bg-slate-900 rounded-2xl border border-slate-300 dark:border-white/5">
+                      <p class="text-xs font-bold text-slate-500 dark:text-gray-500 uppercase mb-2">Penjelasan:</p>
+                      <p class="text-xs text-slate-500 dark:text-gray-400 italic leading-relaxed">{{ q.penjelasan }}</p>
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
+          </div>
+
+          <!-- Pagination Controls Bottom -->
+          <div v-if="totalPages > 1" class="flex items-center justify-center gap-2 px-4 pt-4">
+            <button 
+              @click="goToPage(currentPage - 1)"
+              :disabled="currentPage === 1"
+              class="p-2 glass rounded-xl border border-slate-300 dark:border-white/5 disabled:opacity-30 hover:border-indigo-500/50 transition-colors"
+            >
+              <ChevronLeft :size="20" class="text-slate-600 dark:text-gray-400" />
+            </button>
+            
+            <span class="text-sm text-slate-600 dark:text-gray-400 font-medium px-4">
+              Halaman {{ currentPage }} dari {{ totalPages }}
+            </span>
+            
+            <button 
+              @click="goToPage(currentPage + 1)"
+              :disabled="currentPage === totalPages"
+              class="p-2 glass rounded-xl border border-slate-300 dark:border-white/5 disabled:opacity-30 hover:border-indigo-500/50 transition-colors"
+            >
+              <ChevronRight :size="20" class="text-slate-600 dark:text-gray-400" />
+            </button>
           </div>
         </div>
       </div>

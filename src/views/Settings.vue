@@ -1,6 +1,12 @@
 <script setup>
 import { ref, onMounted } from 'vue'
-import { Save, Key, ShieldCheck, Eye, EyeOff, Sun, Moon, Laptop, Palette } from 'lucide-vue-next'
+import { 
+  Save, Key, ShieldCheck, Eye, EyeOff, Sun, Moon, 
+  Laptop, Palette, Info, User, Github, Globe, ExternalLink 
+} from 'lucide-vue-next'
+
+const appName = import.meta.env.VITE_APP_NAME || 'Pisiki'
+const appVersion = import.meta.env.VITE_APP_VERSION || '1.0'
 
 const apiKey = ref('')
 const showKey = ref(false)
@@ -40,15 +46,16 @@ const saveSettings = () => {
 </script>
 
 <template>
-  <div class="max-w-2xl animate-in slide-in-from-bottom-4 duration-500">
+  <div class="animate-in slide-in-from-bottom-4 duration-500">
     <div class="mb-8">
       <h1 class="text-3xl font-bold text-slate-900 dark:text-white mb-2">Pengaturan</h1>
-      <p class="text-slate-500 dark:text-gray-400">Konfigurasi API Key dan preferensi aplikasi Anda.</p>
+      <p class="text-slate-500 dark:text-gray-400">Konfigurasi API Key, preferensi aplikasi, dan informasi sistem.</p>
     </div>
 
-    <div class="space-y-6">
+    <!-- Masonry-like Grid Layout -->
+    <div class="columns-1 lg:columns-2 gap-6 space-y-6">
       <!-- API Key Section -->
-      <div class="glass p-6 md:p-8 rounded-3xl border border-slate-300 dark:border-white/10">
+      <div class="break-inside-avoid glass p-6 md:p-8 rounded-3xl border border-slate-300 dark:border-white/10 mb-6">
         <div class="mb-6 flex items-center gap-3 border-b border-slate-300 dark:border-white/10 pb-4">
           <div class="p-2 bg-indigo-500/10 rounded-lg">
             <Key class="text-indigo-600 dark:text-indigo-400" :size="24" />
@@ -79,13 +86,13 @@ const saveSettings = () => {
             </button>
           </div>
           <p class="text-xs text-slate-500 dark:text-gray-500">
-            API Key Anda disimpan secara lokal di browser. <a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-indigo-600 dark:text-indigo-400 hover:underline">Dapatkan API Key disini</a>.
+            API Key Anda disimpan secara lokal di browser. <a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1">Dapatkan API Key disini <ExternalLink :size="12" /></a>
           </p>
         </div>
       </div>
 
       <!-- Theme Section -->
-      <div class="glass p-6 md:p-8 rounded-3xl border border-slate-300 dark:border-white/10">
+      <div class="break-inside-avoid glass p-6 md:p-8 rounded-3xl border border-slate-300 dark:border-white/10 mb-6">
         <div class="mb-6 flex items-center gap-3 border-b border-slate-300 dark:border-white/10 pb-4">
           <div class="p-2 bg-purple-500/10 rounded-lg">
             <Palette class="text-purple-600 dark:text-purple-400" :size="24" />
@@ -117,19 +124,88 @@ const saveSettings = () => {
         </div>
       </div>
 
-      <!-- Action Bar -->
-      <div class="glass p-4 rounded-2xl border border-slate-300 dark:border-white/10 flex items-center justify-between sticky bottom-4 z-10 shadow-xl backdrop-blur-xl">
-        <div class="flex items-center gap-2 text-green-600 dark:text-green-400" v-if="saved">
+      <!-- About App Section -->
+      <div class="break-inside-avoid glass p-6 md:p-8 rounded-3xl border border-slate-300 dark:border-white/10 mb-6">
+        <div class="mb-6 flex items-center gap-3 border-b border-slate-300 dark:border-white/10 pb-4">
+          <div class="p-2 bg-blue-500/10 rounded-lg">
+            <Info class="text-blue-600 dark:text-blue-400" :size="24" />
+          </div>
+          <div>
+            <h2 class="text-lg font-bold text-slate-900 dark:text-white">Tentang Aplikasi</h2>
+            <p class="text-sm text-slate-500 dark:text-gray-400">Informasi detail mengenai sistem</p>
+          </div>
+        </div>
+
+        <div class="space-y-4">
+          <div class="flex items-center justify-between py-2 border-b border-slate-100 dark:border-white/5">
+            <span class="text-sm text-slate-500 dark:text-gray-400">Nama Aplikasi</span>
+            <span class="text-sm font-bold text-slate-900 dark:text-white">{{ appName }}</span>
+          </div>
+          <div class="flex items-center justify-between py-2 border-b border-slate-100 dark:border-white/5">
+            <span class="text-sm text-slate-500 dark:text-gray-400">Versi</span>
+            <span class="text-sm font-bold text-indigo-600 dark:text-indigo-400">v{{ appVersion }}</span>
+          </div>
+          <div class="flex flex-col gap-1">
+            <span class="text-sm text-slate-500 dark:text-gray-400 font-bold mb-1">Deskripsi</span>
+            <p class="text-sm text-slate-700 dark:text-gray-300 leading-relaxed">
+              {{ appName }} adalah platform cerdas yang memanfaatkan kecerdasan buatan untuk membantu guru dan pengajar dalam membuat kisi-kisi dan butir soal ujian secara otomatis dan efisien.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Creator Section -->
+      <div class="break-inside-avoid glass p-6 md:p-8 rounded-3xl border border-slate-300 dark:border-white/10 mb-6">
+        <div class="mb-6 flex items-center gap-3 border-b border-slate-300 dark:border-white/10 pb-4">
+          <div class="p-2 bg-emerald-500/10 rounded-lg">
+            <User class="text-emerald-600 dark:text-emerald-400" :size="24" />
+          </div>
+          <div>
+            <h2 class="text-lg font-bold text-slate-900 dark:text-white">Pembuat</h2>
+            <p class="text-sm text-slate-500 dark:text-gray-400">Informasi pengembang aplikasi</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-4 mb-6">
+          <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white text-2xl font-bold shadow-lg">
+            BK
+          </div>
+          <div>
+            <h3 class="text-lg font-bold text-slate-900 dark:text-white">Bayu Kartawan</h3>
+            <p class="text-sm text-slate-500 dark:text-gray-400">Fullstack Web Developer</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <a href="#" class="flex items-center gap-2 p-3 rounded-xl bg-slate-200 dark:bg-white/5 border border-slate-300 dark:border-white/10 text-slate-700 dark:text-gray-300 hover:border-indigo-500 transition-all text-sm font-medium">
+            <Github :size="16" />
+            GitHub
+          </a>
+          <a href="#" class="flex items-center gap-2 p-3 rounded-xl bg-slate-200 dark:bg-white/5 border border-slate-300 dark:border-white/10 text-slate-700 dark:text-gray-300 hover:border-indigo-500 transition-all text-sm font-medium">
+            <Globe :size="16" />
+            Website
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Padding for Action Bar -->
+    <div class="h-20 sm:h-24"></div>
+
+    <!-- Action Bar -->
+    <div class="max-w-4xl mx-auto fixed bottom-6 left-6 right-6 lg:left-80 z-20">
+      <div class="glass p-4 rounded-2xl border border-slate-300 dark:border-white/10 flex items-center justify-between shadow-2xl backdrop-blur-xl">
+        <div class="flex items-center gap-2 text-green-600 dark:text-green-400 px-4" v-if="saved">
           <ShieldCheck :size="16" />
           <span class="text-sm font-medium">Pengaturan berhasil disimpan!</span>
         </div>
-        <div v-else>
+        <div v-else class="px-4">
             <span class="text-sm text-slate-500 dark:text-gray-400 hidden sm:inline">Perubahan disimpan secara lokal.</span>
         </div>
         
         <button
           @click="saveSettings"
-          class="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white px-8 py-3 rounded-xl font-bold transition-all shadow-lg shadow-indigo-600/20 active:scale-95"
+          class="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white px-8 py-3 rounded-xl font-bold transition-all shadow-lg shadow-indigo-600/20 active:scale-95 whitespace-nowrap"
         >
           <Save :size="18" />
           Simpan Perubahan
