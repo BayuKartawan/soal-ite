@@ -3,10 +3,9 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuth } from '../auth'
 import PatternLock from '../components/PatternLock.vue'
-import { ShieldCheck, Lock, ChevronRight } from 'lucide-vue-next'
 
 const router = useRouter()
-const { login } = useAuth()
+const { login, showToast } = useAuth()
 const error = ref('')
 const patternLock = ref(null)
 
@@ -15,10 +14,13 @@ const REQUIRED_PATTERN = [0, 1, 2, 5, 8]
 
 const handleComplete = (pattern) => {
   if (JSON.stringify(pattern) === JSON.stringify(REQUIRED_PATTERN)) {
+    // Pattern benar - otomatis masuk
     login()
     router.push('/')
   } else {
+    // Pattern salah - otomatis reset dan tampilkan error
     error.value = 'Pola salah, silakan coba lagi.'
+    showToast('Login gagal! Pola yang Anda masukkan salah.', 'error')
     patternLock.value?.reset()
     setTimeout(() => {
       error.value = ''
@@ -36,17 +38,10 @@ const appName = import.meta.env.VITE_APP_NAME || 'Pisiki'
     <div class="fixed bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-violet-500/10 dark:bg-violet-500/5 blur-[120px] rounded-full -z-10 animate-pulse" style="animation-delay: 2s"></div>
 
     <div class="w-full max-w-md px-6 py-12 flex flex-col items-center text-center">
-      <!-- Logo/Icon -->
-      <div class="w-20 h-20 bg-indigo-600 rounded-3xl flex items-center justify-center shadow-2xl shadow-indigo-500/40 mb-8 animate-bounce-subtle">
-        <Lock :size="40" class="text-white" />
-      </div>
 
       <h1 class="text-3xl font-black text-slate-900 dark:text-white mb-2 tracking-tight">
-        Selamat Datang
+        PISIKI 1.0
       </h1>
-      <p class="text-slate-500 dark:text-slate-400 mb-12 max-w-[280px]">
-        Silakan gambar pola keamanan Anda untuk masuk ke <span class="text-indigo-600 font-bold">{{ appName }}</span>
-      </p>
 
       <!-- Pattern Lock Component -->
       <PatternLock 
@@ -59,18 +54,11 @@ const appName = import.meta.env.VITE_APP_NAME || 'Pisiki'
         class="mt-8 min-h-[24px] transition-all duration-300 transform"
         :class="error ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'"
       >
-        <p class="text-red-500 font-medium flex items-center gap-2">
+        <p class="text-red-500 font-medium flex items-center justify-center gap-2">
           <span>{{ error }}</span>
         </p>
       </div>
-
-      <div class="mt-auto pt-12 flex flex-col items-center gap-4 text-slate-400 dark:text-slate-600">
-        <div class="flex items-center gap-2 text-sm">
-          <ShieldCheck :size="16" />
-          <span>Sistem Keamanan Terenkripsi</span>
-        </div>
-        <p class="text-xs">Petunjuk: Buat pola huruf 'L' terbalik (Atas & Kanan)</p>
-      </div>
+      
     </div>
   </div>
 </template>

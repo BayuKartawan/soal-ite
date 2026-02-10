@@ -3,8 +3,9 @@ import { ref, onMounted, watch } from 'vue'
 import Sidebar from './components/Sidebar.vue'
 import Navbar from './components/Navbar.vue'
 import { useAuth } from './auth'
+import { CheckCircle, AlertCircle, Info } from 'lucide-vue-next'
 
-const { isAuthenticated } = useAuth()
+const { isAuthenticated, toast } = useAuth()
 const isSidebarOpen = ref(false)
 const isSidebarCollapsed = ref(localStorage.getItem('sidebar_collapsed') === 'true')
 const theme = ref(localStorage.getItem('theme') || 'system')
@@ -100,10 +101,46 @@ onMounted(() => {
     <!-- Background Decorative Elements -->
     <div class="fixed top-[-10%] left-[-10%] w-[40%] h-[40%] bg-indigo-500/10 dark:bg-indigo-500/5 blur-[120px] rounded-full -z-10 animate-pulse"></div>
     <div class="fixed bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-violet-500/10 dark:bg-violet-500/5 blur-[120px] rounded-full -z-10 animate-pulse" style="animation-delay: 2s"></div>
+
+    <!-- Global Toast Notifications -->
+    <transition name="toast">
+      <div 
+        v-if="toast.show" 
+        class="fixed top-6 right-6 z-[200] flex items-center gap-3 px-6 py-4 rounded-2xl glass shadow-2xl border border-slate-300 dark:border-white/10 max-w-sm"
+      >
+        <div 
+          class="p-2 rounded-xl"
+          :class="{
+            'bg-green-500/10 text-green-600 dark:text-green-400': toast.type === 'success',
+            'bg-red-500/10 text-red-600 dark:text-red-400': toast.type === 'error',
+            'bg-blue-500/10 text-blue-600 dark:text-blue-400': toast.type === 'info',
+          }"
+        >
+          <CheckCircle v-if="toast.type === 'success'" :size="20" />
+          <AlertCircle v-else-if="toast.type === 'error'" :size="20" />
+          <Info v-else :size="20" />
+        </div>
+        <p class="text-sm font-bold text-slate-700 dark:text-gray-200">{{ toast.message }}</p>
+      </div>
+    </transition>
   </div>
 </template>
 
 <style>
+.toast-enter-active,
+.toast-leave-active {
+  transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.toast-enter-from {
+  opacity: 0;
+  transform: translateX(40px) scale(0.9);
+}
+
+.toast-leave-to {
+  opacity: 0;
+  transform: translateX(20px) scale(0.95);
+}
 .fade-enter-active,
 .fade-leave-active {
   transition: all 0.3s ease;

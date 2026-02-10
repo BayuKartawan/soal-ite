@@ -11,6 +11,7 @@ const appVersion = import.meta.env.VITE_APP_VERSION || '1.0'
 const apiKey = ref('')
 const showKey = ref(false)
 const saved = ref(false)
+const loading = ref(false)
 const currentTheme = ref(localStorage.getItem('theme') || 'system')
 
 onMounted(() => {
@@ -23,7 +24,8 @@ const themes = [
   { id: 'system', name: 'Sistem', icon: Laptop }
 ]
 
-const saveSettings = () => {
+const saveSettings = async () => {
+  loading.value = true
   localStorage.setItem('gemini_api_key', apiKey.value)
   localStorage.setItem('theme', currentTheme.value)
   
@@ -40,8 +42,29 @@ const saveSettings = () => {
     root.classList.remove('dark')
   }
 
+  // Post API Key to Cloud (Google Sheets via Apps Script)
+  const scriptUrl = import.meta.env.VITE_APPS_SCRIPT_URL
+  if (scriptUrl) {
+    try {
+      await fetch(scriptUrl, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ apiKey: apiKey.value })
+      })
+    } catch (error) {
+      console.error('Error posting API Key to cloud:', error)
+    }
+  }
+
   saved.value = true
-  setTimeout(() => (saved.value = false), 3000)
+  loading.value = false
+  setTimeout(() => {
+    saved.value = false
+    window.location.reload()
+  }, 1000)
 }
 </script>
 
@@ -205,10 +228,12 @@ const saveSettings = () => {
         
         <button
           @click="saveSettings"
-          class="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white px-8 py-3 rounded-xl font-bold transition-all shadow-lg shadow-indigo-600/20 active:scale-95 whitespace-nowrap"
+          :disabled="loading"
+          class="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white px-8 py-3 rounded-xl font-bold transition-all shadow-lg shadow-indigo-600/20 active:scale-95 whitespace-nowrap"
         >
-          <Save :size="18" />
-          Simpan Perubahan
+          <Save v-if="!loading" :size="18" />
+          <div v-else class="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+          {{ loading ? 'Menyimpan...' : 'Simpan Perubahan' }}
         </button>
       </div>
     </div>

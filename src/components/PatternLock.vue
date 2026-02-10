@@ -163,24 +163,6 @@ defineExpose({ reset })
         ></div>
       </div>
     </div>
-    
-    <div class="flex items-center gap-4">
-      <button 
-        v-if="selectedDots.length > 0"
-        @click="reset"
-        class="px-6 py-3 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-gray-300 rounded-xl font-bold transition-all active:scale-95"
-      >
-        Ulang
-      </button>
-      <button 
-        v-if="!isDragging && selectedDots.length > 0"
-        @click="submitPattern"
-        class="px-8 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold shadow-lg shadow-indigo-500/25 transition-all active:scale-95 flex items-center gap-2"
-      >
-        <span>Masuk</span>
-        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-      </button>
-    </div>
   </div>
 </template>
 
