@@ -80,19 +80,16 @@ const generateAcademicYears = () => {
 const academicYearOptions = generateAcademicYears()
 
 const madrasahData = {
-  name: 'MADRASAH IBTIDAIYAH NEGERI 1',
-  address: 'Jl. Pendidikan No. 123, Kota Pendidikan',
+  name: 'MADRASAH IBTIDAIYAH NW PENYENGGIR',
   nsm: '111234567890',
   npsn: '12345678',
   akreditasi: 'B',
-  website: 'https://min1kotapendidikan.sch.id',
-  email: 'min1@kemenag.go.id',
-  phone: '(0274) 1234567'
+  website: 'https://minwpenyenggir.netlify.app',
+  email: 'minwpenyenggir1985@gmail.com'
 }
 
 const madrasahInfo = ref({
   name: madrasahData.name,
-  address: madrasahData.address,
   examName: 'Asesmen Sumatif Akhir Semester Ganjil',
   examNameCustom: '',
   semester: 'GANJIL',
@@ -121,13 +118,8 @@ const generateQRCodeData = () => {
   })
 
   return `${madrasahData.name}
-NSM: ${madrasahData.nsm}
-NPSN: ${madrasahData.npsn}
-Akreditasi: ${madrasahData.akreditasi}
-${madrasahData.address}
 Website: ${madrasahData.website}
 Email: ${madrasahData.email}
-Telp: ${madrasahData.phone}
 Dicetak: ${printDate}`
 }
 
