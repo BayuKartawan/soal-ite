@@ -1,5 +1,6 @@
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { 
   Sparkles, 
   Loader2, 
@@ -16,6 +17,7 @@ import {
 } from 'lucide-vue-next'
 import { GoogleGenerativeAI } from '@google/generative-ai'
 import SearchableSelect from '../components/SearchableSelect.vue'
+import ApiKeyModal from '../components/ApiKeyModal.vue'
 import { useCommonData } from '../composables/useCommonData'
 import { 
   Document, 
@@ -32,8 +34,10 @@ import {
 } from 'docx'
 import { saveAs } from 'file-saver'
 
+const route = useRoute()
 const activeTab = ref('manual') // 'manual' or 'auto'
 const loading = ref(false)
+const showApiKeyModal = ref(false)
 const quizHistory = ref([])
 const selectedQuizIndex = ref(-1)
 
@@ -68,12 +72,57 @@ const results = ref(null)
 const currentPage = ref(1)
 const itemsPerPage = 10
 
+const topScrollRef = ref(null)
+const bottomScrollRef = ref(null)
+const tableRef = ref(null)
+const tableWidth = ref(1000)
+
+const syncScroll = (source, target) => {
+  if (source && target) {
+    target.scrollLeft = source.scrollLeft
+  }
+}
+
 onMounted(() => {
   const history = JSON.parse(localStorage.getItem('quiz_history') || '[]')
   quizHistory.value = history
   if (history.length > 0) {
     selectedQuizIndex.value = 0
   }
+
+  // Check if directed from history
+  const historyId = route.query.id
+  if (historyId) {
+    const kisiHistory = JSON.parse(localStorage.getItem('kisi_history') || '[]')
+    const item = kisiHistory.find(h => h.id == historyId)
+    if (item) {
+      results.value = item.results
+      config.value.subject = item.subject
+      config.value.grade = item.grade
+      config.value.curriculum = item.curriculum
+      config.value.topics = item.topics || ['']
+      config.value.model = item.model
+      
+      // Auto switch tab if needed or stay on manual
+      if (item.topics && item.topics.length > 0) activeTab.value = 'manual'
+    }
+  }
+
+  // Handle table width and scroll sync
+  const resizeObserver = new ResizeObserver((entries) => {
+    for (const entry of entries) {
+      if (entry.target === tableRef.value) {
+        tableWidth.value = entry.contentRect.width
+      }
+    }
+  })
+
+  watch(tableRef, (newVal) => {
+    if (newVal) {
+      resizeObserver.observe(newVal)
+      tableWidth.value = newVal.offsetWidth
+    }
+  })
 })
 
 const addTopic = () => {
@@ -101,14 +150,22 @@ const paginatedResults = computed(() => {
 const goToPage = (page) => {
   if (page >= 1 && page <= totalPages.value) {
     currentPage.value = page
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    // Reset scroll when page changes
+    if (topScrollRef.value) topScrollRef.value.scrollLeft = 0
+    if (bottomScrollRef.value) bottomScrollRef.value.scrollLeft = 0
+    
+    // Only scroll if we are not at the top already, but user requested top pagination so they might be at the top
+    const element = document.getElementById('kisi-table')
+    if (element) {
+      element.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
   }
 }
 
 const generateKisiKisi = async () => {
   const apiKey = localStorage.getItem('gemini_api_key')
   if (!apiKey) {
-    alert('Harap masukkan API Key di halaman Pengaturan terlebih dahulu.')
+    showApiKeyModal.value = true
     return
   }
 
@@ -522,9 +579,55 @@ const formatDate = (dateString) => {
             </button>
           </div>
 
-          <div class="glass rounded-3xl border border-slate-300 dark:border-white/10 overflow-hidden dark:bg-slate-900/40">
-            <div class="overflow-x-auto">
-              <table class="w-full text-left border-collapse">
+          <!-- Pagination Top -->
+          <div v-if="totalPages > 1" class="px-4 py-3 glass rounded-2xl border border-slate-300 dark:border-white/10 flex items-center justify-between dark:bg-slate-900/40">
+            <p class="text-xs text-slate-500 dark:text-gray-400">Halaman {{ currentPage }} dari {{ totalPages }}</p>
+            <div class="flex items-center gap-2">
+              <button 
+                @click="goToPage(currentPage - 1)"
+                :disabled="currentPage === 1"
+                class="p-2 glass rounded-xl disabled:opacity-30 border border-slate-300 dark:border-white/5 transition-all dark:bg-slate-800"
+              >
+                <ChevronLeft :size="18" class="text-slate-600 dark:text-gray-400" />
+              </button>
+              <div class="flex gap-1">
+                <button 
+                  v-for="page in totalPages" 
+                  :key="page"
+                  @click="goToPage(page)"
+                  :class="currentPage === page ? 'bg-indigo-600 text-white border-indigo-600 shadow-lg shadow-indigo-600/30' : 'glass text-slate-600 dark:text-gray-400 border-slate-300 dark:border-white/5 dark:bg-slate-800'"
+                  class="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold border transition-all"
+                >
+                  {{ page }}
+                </button>
+              </div>
+              <button 
+                @click="goToPage(currentPage + 1)"
+                :disabled="currentPage === totalPages"
+                class="p-2 glass rounded-xl disabled:opacity-30 border border-slate-300 dark:border-white/5 transition-all dark:bg-slate-800"
+              >
+                <ChevronRight :size="18" class="text-slate-600 dark:text-gray-400" />
+              </button>
+            </div>
+          </div>
+
+          <!-- Top Scrollbar -->
+          <div 
+            v-if="results && results.length > 0"
+            ref="topScrollRef"
+            @scroll="syncScroll(topScrollRef, bottomScrollRef)"
+            class="mx-4 overflow-x-auto h-4 custom-scrollbar lg:hidden"
+          >
+            <div :style="{ width: tableWidth + 'px' }" class="h-px"></div>
+          </div>
+
+          <div id="kisi-table" class="glass rounded-3xl border border-slate-300 dark:border-white/10 overflow-hidden dark:bg-slate-900/40">
+            <div 
+              ref="bottomScrollRef"
+              @scroll="syncScroll(bottomScrollRef, topScrollRef)"
+              class="overflow-x-auto"
+            >
+              <table ref="tableRef" class="w-full text-left border-collapse">
                 <thead>
                   <tr class="bg-indigo-500/5 dark:bg-indigo-500/10 border-b border-slate-300 dark:border-white/10">
                     <th class="px-6 py-4 text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-widest whitespace-nowrap">No</th>
@@ -597,6 +700,7 @@ const formatDate = (dateString) => {
         </div>
       </div>
     </div>
+    <ApiKeyModal :show="showApiKeyModal" @close="showApiKeyModal = false" />
   </div>
 </template>
 

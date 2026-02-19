@@ -79,12 +79,12 @@ onMounted(() => {
     <div 
       v-if="isSidebarOpen && isAuthenticated" 
       @click="isSidebarOpen = false"
-      class="lg:hidden fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-[55] transition-opacity"
+      class="lg:hidden fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-[55] transition-opacity print:hidden"
     ></div>
 
     <!-- Main Content Area -->
     <div 
-      class="flex-1 flex flex-col h-screen transition-all duration-300 ease-in-out w-full max-w-full overflow-hidden"
+      class="flex-1 flex flex-col h-screen transition-all duration-300 ease-in-out w-full max-w-full overflow-hidden print:ml-0 print:m-0 print:h-auto print:overflow-visible"
       :class="[
         isAuthenticated && isSidebarCollapsed ? 'lg:ml-20' : (isAuthenticated ? 'lg:ml-64' : ''),
         { 'opacity-50 lg:opacity-100 pointer-events-none lg:pointer-events-auto': isSidebarOpen && isAuthenticated }
@@ -98,8 +98,8 @@ onMounted(() => {
 
       <main 
         ref="mainContent"
-        class="flex-1 overflow-y-auto"
-        :class="isAuthenticated ? 'p-4 md:p-8 lg:p-12' : ''"
+        class="flex-1 overflow-y-auto print:overflow-visible"
+        :class="isAuthenticated ? 'p-4 md:p-8 lg:p-12 print:p-0' : ''"
       >
         <router-view v-slot="{ Component }">
           <transition name="fade" mode="out-in">

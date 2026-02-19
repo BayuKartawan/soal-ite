@@ -42,7 +42,7 @@ const { curricula, subjects, grades, geminiModels } = useCommonData()
 const config = ref({
   mcCount: 40,
   isianCount: 5,
-  uraianCount: 5,
+  showUraian: true,
   optionsPerQuestion: 4, // A, B, C, D
   paperSize: 'f4', // f4 or a4
 })
@@ -84,7 +84,7 @@ const resetConfig = () => {
   config.value = {
     mcCount: 40,
     isianCount: 5,
-    uraianCount: 5,
+    showUraian: true,
     optionsPerQuestion: 4,
     paperSize: 'f4',
   }
@@ -256,11 +256,15 @@ const syncScroll = (source, target) => {
 
                 <div>
                   <div class="flex justify-between items-center mb-1">
-                    <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Uraian</label>
-                    <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400">{{ config.uraianCount }}</span>
+                    <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Tampilkan Uraian</label>
                   </div>
-                  <input v-model.number="config.uraianCount" type="range" min="0" max="10" step="5"
-                    class="w-full h-1.5 bg-slate-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer accent-indigo-500" />
+                  <button 
+                    @click="config.showUraian = !config.showUraian"
+                    :class="config.showUraian ? 'bg-indigo-600 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-500'"
+                    class="w-full py-2 rounded-xl text-xs font-bold transition-all"
+                  >
+                    {{ config.showUraian ? 'AKTIF' : 'NON-AKTIF' }}
+                  </button>
                 </div>
               </div>
 
@@ -305,7 +309,7 @@ const syncScroll = (source, target) => {
 
       <!-- Sticky Button Mobile -->
       <div
-        class="fixed bottom-0 left-0 right-0 p-4 bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl border-t border-slate-200 dark:border-white/10 lg:static lg:bg-transparent lg:p-0 lg:border-none z-50 lg:hidden">
+        class="fixed bottom-0 left-0 right-0 p-4 bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl border-t border-slate-200 dark:border-white/10 lg:static lg:bg-transparent lg:p-0 lg:border-none z-50 lg:hidden print:hidden">
         <div class="flex flex-col gap-2">
           <button @click="printAnswerSheet"
             class="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-3.5 rounded-xl font-bold flex items-center justify-center gap-2 transition-all shadow-lg shadow-indigo-600/20 active:scale-[0.98]">
@@ -356,9 +360,11 @@ const syncScroll = (source, target) => {
             class="bg-white text-black p-[8mm] lg:p-[10mm] shadow-xl lg:shadow-2xl print:shadow-none mx-auto shrink-0">
             <!-- Header Madrasah -->
             <div class="border-b-[3px] border-black pb-3 mb-4 flex items-center gap-4">
-              <div class="w-20 h-20 border-2 border-black flex items-center justify-center bg-white p-1">
-                <qrcode-vue :value="qrDataText" :size="72" level="M" render-as="svg" />
+              <!-- Madrasah Logo (Left) -->
+              <div class="w-20 h-20 flex items-center justify-center bg-white ">
+                <img src="/logoMadrasah.webp" alt="Logo Madrasah" class="max-w-full max-h-full object-contain" />
               </div>
+              
               <div class="flex-1 text-center">
                 <h2 class="text-lg font-bold uppercase leading-tight">{{ madrasahData.name }}</h2>
                 <p class="text-[9px] font-medium leading-tight mt-0.5">NSM: {{ madrasahData.nsm }} | NPSN: {{
@@ -366,6 +372,11 @@ const syncScroll = (source, target) => {
                 <div class="mt-1 text-base font-bold border-t-2 border-black pt-1 uppercase">
                   {{ displayExamName }}
                 </div>
+              </div>
+
+              <!-- QR Code (Right) -->
+              <div class="w-20 h-20 flex items-center justify-center bg-white ">
+                <qrcode-vue :value="qrDataText" :size="72" level="M" render-as="svg" />
               </div>
             </div>
 
@@ -392,7 +403,7 @@ const syncScroll = (source, target) => {
                 <div class="flex items-center gap-2">
                   <span class="w-24 text-[11px] font-bold uppercase">Kelas</span>
                   <span>:</span>
-                  <div class="flex-1 border-b border-black h-4 text-[11px] font-bold px-1"> (MI)</div>
+                  <div class="flex-1 border-b border-black h-4 text-[11px] font-bold px-1"></div>
                 </div>
                 <div class="flex items-center gap-2">
                   <span class="w-24 text-[11px] font-bold uppercase">Hari / Tanggal</span>
@@ -455,7 +466,7 @@ const syncScroll = (source, target) => {
               </div>
               <div class="space-y-1">
                 <div v-for="n in config.isianCount" :key="n" class="flex items-start gap-2">
-                  <div class="text-[11px] font-bold min-w-[20px] h-6 flex items-end pb-1">{{ n }}.</div>
+                  <div class="text-[11px] font-bold min-w-[20px] h-6 flex items-center">{{ n }}.</div>
                   <div class="flex-1">
                     <div class="w-full border-b border-black h-6"></div>
                   </div>
@@ -464,21 +475,13 @@ const syncScroll = (source, target) => {
             </div>
 
             <!-- Uraian -->
-            <div v-if="config.uraianCount > 0">
-              <div class="border-y-2 border-black py-1 mb-3 flex justify-between items-center">
+            <div v-if="config.showUraian" class="flex-1 flex flex-col mt-4 min-h-0">
+              <div class="border-y-2 border-black py-1 mb-3 flex justify-between items-center shrink-0">
                 <h3 class="text-[11px] font-bold uppercase italic">III. Uraian</h3>
-                <span class="text-[9px] font-medium italic">*(Jawablah dengan jelas dan rinci pada baris yang
-                  tersedia)</span>
+                <span class="text-[9px] font-medium italic">*(Jawablah dengan jelas dan rinci pada baris yang tersedia)</span>
               </div>
-              <div class="space-y-2">
-                <div v-for="n in config.uraianCount" :key="n" class="flex items-start gap-2">
-                  <div class="text-[11px] font-bold min-w-[20px] h-7 flex items-end pb-1.5">{{ n }}.</div>
-                  <div class="flex-1">
-                    <div class="w-full border-b border-black h-7"></div>
-                    <div class="w-full border-b border-black h-7"></div>
-                    <div class="w-full border-b border-black h-7"></div>
-                  </div>
-                </div>
+              <!-- Fill remaining space with lines -->
+              <div class="flex-1 border-t border-black bg-[linear-gradient(transparent_calc(28px-1px),#000_28px)] bg-[size:100%_28px]">
               </div>
             </div>
           </div>

@@ -7,6 +7,7 @@ import PizZip from 'pizzip'
 import Docxtemplater from 'docxtemplater'
 import { saveAs } from 'file-saver'
 import SearchableSelect from '../components/SearchableSelect.vue'
+import ApiKeyModal from '../components/ApiKeyModal.vue'
 import { useCommonData } from '../composables/useCommonData'
 
 const route = useRoute()
@@ -76,6 +77,7 @@ const selectKisi = (index) => {
 }
 
 const loading = ref(false)
+const showApiKeyModal = ref(false)
 const results = ref(null)
 const copied = ref(false)
 
@@ -154,7 +156,7 @@ const removeTopic = (index) => {
 const generateQuestions = async () => {
   const apiKey = localStorage.getItem('gemini_api_key')
   if (!apiKey) {
-    alert('Harap masukkan API Key di halaman Pengaturan terlebih dahulu.')
+    showApiKeyModal.value = true
     return
   }
 
@@ -765,5 +767,6 @@ const getFirstSectionHeader = () => {
         </div>
       </div>
     </div>
+    <ApiKeyModal :show="showApiKeyModal" @close="showApiKeyModal = false" />
   </div>
 </template>

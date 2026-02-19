@@ -67,7 +67,7 @@ const appVersion = import.meta.env.VITE_APP_VERSION || '1.0'
 
 <template>
   <aside 
-    class="h-screen glass border-r border-slate-300 dark:border-white/10 flex flex-col fixed left-0 top-0 z-[60] transition-all duration-300 ease-in-out"
+    class="h-screen glass border-r border-slate-300 dark:border-white/10 flex flex-col fixed left-0 top-0 z-[60] transition-all duration-300 ease-in-out print:hidden"
     :class="[
       isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
       isCollapsed ? 'w-20' : 'w-64'

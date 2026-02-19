@@ -112,9 +112,6 @@ const appVersion = import.meta.env.VITE_APP_VERSION || '1.0'
       <!-- Login Card Section - Dominant on Mobile -->
       <div class="w-full lg:w-auto flex justify-center py-2 lg:py-0">
         <div class="w-full max-w-[360px] md:max-w-[400px] p-6 lg:p-10 rounded-[2.5rem] glass shadow-2xl relative">
-          <div class="absolute -top-3 -right-3 w-10 h-10 lg:w-12 lg:h-12 bg-indigo-600 text-white rounded-xl lg:rounded-2xl flex items-center justify-center shadow-lg font-bold text-xs lg:text-base">
-            {{ appVersion }}
-          </div>
           
           <div class="text-center mb-6 lg:mb-8">
             <h3 class="text-xl lg:text-2xl font-bold text-slate-900 dark:text-white mb-1.5">Masuk Ke Panel</h3>
@@ -122,7 +119,7 @@ const appVersion = import.meta.env.VITE_APP_VERSION || '1.0'
           </div>
 
           <!-- Pattern Lock Component -->
-          <div class="flex justify-center bg-slate-50/50 dark:bg-slate-950/50 p-4 lg:p-6 rounded-2xl lg:rounded-3xl border border-slate-200/50 dark:border-slate-800/50 scale-90 xs:scale-100 transition-transform">
+          <div class="flex justify-center bg-slate-50/50 dark:bg-slate-950/50 p-0 lg:p-2 rounded-2xl lg:rounded-3xl border border-slate-200/50 dark:border-slate-800/50 scale-90 xs:scale-100 transition-transform">
             <PatternLock 
               ref="patternLock"
               @complete="handleComplete" 

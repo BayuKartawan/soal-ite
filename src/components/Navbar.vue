@@ -29,7 +29,7 @@ const pageTitle = computed(() => {
 </script>
 
 <template>
-  <nav class="h-16 glass border-b border-slate-300 dark:border-white/10 flex items-center justify-between px-5 sticky top-0 z-50 transition-colors">
+  <nav class="h-16 glass border-b border-slate-300 dark:border-white/10 flex items-center justify-between px-5 sticky top-0 z-50 transition-colors print:hidden">
     <div class="flex items-center gap-2 shrink-0">
       <button 
         @click="$emit('toggle-sidebar')"

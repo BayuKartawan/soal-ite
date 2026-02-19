@@ -1,7 +1,7 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { History, Calendar, PlayCircle, Trash2, AlertTriangle } from 'lucide-vue-next'
+import { History, Calendar, PlayCircle, Trash2, AlertTriangle, FilePlus, School, ListChecks, FileSpreadsheet } from 'lucide-vue-next'
 
 const router = useRouter()
 const historyList = ref([])
@@ -99,50 +99,73 @@ const clearAllHistory = () => {
         <router-link to="/buat-soal" class="text-indigo-600 dark:text-indigo-400 hover:underline text-sm mt-2 inline-block">Mulai buat soal sekarang &rarr;</router-link>
       </div>
 
-      <div v-else class="space-y-3">
+      <div v-else class="grid grid-cols-1 gap-4">
         <div 
           v-for="(item, index) in historyList" 
           :key="item.id" 
           @click="viewHistory(item)"
-          class="group flex items-center gap-4 p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.02] hover:bg-white dark:hover:bg-white/[0.05] border border-slate-200 dark:border-white/5 hover:border-indigo-500/30 dark:hover:border-indigo-500/30 transition-all cursor-pointer shadow-sm hover:shadow-md"
+          class="group relative flex flex-col md:flex-row md:items-center gap-4 p-5 rounded-[24px] bg-white dark:bg-slate-900/40 hover:bg-slate-50 dark:hover:bg-indigo-500/5 border border-slate-200 dark:border-white/5 hover:border-indigo-500/30 dark:hover:border-indigo-500/30 transition-all cursor-pointer shadow-sm hover:shadow-xl hover:-translate-y-1"
         >
-          <!-- Icon/Number -->
-          <div class="hidden sm:flex w-12 h-12 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 items-center justify-center font-bold shrink-0 group-hover:scale-110 transition-transform">
-            {{ index + 1 }}
-          </div>
+          <!-- Type Indicator Strip -->
+          <div 
+            class="absolute left-0 top-6 bottom-6 w-1 rounded-r-full"
+            :class="item.activityType === 'Kisi-kisi' || item.type === 'Kisi-kisi' ? 'bg-amber-500' : 'bg-indigo-500'"
+          ></div>
 
-          <!-- Content -->
-          <div class="flex-1 min-w-0">
-            <div class="flex flex-wrap items-center gap-2 mb-1">
+          <!-- Icon/Number -->
+          <div class="flex-shrink-0 flex items-center gap-4">
+            <div 
+              class="w-12 h-12 rounded-2xl flex items-center justify-center font-bold text-lg transition-transform group-hover:scale-110"
+              :class="item.activityType === 'Kisi-kisi' || item.type === 'Kisi-kisi' ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400' : 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400'"
+            >
+              <FileSpreadsheet v-if="item.activityType === 'Kisi-kisi' || item.type === 'Kisi-kisi'" :size="20" />
+              <FilePlus v-else :size="20" />
+            </div>
+            
+            <div class="md:hidden flex-1">
               <span 
-                :class="item.activityType === 'Kisi-kisi' || item.type === 'Kisi-kisi' ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20' : 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20'" 
-                class="text-[10px] uppercase font-black px-2 py-0.5 rounded-lg border tracking-wider"
+                :class="item.activityType === 'Kisi-kisi' || item.type === 'Kisi-kisi' ? 'bg-amber-500/10 text-amber-600 border-amber-500/20' : 'bg-indigo-500/10 text-indigo-600 border-indigo-500/20'" 
+                class="text-[10px] uppercase font-black px-2 py-0.5 rounded-lg border tracking-wider mb-1 inline-block"
               >
                 {{ item.activityType || item.type }}
               </span>
-              <h3 class="text-slate-900 dark:text-slate-100 font-bold truncate">
+              <h3 class="text-slate-900 dark:text-slate-100 font-bold truncate">{{ item.subject }}</h3>
+            </div>
+          </div>
+
+          <!-- Desktop Content -->
+          <div class="flex-1 min-w-0">
+            <div class="hidden md:flex items-center gap-3 mb-1.5">
+              <span 
+                :class="item.activityType === 'Kisi-kisi' || item.type === 'Kisi-kisi' ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20' : 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20'" 
+                class="text-[10px] uppercase font-bold px-2.5 py-1 rounded-full border tracking-wide"
+              >
+                {{ item.activityType || item.type }}
+              </span>
+              <h3 class="text-lg font-bold text-slate-900 dark:text-white truncate">
                 {{ item.subject }}
               </h3>
             </div>
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                <span class="w-1 h-1 bg-slate-400 rounded-full"></span>
-                Kelas {{ item.grade }}
-              </span>
-              <span class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                <span class="w-1 h-1 bg-slate-400 rounded-full"></span>
-                {{ item.count }} Item
-              </span>
-              <span class="text-xs text-slate-400 dark:text-slate-500 flex items-center gap-1 sm:ml-auto">
+            
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <div class="flex items-center gap-1.5 px-2 py-1 bg-slate-100 dark:bg-white/5 rounded-lg border border-slate-200 dark:border-white/5">
+                <School :size="12" class="text-slate-400" />
+                <span class="text-xs font-bold text-slate-600 dark:text-slate-400">Kelas {{ item.grade }}</span>
+              </div>
+              <div class="flex items-center gap-1.5 px-2 py-1 bg-slate-100 dark:bg-white/5 rounded-lg border border-slate-200 dark:border-white/5">
+                <ListChecks :size="12" class="text-slate-400" />
+                <span class="text-xs font-bold text-slate-600 dark:text-slate-400">{{ item.count }} Item</span>
+              </div>
+              <div class="flex items-center gap-1.5 text-slate-400 dark:text-slate-500">
                 <Calendar :size="12" />
-                {{ formatDate(item.date) }}
-              </span>
+                <span class="text-xs font-medium">{{ formatDate(item.date) }}</span>
+              </div>
             </div>
           </div>
 
           <!-- Actions -->
-          <div class="flex items-center gap-2">
-            <div class="hidden md:block px-3 py-1 bg-slate-100 dark:bg-white/5 rounded-lg border border-slate-200 dark:border-white/10 text-[10px] font-medium text-slate-500">
+          <div class="flex items-center justify-between md:justify-end gap-3 pt-3 md:pt-0 border-t md:border-t-0 border-slate-100 dark:border-white/5">
+            <div class="px-3 py-1 bg-slate-100 dark:bg-white/5 rounded-full border border-slate-200 dark:border-white/10 text-[10px] font-bold text-slate-500 dark:text-slate-400">
               {{ item.model }}
             </div>
             <button 
@@ -171,7 +194,7 @@ const clearAllHistory = () => {
             alt="Video Tutorial Thumbnail" 
             class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
           />
-          <div class="absolute inset-0 bg-slate-900/40 flex items-center justify-center transition-colors group-hover:bg-slate-900/20">
+          <div class="absolute inset-0 bg-slate-900/80 flex items-center justify-center transition-colors group-hover:bg-slate-900/40">
             <div class="w-20 h-20 bg-white/20 backdrop-blur-md rounded-full flex items-center justify-center border border-white/30 transform transition-all duration-300 group-hover:scale-110 group-hover:bg-white/40">
               <PlayCircle :size="48" class="text-white fill-white/20" />
             </div>

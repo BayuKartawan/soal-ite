@@ -4,6 +4,7 @@ import { Camera, Upload, Loader2, Sparkles, CheckCircle2, XCircle, FileSearch, T
 import { GoogleGenerativeAI } from '@google/generative-ai'
 import * as XLSX from 'xlsx'
 import SearchableSelect from '../components/SearchableSelect.vue'
+import ApiKeyModal from '../components/ApiKeyModal.vue'
 import { useCommonData } from '../composables/useCommonData'
 
 const { geminiModels } = useCommonData()
@@ -11,6 +12,7 @@ const selectedModel = ref(geminiModels[0].value)
 
 const apiKey = ref(localStorage.getItem('gemini_api_key') || '')
 const loading = ref(false)
+const showApiKeyModal = ref(false)
 const imagePreview = ref(null)
 const selectedFile = ref(null)
 const results = ref(null)
@@ -92,7 +94,7 @@ const fileToGenerativePart = async (file) => {
 const analyzeImage = async () => {
     const key = localStorage.getItem('gemini_api_key')
     if (!key) {
-        alert('API Key belum diatur. Silakan ke menu Pengaturan.')
+        showApiKeyModal.value = true
         return
     }
     if (!selectedFile.value) {
@@ -405,5 +407,6 @@ const deleteHistory = (id) => {
         </div>
       </div>
     </div>
+    <ApiKeyModal :show="showApiKeyModal" @close="showApiKeyModal = false" />
   </div>
 </template>

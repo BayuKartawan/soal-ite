@@ -88,10 +88,33 @@ const dropdownStyle = ref({})
 const updateDropdownPosition = () => {
   if (dropdownRef.value && isOpen.value) {
     const rect = dropdownRef.value.getBoundingClientRect()
+    const padding = 20
+    const windowHeight = window.innerHeight
+    
+    // Calculate space below
+    const spaceBelow = windowHeight - rect.bottom - padding
+    const spaceAbove = rect.top - padding
+    
+    let maxHeight = 240 // Default max height
+    let top = rect.bottom + 8
+    
+    if (spaceBelow < 200 && spaceAbove > spaceBelow) {
+      // If space below is tight but space above is better, maybe open upwards?
+      // For now, let's just cap the height to available space below or above.
+      maxHeight = Math.min(240, spaceBelow)
+      top = rect.bottom + 8
+    } else {
+      maxHeight = Math.min(240, spaceBelow)
+      top = rect.bottom + 8
+    }
+
     dropdownStyle.value = {
-      top: `${rect.bottom + window.scrollY + 8 - window.scrollY}px`,
+      top: `${top}px`,
       left: `${rect.left}px`,
-      width: `${rect.width}px`
+      width: `${rect.width}px`,
+      maxHeight: `${maxHeight}px`,
+      display: 'flex',
+      flexDirection: 'column'
     }
   }
 }
@@ -99,7 +122,7 @@ const updateDropdownPosition = () => {
 watch(isOpen, (newVal) => {
   if (newVal) {
     updateDropdownPosition()
-    window.addEventListener('scroll', updateDropdownPosition, true)
+    window.addEventListener('scroll', updateDropdownPosition, { capture: true, passive: true })
     window.addEventListener('resize', updateDropdownPosition)
   } else {
     window.removeEventListener('scroll', updateDropdownPosition, true)
@@ -163,7 +186,7 @@ onUnmounted(() => {
           </div>
         </div>
         
-        <div class="max-h-60 overflow-y-auto custom-scrollbar">
+        <div v-if="filteredOptions.length > 0" class="flex-1 overflow-y-auto custom-scrollbar">
           <div 
             v-for="option in filteredOptions" 
             :key="getValue(option)"
@@ -174,10 +197,10 @@ onUnmounted(() => {
             <span>{{ getLabel(option) }}</span>
             <Check v-if="modelValue === getValue(option)" :size="16" />
           </div>
+        </div>
           
-          <div v-if="filteredOptions.length === 0" class="px-4 py-8 text-center text-sm text-slate-500">
-            Tidak ada hasil ditemukan
-          </div>
+        <div v-if="filteredOptions.length === 0" class="px-4 py-8 text-center text-sm text-slate-500">
+          Tidak ada hasil ditemukan
         </div>
       </div>
     </Teleport>
