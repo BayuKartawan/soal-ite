@@ -24,15 +24,13 @@ const themes = [
   { id: 'system', name: 'Sistem', icon: Laptop }
 ]
 
-const saveSettings = async () => {
-  loading.value = true
-  localStorage.setItem('gemini_api_key', apiKey.value)
-  localStorage.setItem('theme', currentTheme.value)
+const updateTheme = (themeId) => {
+  currentTheme.value = themeId
+  localStorage.setItem('theme', themeId)
   
-  // Trigger theme change globally
   const root = document.documentElement
-  let effectiveTheme = currentTheme.value
-  if (currentTheme.value === 'system') {
+  let effectiveTheme = themeId
+  if (themeId === 'system') {
     effectiveTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
   }
   
@@ -41,7 +39,14 @@ const saveSettings = async () => {
   } else {
     root.classList.remove('dark')
   }
+}
 
+const saveApiKey = async () => {
+  if (!apiKey.value) return
+  
+  loading.value = true
+  localStorage.setItem('gemini_api_key', apiKey.value)
+  
   // Post API Key to Cloud (Google Sheets via Apps Script)
   const scriptUrl = import.meta.env.VITE_APPS_SCRIPT_URL
   if (scriptUrl) {
@@ -63,8 +68,7 @@ const saveSettings = async () => {
   loading.value = false
   setTimeout(() => {
     saved.value = false
-    window.location.reload()
-  }, 1000)
+  }, 2000)
 }
 </script>
 
@@ -108,9 +112,25 @@ const saveSettings = async () => {
               <EyeOff v-else :size="20" />
             </button>
           </div>
-          <p class="text-xs text-slate-500 dark:text-gray-500">
-            API Key Anda disimpan secara lokal di browser. <a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1">Dapatkan API Key disini <ExternalLink :size="12" /></a>
-          </p>
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <p class="text-xs text-slate-500 dark:text-gray-500">
+              API Key Anda disimpan secara lokal di browser. <a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1">Dapatkan API Key disini <ExternalLink :size="12" /></a>
+            </p>
+            <button
+              @click="saveApiKey"
+              :disabled="loading"
+              class="flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white px-6 py-2.5 rounded-xl font-bold transition-all shadow-lg shadow-indigo-600/20 active:scale-95 whitespace-nowrap text-sm"
+            >
+              <Save v-if="!loading" :size="16" />
+              <div v-else class="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+              {{ loading ? 'Menyimpan...' : 'Simpan API Key' }}
+            </button>
+          </div>
+          
+          <div v-if="saved" class="flex items-center gap-2 text-green-600 dark:text-green-400 mt-2 animate-in fade-in slide-in-from-top-2">
+            <ShieldCheck :size="14" />
+            <span class="text-xs font-medium">API Key berhasil disimpan!</span>
+          </div>
         </div>
       </div>
 
@@ -134,7 +154,7 @@ const saveSettings = async () => {
             <button 
               v-for="t in themes" 
               :key="t.id"
-              @click="currentTheme = t.id"
+              @click="updateTheme(t.id)"
               class="flex items-center gap-3 px-4 py-3 rounded-2xl border transition-all"
               :class="currentTheme === t.id 
                 ? 'bg-indigo-600 border-indigo-600 text-white shadow-lg shadow-indigo-600/20' 
@@ -212,30 +232,5 @@ const saveSettings = async () => {
       </div>
     </div>
 
-    <!-- Padding for Action Bar -->
-    <div class="h-20 sm:h-24"></div>
-
-    <!-- Action Bar -->
-    <div class="max-w-4xl mx-auto fixed bottom-6 left-6 right-6 lg:left-80 z-20">
-      <div class="glass p-4 rounded-2xl border border-slate-300 dark:border-white/10 flex items-center justify-between shadow-2xl backdrop-blur-xl">
-        <div class="flex items-center gap-2 text-green-600 dark:text-green-400 px-4" v-if="saved">
-          <ShieldCheck :size="16" />
-          <span class="text-sm font-medium">Pengaturan berhasil disimpan!</span>
-        </div>
-        <div v-else class="px-4">
-            <span class="text-sm text-slate-500 dark:text-gray-400 hidden sm:inline">Perubahan disimpan secara lokal.</span>
-        </div>
-        
-        <button
-          @click="saveSettings"
-          :disabled="loading"
-          class="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white px-8 py-3 rounded-xl font-bold transition-all shadow-lg shadow-indigo-600/20 active:scale-95 whitespace-nowrap"
-        >
-          <Save v-if="!loading" :size="18" />
-          <div v-else class="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
-          {{ loading ? 'Menyimpan...' : 'Simpan Perubahan' }}
-        </button>
-      </div>
-    </div>
   </div>
 </template>

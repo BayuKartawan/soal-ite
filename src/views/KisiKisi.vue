@@ -11,9 +11,12 @@ import {
   ChevronRight,
   ClipboardList,
   History,
-  Info
+  Info,
+  RotateCcw
 } from 'lucide-vue-next'
 import { GoogleGenerativeAI } from '@google/generative-ai'
+import SearchableSelect from '../components/SearchableSelect.vue'
+import { useCommonData } from '../composables/useCommonData'
 import { 
   Document, 
   Packer, 
@@ -29,18 +32,37 @@ import {
 } from 'docx'
 import { saveAs } from 'file-saver'
 
-const activeTab = ref('auto') // 'auto' or 'manual'
+const activeTab = ref('manual') // 'manual' or 'auto'
 const loading = ref(false)
 const quizHistory = ref([])
 const selectedQuizIndex = ref(-1)
+
+const { curricula, subjects, grades, geminiModels } = useCommonData()
 
 const config = ref({
   curriculum: 'Kurikulum Merdeka',
   subject: '',
   grade: '1',
   topics: [''],
-  model: 'gemini-2.5-flash'
+  mcqCount: 10,
+  fillCount: 5,
+  essayCount: 5,
+  model: geminiModels[0].value
 })
+
+const resetConfig = () => {
+  config.value = {
+    curriculum: 'Kurikulum Merdeka',
+    subject: '',
+    grade: '1',
+    topics: [''],
+    mcqCount: 10,
+    fillCount: 5,
+    essayCount: 5,
+    model: geminiModels[0].value
+  }
+  selectedQuizIndex.value = -1
+}
 
 const results = ref(null)
 const currentPage = ref(1)
@@ -130,14 +152,26 @@ Format JSON array:
 PENTING: Berikan HANYA JSON array tanpa penjelasan tambahan, tanpa markdown code block.`
     } else {
       const topicsString = config.value.topics.filter(t => t.trim() !== '').join(', ')
-      prompt = `Buatkan kisi-kisi (specification grid) assessment UNTUK UMUM jenjang MI Kelas ${config.value.grade} Kurikulum ${config.value.curriculum} Mata Pelajaran ${config.value.subject}.
-Materi: ${topicsString}
+      prompt = `Buatkan kisi-kisi (specification grid) assessment UNTUK JENJANG MI (Madrasah Ibtidaiyah) Kelas ${config.value.grade}.
+Kurikulum yang digunakan adalah Kurikulum Merdeka yang secara khusus DIINTEGRASIKAN dengan:
+1. KBC (Kurikulum Berbasis Cinta): Menekankan pada aspek karakter, kasih sayang, dan spiritualitas.
+2. Deep Learning: Menekankan pada pemahaman konsep yang mendalam (meaningful learning) melalui pendekatan Mindfull, Meaningfull, dan Joyfull.
+
+Data Assessment:
+- Mata Pelajaran: ${config.value.subject}
+- Materi Pokok: ${topicsString}
+- KOMPOSISI JUMLAH SOAL:
+  * Pilihan Ganda (PG): ${config.value.mcqCount} soal
+  * Isian: ${config.value.fillCount} soal
+  * Uraian: ${config.value.essayCount} soal
 
 Hasil harus berupa JSON array berisi draf kisi-kisi yang dikelompokkan per indikator.
+Jumlah total soal dalam kisi-kisi (jumlah dari kolom 'jumlah') HARUS sesuai dengan komposisi di atas (Total PG=${config.value.mcqCount}, Isian=${config.value.fillCount}, Uraian=${config.value.essayCount}).
+
 Setiap entri harus memiliki field:
 1. no (Nomor urut)
 2. materi (Materi spesifik)
-3. indikator (Indikator soal)
+3. indikator (Indikator soal yang mencerminkan integrasi KBC & Deep Learning)
 4. level (Level kognitif L1/L2/L3)
 5. bentuk (PG/Isian/Uraian)
 6. no_soal (Rentang nomor soal yang diusulkan, misal: "1-3")
@@ -175,6 +209,8 @@ PENTING: Berikan HANYA JSON array tanpa penjelasan tambahan, tanpa markdown code
 const saveToHistory = (data) => {
   try {
     const history = JSON.parse(localStorage.getItem('kisi_history') || '[]')
+    const totalSoal = data.reduce((acc, item) => acc + (parseInt(item.jumlah || item.JumlahSoal) || 1), 0)
+    
     const newEntry = {
       id: Date.now(),
       date: new Date().toISOString(),
@@ -183,7 +219,9 @@ const saveToHistory = (data) => {
       curriculum: config.value.curriculum,
       topics: [...config.value.topics],
       model: config.value.model,
-      results: data
+      results: data,
+      count: totalSoal,
+      type: 'Kisi-kisi'
     }
     
     const updatedHistory = [newEntry, ...history].slice(0, 10)
@@ -286,20 +324,20 @@ const formatDate = (dateString) => {
     <!-- Tabs -->
     <div class="flex p-1 bg-slate-200 dark:bg-slate-800 rounded-2xl w-full max-w-md border border-slate-300 dark:border-white/10">
       <button 
-        @click="activeTab = 'auto'"
-        :class="activeTab === 'auto' ? 'bg-white dark:bg-white/10 shadow-sm text-indigo-600 dark:text-indigo-400 font-bold' : 'text-slate-500 dark:text-gray-400 hover:text-slate-700 dark:hover:text-gray-200'"
-        class="flex-1 py-2.5 px-4 rounded-xl text-sm transition-all flex items-center justify-center gap-2"
-      >
-        <History :size="18" />
-        Dari Riwayat Soal
-      </button>
-      <button 
         @click="activeTab = 'manual'"
         :class="activeTab === 'manual' ? 'bg-white dark:bg-white/10 shadow-sm text-indigo-600 dark:text-indigo-400 font-bold' : 'text-slate-500 dark:text-gray-400 hover:text-slate-700 dark:hover:text-gray-200'"
         class="flex-1 py-2.5 px-4 rounded-xl text-sm transition-all flex items-center justify-center gap-2"
       >
         <Plus :size="18" />
         Input Manual
+      </button>
+      <button 
+        @click="activeTab = 'auto'"
+        :class="activeTab === 'auto' ? 'bg-white dark:bg-white/10 shadow-sm text-indigo-600 dark:text-indigo-400 font-bold' : 'text-slate-500 dark:text-gray-400 hover:text-slate-700 dark:hover:text-gray-200'"
+        class="flex-1 py-2.5 px-4 rounded-xl text-sm transition-all flex items-center justify-center gap-2"
+      >
+        <History :size="18" />
+        Dari Riwayat Soal
       </button>
     </div>
 
@@ -339,38 +377,57 @@ const formatDate = (dateString) => {
             <div class="space-y-4">
               <div class="space-y-2">
                 <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Kurikulum</label>
-                <select v-model="config.curriculum" class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-white/5 rounded-xl py-3 px-4 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
-                  <option>Kurikulum Merdeka</option>
-                  <option>Kurikulum 2013 (K13)</option>
-                </select>
+                <SearchableSelect 
+                  v-model="config.curriculum" 
+                  :options="curricula" 
+                  placeholder="Pilih kurikulum..."
+                />
               </div>
               
               <div class="space-y-2">
                 <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Mata Pelajaran</label>
-                <select v-model="config.subject" class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-white/5 rounded-xl py-3 px-4 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
-                  <option value="" disabled>Pilih Mata Pelajaran</option>
-                  <optgroup label="Mata Pelajaran PAI" class="dark:bg-slate-900">
-                    <option value="Akidah Akhlak">Akidah Akhlak</option>
-                    <option value="Fikih">Fikih</option>
-                    <option value="Qur'an Hadits">Qur'an Hadits</option>
-                    <option value="SKI">SKI</option>
-                    <option value="Bahasa Arab">Bahasa Arab</option>
-                  </optgroup>
-                  <optgroup label="Mata Pelajaran Umum" class="dark:bg-slate-900">
-                    <option value="Bahasa Indonesia">Bahasa Indonesia</option>
-                    <option value="Matematika">Matematika</option>
-                    <option value="IPA">IPA</option>
-                    <option value="IPS">IPS</option>
-                    <option value="PPKn">PPKn</option>
-                  </optgroup>
-                </select>
+                <SearchableSelect 
+                  v-model="config.subject" 
+                  :options="subjects" 
+                  placeholder="Cari atau pilih mata pelajaran..."
+                />
               </div>
 
               <div class="space-y-2">
                 <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Kelas</label>
-                <select v-model="config.grade" class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-white/5 rounded-xl py-3 px-4 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
-                  <option v-for="i in 6" :key="i" :value="String(i)">Kelas {{ i }}</option>
-                </select>
+                <SearchableSelect 
+                  v-model="config.grade" 
+                  :options="grades" 
+                  placeholder="Pilih kelas..."
+                />
+              </div>
+
+              <!-- Question Composition -->
+              <div class="grid grid-cols-3 gap-2 pt-2">
+                <div class="space-y-1">
+                  <label class="text-[10px] font-bold text-slate-400 dark:text-gray-500 uppercase tracking-tight">PG</label>
+                  <input 
+                    v-model.number="config.mcqCount"
+                    type="number" 
+                    class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-white/5 rounded-lg py-1.5 px-3 text-sm text-slate-900 dark:text-white outline-none focus:ring-1 focus:ring-indigo-500 transition-all"
+                  />
+                </div>
+                <div class="space-y-1">
+                  <label class="text-[10px] font-bold text-slate-400 dark:text-gray-500 uppercase tracking-tight">Isian</label>
+                  <input 
+                    v-model.number="config.fillCount"
+                    type="number" 
+                    class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-white/5 rounded-lg py-1.5 px-3 text-sm text-slate-900 dark:text-white outline-none focus:ring-1 focus:ring-indigo-500 transition-all"
+                  />
+                </div>
+                <div class="space-y-1">
+                  <label class="text-[10px] font-bold text-slate-400 dark:text-gray-500 uppercase tracking-tight">Uraian</label>
+                  <input 
+                    v-model.number="config.essayCount"
+                    type="number" 
+                    class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-white/5 rounded-lg py-1.5 px-3 text-sm text-slate-900 dark:text-white outline-none focus:ring-1 focus:ring-indigo-500 transition-all"
+                  />
+                </div>
               </div>
             </div>
 
@@ -401,21 +458,31 @@ const formatDate = (dateString) => {
 
           <div class="space-y-2">
             <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Model Gemini</label>
-            <select v-model="config.model" class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-white/5 rounded-xl py-3 px-4 text-slate-900 dark:text-white outline-none text-sm">
-              <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
-              <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
-            </select>
+            <SearchableSelect 
+              v-model="config.model" 
+              :options="geminiModels" 
+              placeholder="Pilih model AI..."
+            />
           </div>
 
-          <button 
-            @click="generateKisiKisi"
-            :disabled="loading || (activeTab === 'auto' && selectedQuizIndex === -1) || (activeTab === 'manual' && (!config.subject || config.topics.every(t => !t)))"
-            class="w-full bg-gradient-to-r from-indigo-600 to-violet-600 hover:opacity-90 disabled:opacity-50 text-white py-4 px-6 rounded-2xl font-bold flex items-center justify-center gap-3 transition-all shadow-xl shadow-indigo-600/20"
-          >
-            <Loader2 v-if="loading" class="animate-spin" :size="20" />
-            <Sparkles v-else :size="20" />
-            {{ loading ? 'Menganalisis...' : 'Buat Kisi-kisi' }}
-          </button>
+          <div class="grid grid-cols-1 gap-3">
+            <button 
+              @click="generateKisiKisi"
+              :disabled="loading || (activeTab === 'auto' && selectedQuizIndex === -1) || (activeTab === 'manual' && (!config.subject || config.topics.every(t => !t)))"
+              class="w-full bg-gradient-to-r from-indigo-600 to-violet-600 hover:opacity-90 disabled:opacity-50 text-white py-4 px-6 rounded-2xl font-bold flex items-center justify-center gap-3 transition-all shadow-xl shadow-indigo-600/20 order-1"
+            >
+              <Loader2 v-if="loading" class="animate-spin" :size="20" />
+              <Sparkles v-else :size="20" />
+              {{ loading ? 'Menganalisis...' : 'Buat Kisi-kisi' }}
+            </button>
+            <button 
+              @click="resetConfig"
+              class="w-full bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-gray-300 py-3 px-6 rounded-2xl font-bold flex items-center justify-center gap-2 transition-all border border-slate-300 dark:border-white/5 text-sm order-2"
+            >
+              <RotateCcw :size="16" />
+              Reset Pengaturan
+            </button>
+          </div>
         </div>
       </div>
 

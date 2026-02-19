@@ -1,25 +1,32 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import Dashboard from '../views/Dashboard.vue'
-import QuizGenerator from '../views/QuizGenerator.vue'
-import AnswerSheetGenerator from '../views/AnswerSheetGenerator.vue'
-import Settings from '../views/Settings.vue'
-import AnswerScanner from '../views/AnswerScanner.vue'
+import Beranda from '../views/Beranda.vue'
+import BuatSoal from '../views/BuatSoal.vue'
+import LembarJawaban from '../views/LembarJawaban.vue'
+import Pengaturan from '../views/Pengaturan.vue'
+import RekapJawaban from '../views/RekapJawaban.vue'
 import Login from '../views/Login.vue'
 import { useAuth } from '../auth'
 
 const routes = [
     { path: '/login', name: 'Login', component: Login },
-    { path: '/', name: 'Beranda', component: Dashboard },
-    { path: '/generate', name: 'Buat Soal', component: QuizGenerator },
-    { path: '/answer-sheet', name: 'Lembar Jawaban', component: AnswerSheetGenerator },
-    { path: '/rekap-jawaban', name: 'Rekap Jawaban', component: AnswerScanner },
-    { path: '/kisi-kisi', name: 'Kisi-kisi', component: () => import('../views/KisiKisiGenerator.vue') },
-    { path: '/settings', name: 'Pengaturan', component: Settings },
+    { path: '/', name: 'Beranda', component: Beranda },
+    { path: '/buat-soal', name: 'Buat Soal', component: BuatSoal },
+    { path: '/lembar-jawaban', name: 'Lembar Jawaban', component: LembarJawaban },
+    { path: '/rekap-jawaban', name: 'Rekap Jawaban', component: RekapJawaban },
+    { path: '/kisi-kisi', name: 'Kisi-kisi', component: () => import('../views/KisiKisi.vue') },
+    { path: '/pengaturan', name: 'Pengaturan', component: Pengaturan },
 ]
 
 const router = createRouter({
     history: createWebHistory(),
     routes,
+    scrollBehavior(to, from, savedPosition) {
+        if (savedPosition) {
+            return savedPosition
+        } else {
+            return { top: 0 }
+        }
+    },
 })
 
 router.beforeEach((to, from, next) => {

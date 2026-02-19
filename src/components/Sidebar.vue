@@ -19,10 +19,10 @@ const route = useRoute()
 const navItems = [
   { name: 'Beranda', path: '/', icon: LayoutDashboard },
   { name: 'Kisi-kisi', path: '/kisi-kisi', icon: FileSpreadsheet },
-  { name: 'Buat Soal', path: '/generate', icon: FilePlus },
-  { name: 'Lembar Jawaban', path: '/answer-sheet', icon: ClipboardList },
+  { name: 'Buat Soal', path: '/buat-soal', icon: FilePlus },
+  { name: 'Lembar Jawaban', path: '/lembar-jawaban', icon: ClipboardList },
   { name: 'Rekap Jawaban', path: '/rekap-jawaban', icon: ListChecks },
-  { name: 'Pengaturan', path: '/settings', icon: Settings },
+  { name: 'Pengaturan', path: '/pengaturan', icon: Settings },
 ]
 
 const isActive = (path) => route.path === path
@@ -61,13 +61,13 @@ onUnmounted(() => {
   window.removeEventListener('storage', checkApiKey)
 })
 
-const appName = import.meta.env.VITE_APP_NAME
-const appVersion = import.meta.env.VITE_APP_VERSION
+const appName = import.meta.env.VITE_APP_NAME || 'Pisiki'
+const appVersion = import.meta.env.VITE_APP_VERSION || '1.0'
 </script>
 
 <template>
   <aside 
-    class="h-screen glass border-r border-slate-300 dark:border-white/10 flex flex-col fixed left-0 top-0 z-50 transition-all duration-300 ease-in-out"
+    class="h-screen glass border-r border-slate-300 dark:border-white/10 flex flex-col fixed left-0 top-0 z-[60] transition-all duration-300 ease-in-out"
     :class="[
       isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
       isCollapsed ? 'w-20' : 'w-64'

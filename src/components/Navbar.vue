@@ -29,7 +29,7 @@ const pageTitle = computed(() => {
 </script>
 
 <template>
-  <nav class="h-16 glass border-b border-slate-300 dark:border-white/10 flex items-center justify-between px-5 sticky top-0 z-40 transition-colors">
+  <nav class="h-16 glass border-b border-slate-300 dark:border-white/10 flex items-center justify-between px-5 sticky top-0 z-50 transition-colors">
     <div class="flex items-center gap-2 shrink-0">
       <button 
         @click="$emit('toggle-sidebar')"
@@ -55,38 +55,40 @@ const pageTitle = computed(() => {
     </div>
 
     <!-- Logout Confirmation Dialog -->
-    <div v-if="showLogoutConfirm" class="fixed inset-0 z-[100] flex items-center justify-center p-4">
-      <div 
-        class="absolute inset-0 bg-slate-950/40 backdrop-blur-md"
-        @click="showLogoutConfirm = false"
-      ></div>
-      <div 
-        class="glass bg-white/80 dark:bg-slate-900/80 border border-slate-300 dark:border-white/10 rounded-3xl p-8 max-w-sm w-full relative z-[110] shadow-2xl animate-in fade-in zoom-in duration-300"
-      >
-        <div class="flex flex-col items-center text-center">
-          <div class="p-4 bg-red-500/10 rounded-2xl mb-6">
-            <LogOut class="text-red-600 dark:text-red-400" :size="32" />
-          </div>
-          <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">Konfirmasi Keluar</h3>
-          <p class="text-slate-500 dark:text-gray-400 mb-8">
-            Apakah Anda yakin ingin keluar dari aplikasi? Anda perlu masuk kembali untuk mengakses fitur.
-          </p>
-          <div class="flex gap-3 w-full">
-            <button 
-              @click="showLogoutConfirm = false"
-              class="flex-1 px-6 py-3 rounded-xl bg-slate-200 dark:bg-white/5 border border-slate-300 dark:border-white/10 text-slate-700 dark:text-gray-300 font-bold hover:bg-slate-300 dark:hover:bg-white/10 transition-all active:scale-95"
-            >
-              Batal
-            </button>
-            <button 
-              @click="handleLogout"
-              class="flex-1 px-6 py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold transition-all shadow-lg shadow-red-600/20 active:scale-95"
-            >
-              Ya, Keluar
-            </button>
+    <Teleport to="body">
+      <div v-if="showLogoutConfirm" class="fixed inset-0 z-[100] flex items-center justify-center p-4">
+        <div 
+          class="absolute inset-0 bg-slate-950/40 backdrop-blur-md"
+          @click="showLogoutConfirm = false"
+        ></div>
+        <div 
+          class="glass bg-white/80 dark:bg-slate-900/80 border border-slate-300 dark:border-white/10 rounded-3xl p-8 max-w-sm w-full relative z-[110] shadow-2xl animate-in fade-in zoom-in duration-300"
+        >
+          <div class="flex flex-col items-center text-center">
+            <div class="p-4 bg-red-500/10 rounded-2xl mb-6">
+              <LogOut class="text-red-600 dark:text-red-400" :size="32" />
+            </div>
+            <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">Konfirmasi Keluar</h3>
+            <p class="text-slate-500 dark:text-gray-400 mb-8">
+              Apakah Anda yakin ingin keluar dari aplikasi? Anda perlu masuk kembali untuk mengakses fitur.
+            </p>
+            <div class="flex gap-3 w-full">
+              <button 
+                @click="showLogoutConfirm = false"
+                class="flex-1 px-6 py-3 rounded-xl bg-slate-200 dark:bg-white/5 border border-slate-300 dark:border-white/10 text-slate-700 dark:text-gray-300 font-bold hover:bg-slate-300 dark:hover:bg-white/10 transition-all active:scale-95"
+              >
+                Batal
+              </button>
+              <button 
+                @click="handleLogout"
+                class="flex-1 px-6 py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold transition-all shadow-lg shadow-red-600/20 active:scale-95"
+              >
+                Ya, Keluar
+              </button>
+            </div>
           </div>
         </div>
       </div>
-    </div>
+    </Teleport>
   </nav>
 </template>

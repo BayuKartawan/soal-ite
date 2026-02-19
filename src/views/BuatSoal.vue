@@ -1,11 +1,13 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { Sparkles, Loader2, Copy, Check, Download, BrainCircuit, Plus, Trash2, ChevronLeft, ChevronRight, History, FileSpreadsheet, Info } from 'lucide-vue-next'
+import { Sparkles, Loader2, Copy, Check, Download, BrainCircuit, Plus, Trash2, ChevronLeft, ChevronRight, History, FileSpreadsheet, Info, RotateCcw } from 'lucide-vue-next'
 import { GoogleGenerativeAI } from '@google/generative-ai'
 import PizZip from 'pizzip'
 import Docxtemplater from 'docxtemplater'
 import { saveAs } from 'file-saver'
+import SearchableSelect from '../components/SearchableSelect.vue'
+import { useCommonData } from '../composables/useCommonData'
 
 const route = useRoute()
 
@@ -13,8 +15,10 @@ const activeTab = ref('manual') // 'manual' or 'kisi'
 const kisiHistory = ref([])
 const selectedKisiIndex = ref(-1)
 
+const { curricula, subjects, grades, geminiModels } = useCommonData()
+
 const config = ref({
-  curriculum: 'Kurikulum Merdeka',
+  curriculum: curricula[0],
   subject: '',
   grade: '1',
   topics: [''],
@@ -22,8 +26,24 @@ const config = ref({
   pilganOptions: 4,
   isianCount: 0,
   uraianCount: 0,
-  model: 'gemini-2.5-flash'
+  model: geminiModels[0].value
 })
+
+const resetConfig = () => {
+  config.value = {
+    curriculum: curricula[0],
+    subject: '',
+    grade: '1',
+    topics: [''],
+    pilganCount: 0,
+    pilganOptions: 4,
+    isianCount: 0,
+    uraianCount: 0,
+    model: geminiModels[0].value
+  }
+  selectedKisiIndex.value = -1
+  results.value = null
+}
 
 
 
@@ -157,16 +177,17 @@ const generateQuestions = async () => {
     let jsonStructureExamples = []
     
     if (config.value.pilganCount > 0) {
-      const optionLabels = config.value.pilganOptions === 3 ? 'A, B, C' : 'A, B, C, D'
+      const optionLabels = config.value.pilganOptions === 3 ? 'a, b, c' : 'a, b, c, d'
       sections.push(`
 BAGIAN 1 - PILIHAN GANDA (${config.value.pilganCount} soal)
 - Buat ${config.value.pilganCount} soal pilihan ganda dengan ${config.value.pilganOptions} opsi (${optionLabels})
 - Nomor urut: 1 sampai ${config.value.pilganCount}
+- Gunakan HURUF KECIL untuk label opsi (a, b, c, d)
 - Setiap soal harus memiliki field "tipe": "pilgan"`)
       
       const pilganExample = config.value.pilganOptions === 3 
-        ? '{ "tipe": "pilgan", "no": 1, "pertanyaan": "...", "pilihan": ["A. ...", "B. ...", "C. ..."], "kunci": "A", "penjelasan": "..." }'
-        : '{ "tipe": "pilgan", "no": 1, "pertanyaan": "...", "pilihan": ["A. ...", "B. ...", "C. ...", "D. ..."], "kunci": "A", "penjelasan": "..." }'
+        ? '{ "tipe": "pilgan", "no": 1, "pertanyaan": "...", "pilihan": ["a. ...", "b. ...", "c. ..."], "kunci": "a", "penjelasan": "..." }'
+        : '{ "tipe": "pilgan", "no": 1, "pertanyaan": "...", "pilihan": ["a. ...", "b. ...", "c. ...", "d. ..."], "kunci": "a", "penjelasan": "..." }'
       jsonStructureExamples.push(pilganExample)
     }
     
@@ -262,7 +283,8 @@ const saveToHistory = (data) => {
       isianCount: config.value.isianCount,
       uraianCount: config.value.uraianCount,
       model: config.value.model,
-      results: data
+      results: data,
+      count: totalQuestions.value
     }
     
     const updatedHistory = [newEntry, ...history].slice(0, 10)
@@ -427,44 +449,29 @@ const getFirstSectionHeader = () => {
           <div class="grid grid-cols-1 gap-4">
             <div class="space-y-2">
               <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Kurikulum</label>
-              <select v-model="config.curriculum" class="w-full bg-slate-200 dark:bg-slate-900 border border-slate-300 dark:border-white/5 rounded-xl py-3 px-4 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all">
-                <option>Kurikulum Merdeka</option>
-                <option>Kurikulum 2013 (K13)</option>
-              </select>
+              <SearchableSelect 
+                v-model="config.curriculum" 
+                :options="curricula" 
+                placeholder="Pilih kurikulum..."
+              />
             </div>
             
             <div class="space-y-2">
               <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Mata Pelajaran</label>
-              <select 
-                v-model="config.subject"
-                class="w-full bg-slate-200 dark:bg-slate-900 border border-slate-300 dark:border-white/5 rounded-xl py-3 px-4 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all"
-              >
-                <option value="" disabled>Pilih Mata Pelajaran</option>
-                <optgroup label="Mata Pelajaran PAI">
-                  <option value="Akidah Akhlak">Akidah Akhlak</option>
-                  <option value="Fikih">Fikih</option>
-                  <option value="Qur'an Hadits">Qur'an Hadits</option>
-                  <option value="Sejarah Kebudayaan Islam (SKI)">Sejarah Kebudayaan Islam (SKI)</option>
-                  <option value="Bahasa Arab">Bahasa Arab</option>
-                </optgroup>
-                <optgroup label="Mata Pelajaran Umum">
-                  <option value="Bahasa Indonesia">Bahasa Indonesia</option>
-                  <option value="Matematika">Matematika</option>
-                  <option value="IPA (Ilmu Pengetahuan Alam)">IPA (Ilmu Pengetahuan Alam)</option>
-                  <option value="IPS (Ilmu Pengetahuan Sosial)">IPS (Ilmu Pengetahuan Sosial)</option>
-                  <option value="PPKn (Pendidikan Pancasila dan Kewarganegaraan)">PPKn</option>
-                  <option value="Bahasa Inggris">Bahasa Inggris</option>
-                  <option value="PJOK (Pendidikan Jasmani, Olahraga dan Kesehatan)">PJOK</option>
-                  <option value="Seni Budaya dan Prakarya (SBdP)">Seni Budaya dan Prakarya</option>
-                </optgroup>
-              </select>
+              <SearchableSelect 
+                v-model="config.subject" 
+                :options="subjects" 
+                placeholder="Cari atau pilih mata pelajaran..."
+              />
             </div>
 
             <div class="space-y-2">
               <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Kelas (MI)</label>
-              <select v-model="config.grade" class="w-full bg-slate-200 dark:bg-slate-900 border border-slate-300 dark:border-white/5 rounded-xl py-3 px-4 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all">
-                <option v-for="i in 6" :key="i" :value="i">{{ i }} (Ibtida'iyah)</option>
-              </select>
+              <SearchableSelect 
+                v-model="config.grade" 
+                :options="grades" 
+                placeholder="Pilih kelas..."
+              />
             </div>
           </div>
 
@@ -517,14 +524,16 @@ const getFirstSectionHeader = () => {
                   placeholder="0"
                   class="flex-1 bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none transition-all"
                 />
-                <select 
-                  v-model.number="config.pilganOptions"
+                <SearchableSelect 
+                  v-model="config.pilganOptions" 
                   :disabled="!config.pilganCount || config.pilganCount === 0"
-                  class="bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 rounded-xl py-2 px-3 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none transition-all disabled:opacity-50"
-                >
-                  <option :value="3">3 Opsi</option>
-                  <option :value="4">4 Opsi</option>
-                </select>
+                  :options="[
+                    { value: 3, label: '3 Opsi' },
+                    { value: 4, label: '4 Opsi' }
+                  ]" 
+                  placeholder="Opsi..."
+                  class="flex-1"
+                />
               </div>
             </div>
 
@@ -563,28 +572,31 @@ const getFirstSectionHeader = () => {
 
           <div class="space-y-2">
             <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Model Gemini</label>
-            <select v-model="config.model" class="w-full bg-slate-200 dark:bg-slate-900 border border-slate-300 dark:border-white/5 rounded-xl py-3 px-4 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all">
-              <optgroup label="Gemini 3 (Terbaru)">
-                <option value="gemini-3-pro-preview">Gemini 3 Pro Preview</option>
-                <option value="gemini-3-flash-preview">Gemini 3 Flash Preview</option>
-              </optgroup>
-              <optgroup label="Gemini 2.5 (Stabil)">
-                <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
-                <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
-                <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite</option>
-              </optgroup>
-            </select>
+            <SearchableSelect 
+              v-model="config.model" 
+              :options="geminiModels" 
+              placeholder="Pilih model AI..."
+            />
           </div>
 
-          <button 
-            @click="generateQuestions"
-            :disabled="loading || !config.subject || config.topics.every(t => !t) || !hasValidQuestionCount"
-            class="w-full bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 disabled:opacity-50 text-white py-4 px-6 rounded-2xl font-bold flex items-center justify-center gap-3 transition-all shadow-xl shadow-indigo-600/20 group text-sm sm:text-base"
-          >
-            <Loader2 v-if="loading" class="animate-spin" :size="20" />
-            <Sparkles v-else class="group-hover:rotate-12 transition-transform" :size="20" />
-            {{ loading ? 'Memproses...' : 'Buat Soal' }}
-          </button>
+          <div class="flex gap-3">
+            <button 
+              @click="resetConfig"
+              class="flex-1 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-gray-300 py-4 rounded-2xl font-bold flex items-center justify-center gap-2 transition-all border border-slate-300 dark:border-white/5 text-sm"
+            >
+              <RotateCcw :size="16" />
+              Reset
+            </button>
+            <button 
+              @click="generateQuestions"
+              :disabled="loading || !config.subject || config.topics.every(t => !t) || !hasValidQuestionCount"
+              class="flex-[2] bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 disabled:opacity-50 text-white py-4 px-6 rounded-2xl font-bold flex items-center justify-center gap-3 transition-all shadow-xl shadow-indigo-600/20 group text-sm sm:text-base"
+            >
+              <Loader2 v-if="loading" class="animate-spin" :size="20" />
+              <Sparkles v-else class="group-hover:rotate-12 transition-transform" :size="20" />
+              {{ loading ? 'Memproses...' : 'Buat Soal' }}
+            </button>
+          </div>
           
           <p v-if="!hasValidQuestionCount && !loading" class="text-xs text-center text-amber-600 dark:text-amber-400">
             * Isi minimal 1 jenis soal

@@ -1,7 +1,13 @@
 <script setup>
 import { ref, onMounted } from 'vue'
-import { Camera, Upload, Loader2, Sparkles, CheckCircle2, XCircle, FileSearch, Trash2, ClipboardList, User, School, BookOpen } from 'lucide-vue-next'
+import { Camera, Upload, Loader2, Sparkles, CheckCircle2, XCircle, FileSearch, Trash2, ClipboardList, User, School, BookOpen, Download, FileSpreadsheet } from 'lucide-vue-next'
 import { GoogleGenerativeAI } from '@google/generative-ai'
+import * as XLSX from 'xlsx'
+import SearchableSelect from '../components/SearchableSelect.vue'
+import { useCommonData } from '../composables/useCommonData'
+
+const { geminiModels } = useCommonData()
+const selectedModel = ref(geminiModels[0].value)
 
 const apiKey = ref(localStorage.getItem('gemini_api_key') || '')
 const loading = ref(false)
@@ -9,6 +15,49 @@ const imagePreview = ref(null)
 const selectedFile = ref(null)
 const results = ref(null)
 const answerKey = ref('')
+
+const excelFileInput = ref(null)
+
+const downloadTemplate = () => {
+    const data = [
+        ['No', 'Jawaban'],
+        [1, 'a'],
+        [2, 'b'],
+        [3, 'c'],
+        [4, 'd'],
+        [5, 'e']
+    ]
+    const worksheet = XLSX.utils.aoa_to_sheet(data)
+    const workbook = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Kunci Jawaban')
+    XLSX.writeFile(workbook, 'template_kunci_jawaban.xlsx')
+}
+
+const handleExcelUpload = (event) => {
+    const file = event.target.files[0]
+    if (!file) return
+
+    const reader = new FileReader()
+    reader.onload = (e) => {
+        const data = new Uint8Array(e.target.result)
+        const workbook = XLSX.read(data, { type: 'array' })
+        const sheetName = workbook.SheetNames[0]
+        const worksheet = workbook.Sheets[sheetName]
+        const jsonData = XLSX.utils.sheet_to_json(worksheet)
+
+        if (jsonData.length > 0) {
+            const keys = jsonData.map(row => {
+                const no = row.No || row.no || row.NO
+                const jwb = row.Jawaban || row.jawaban || row.JAWABAN || row.Jawab || row.jawab
+                if (no && jwb) return `${no}.${String(jwb).toLowerCase()}`
+                return null
+            }).filter(k => k !== null)
+
+            answerKey.value = keys.join(', ')
+        }
+    }
+    reader.readAsArrayBuffer(file)
+}
 
 // Load history if available
 const scanHistory = ref(JSON.parse(localStorage.getItem('scan_history') || '[]'))
@@ -57,7 +106,7 @@ const analyzeImage = async () => {
     try {
         const genAI = new GoogleGenerativeAI(key)
         const model = genAI.getGenerativeModel({ 
-            model: 'gemini-3-flash-preview',
+            model: selectedModel.value,
             generationConfig: {
                 responseMimeType: "application/json",
             }
@@ -81,12 +130,13 @@ const analyzeImage = async () => {
             PENTING:
             - Kembalikan data dalam struktur JSON yang ketat.
             - "nilai_persentase" harus berupa angka (0-100).
+            - "jawaban_siswa" dan "kunci" harus menggunakan HURUF KECIL (a, b, c, d, e).
             - "hasil" adalah array berisi objek { "no": integer, "jawaban_siswa": string, "kunci": string|null, "status": "benar"|"salah"|"unknown" }
 
             STRUKTUR JSON:
             {
                 "siswa": { "nama": "string", "nomor": "string", "mapel": "string" },
-                "hasil": [ { "no": 1, "jawaban_siswa": "A", "kunci": "A", "status": "benar" } ],
+                "hasil": [ { "no": 1, "jawaban_siswa": "a", "kunci": "a", "status": "benar" } ],
                 "ringkasan": { "total_soal": 0, "benar": 0, "salah": 0, "nilai_persentase": 0 }
             }
         `
@@ -145,13 +195,38 @@ const deleteHistory = (id) => {
       <div class="lg:col-span-1 space-y-6">
         <div class="glass p-6 rounded-3xl border border-slate-300 dark:border-white/10 space-y-6">
           <div class="space-y-4">
-            <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest block">1. Kunci Jawaban (Opsional)</label>
+            <div class="flex items-center justify-between">
+                <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest block">1. Kunci Jawaban (Opsional)</label>
+                <div class="flex gap-2">
+                    <button 
+                        @click="downloadTemplate"
+                        title="Download Template Excel"
+                        class="p-1.5 text-indigo-500 hover:bg-indigo-500/10 rounded-lg transition-colors"
+                    >
+                        <Download :size="16" />
+                    </button>
+                    <button 
+                        @click="excelFileInput.click()"
+                        title="Upload Excel"
+                        class="p-1.5 text-emerald-500 hover:bg-emerald-500/10 rounded-lg transition-colors"
+                    >
+                        <FileSpreadsheet :size="16" />
+                    </button>
+                    <input 
+                        type="file" 
+                        ref="excelFileInput" 
+                        class="hidden" 
+                        accept=".xlsx, .xls" 
+                        @change="handleExcelUpload"
+                    />
+                </div>
+            </div>
             <textarea 
                 v-model="answerKey"
-                placeholder="Misal: 1.A, 2.B, 3.C, 4.D, 5.E..."
+                placeholder="Misal: 1.a, 2.b, 3.c, 4.d, 5.e..."
                 class="w-full bg-slate-200 dark:bg-slate-900 border border-slate-300 dark:border-white/5 rounded-xl py-3 px-4 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all h-32 text-sm"
             ></textarea>
-            <p class="text-[10px] text-slate-500 dark:text-gray-500 italic">Masukkan kunci jawaban untuk mendapatkan skor otomatis.</p>
+            <p class="text-[10px] text-slate-500 dark:text-gray-500 italic">Masukkan kunci jawaban manual atau upload file Excel.</p>
           </div>
 
           <div class="space-y-4">
@@ -185,6 +260,15 @@ const deleteHistory = (id) => {
                     <Trash2 :size="18" />
                 </button>
             </div>
+          </div>
+
+          <div class="space-y-4">
+            <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest block">3. Pilih Model Gemini</label>
+            <SearchableSelect 
+              v-model="selectedModel" 
+              :options="geminiModels" 
+              placeholder="Pilih model AI..."
+            />
           </div>
 
           <button 
@@ -323,5 +407,3 @@ const deleteHistory = (id) => {
     </div>
   </div>
 </template>
-
-

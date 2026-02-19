@@ -1,5 +1,6 @@
 <script setup>
 import { ref, onMounted, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import Sidebar from './components/Sidebar.vue'
 import Navbar from './components/Navbar.vue'
 import { useAuth } from './auth'
@@ -40,6 +41,15 @@ const applyTheme = () => {
   }
 }
 
+const route = useRoute()
+const mainContent = ref(null)
+
+watch(() => route.path, () => {
+  if (mainContent.value) {
+    mainContent.value.scrollTo({ top: 0, behavior: 'instant' })
+  }
+})
+
 onMounted(() => {
   applyTheme()
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
@@ -55,7 +65,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="flex min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-50 relative overflow-x-hidden transition-colors duration-300">
+  <div class="flex h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-50 relative overflow-hidden transition-colors duration-300">
     <!-- Sidebar -->
     <Sidebar 
       v-if="isAuthenticated"
@@ -69,12 +79,12 @@ onMounted(() => {
     <div 
       v-if="isSidebarOpen && isAuthenticated" 
       @click="isSidebarOpen = false"
-      class="lg:hidden fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-40 transition-opacity"
+      class="lg:hidden fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-[55] transition-opacity"
     ></div>
 
     <!-- Main Content Area -->
     <div 
-      class="flex-1 flex flex-col min-h-screen transition-all duration-300 ease-in-out w-full max-w-full overflow-x-hidden"
+      class="flex-1 flex flex-col h-screen transition-all duration-300 ease-in-out w-full max-w-full overflow-hidden"
       :class="[
         isAuthenticated && isSidebarCollapsed ? 'lg:ml-20' : (isAuthenticated ? 'lg:ml-64' : ''),
         { 'opacity-50 lg:opacity-100 pointer-events-none lg:pointer-events-auto': isSidebarOpen && isAuthenticated }
@@ -87,6 +97,7 @@ onMounted(() => {
       />
 
       <main 
+        ref="mainContent"
         class="flex-1 overflow-y-auto"
         :class="isAuthenticated ? 'p-4 md:p-8 lg:p-12' : ''"
       >
