@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { Printer, Download, Save, School, User, ListChecks, FileText, ChevronLeft, ChevronRight, History, FileSpreadsheet, Info, RotateCcw } from 'lucide-vue-next'
+import { Printer, Download, Save, School, User, ListChecks, FileText, ChevronLeft, ChevronRight, History, FileSpreadsheet, Info, RotateCcw, Settings, Upload, X } from 'lucide-vue-next'
 import QrcodeVue from 'qrcode.vue'
 import SearchableSelect from '../components/SearchableSelect.vue'
 import { useCommonData } from '../composables/useCommonData'
@@ -9,10 +9,66 @@ const activeTab = ref('manual') // 'manual' or 'kisi'
 const kisiHistory = ref([])
 const selectedKisiIndex = ref(-1)
 
+const madrasahData = {
+  name: 'MADRASAH IBTIDAIYAH NW PENYENGGIR',
+  nsm: '111234567890',
+  npsn: '12345678',
+  akreditasi: 'B',
+  website: 'https://minwpenyenggir.netlify.app',
+  email: 'minwpenyenggir1985@gmail.com'
+}
+
+const customKop = ref({
+  logo: '',
+  name: madrasahData.name,
+  nsm: madrasahData.nsm,
+  npsn: madrasahData.npsn,
+  akreditasi: madrasahData.akreditasi,
+  address: ''
+})
+
+const showKopModal = ref(false)
+
 onMounted(() => {
   const history = JSON.parse(localStorage.getItem('kisi_history') || '[]')
   kisiHistory.value = history
+
+  const savedKop = localStorage.getItem('custom_kop_config')
+  if (savedKop) {
+    customKop.value = JSON.parse(savedKop)
+  }
 })
+
+const saveKopConfig = () => {
+  localStorage.setItem('custom_kop_config', JSON.stringify(customKop.value))
+  showKopModal.value = false
+}
+
+const handleLogoUpload = (event) => {
+  const file = event.target.files[0]
+  if (file) {
+    const reader = new FileReader()
+    reader.onload = (e) => {
+      customKop.value.logo = e.target.result
+    }
+    reader.readAsDataURL(file)
+  }
+}
+
+const resetKopLogo = () => {
+  customKop.value.logo = ''
+}
+
+const resetKopToDefault = () => {
+  customKop.value = {
+    logo: '',
+    name: madrasahData.name,
+    nsm: madrasahData.nsm,
+    npsn: madrasahData.npsn,
+    akreditasi: madrasahData.akreditasi,
+    address: ''
+  }
+}
 
 const selectKisi = (index) => {
   selectedKisiIndex.value = index
@@ -37,7 +93,7 @@ const selectKisi = (index) => {
   }
 }
 
-const { curricula, subjects, grades, geminiModels } = useCommonData()
+const { curricula, subjects, grades, geminiModels, examTypes, getAcademicYear } = useCommonData()
 
 const config = ref({
   mcCount: 40,
@@ -47,23 +103,7 @@ const config = ref({
   paperSize: 'f4', // f4 or a4
 })
 
-const madrasahData = {
-  name: 'MADRASAH IBTIDAIYAH NW PENYENGGIR',
-  nsm: '111234567890',
-  npsn: '12345678',
-  akreditasi: 'B',
-  website: 'https://minwpenyenggir.netlify.app',
-  email: 'minwpenyenggir1985@gmail.com'
-}
-
-const getAutomaticAcademicYear = () => {
-  const currentYear = new Date().getFullYear()
-  const currentMonth = new Date().getMonth() + 1
-  const startYear = currentMonth >= 7 ? currentYear : currentYear - 1
-  return `${startYear}/${startYear + 1}`
-}
-
-const automaticAcademicYear = getAutomaticAcademicYear()
+const automaticAcademicYear = getAcademicYear()
 
 const madrasahInfo = ref({
   name: madrasahData.name,
@@ -89,6 +129,8 @@ const resetConfig = () => {
     paperSize: 'f4',
   }
   selectedKisiIndex.value = -1
+  resetKopToDefault()
+  localStorage.removeItem('custom_kop_config')
 }
 
 const options = ['a', 'b', 'c', 'd', 'e']
@@ -135,12 +177,7 @@ const displayExamName = computed(() => {
   return madrasahInfo.value.examName
 })
 
-const examOptions = [
-  'Asesmen Sumatif Akhir Semester Ganjil',
-  'Asesmen Sumatif Akhir Semester Genap',
-  'Ujian Madrasah',
-  'Input Manual'
-]
+
 
 const isSyncingScroll = ref(false)
 
@@ -215,17 +252,24 @@ const syncScroll = (source, target) => {
           <!-- Configuration Section -->
           <div class="glass p-4 lg:p-5 rounded-3xl border border-slate-300 dark:border-white/10 space-y-4 shadow-sm">
             <div
-              class="flex items-center gap-2 text-indigo-600 dark:text-indigo-400 font-bold text-xs uppercase tracking-widest mb-2">
+              class="flex items-center gap-2 text-indigo-600 dark:text-indigo-400 font-bold text-xs uppercase tracking-widest mb-2 border-b border-slate-200 dark:border-white/5 pb-2">
               <ListChecks :size="16" />
               Konfigurasi Lembar Jawaban
             </div>
 
             <div class="space-y-4">
+              <button 
+                @click="showKopModal = true"
+                class="w-full bg-indigo-50 dark:bg-indigo-500/10 hover:bg-indigo-100 dark:hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 border border-indigo-200 dark:border-indigo-500/20 shadow-sm mb-2"
+              >
+                <Settings :size="14" />
+                Pengaturan Kop Surat
+              </button>
               <div class="relative">
                 <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Nama Ujian</label>
                 <SearchableSelect 
                   v-model="madrasahInfo.examName" 
-                  :options="examOptions" 
+                  :options="examTypes" 
                   placeholder="Pilih nama ujian..."
                 />
               </div>
@@ -362,13 +406,15 @@ const syncScroll = (source, target) => {
             <div class="border-b-[3px] border-black pb-3 mb-4 flex items-center gap-4">
               <!-- Madrasah Logo (Left) -->
               <div class="w-20 h-20 flex items-center justify-center bg-white ">
-                <img src="/logoMadrasah.webp" alt="Logo Madrasah" class="max-w-full max-h-full object-contain" />
+                <img :src="customKop.logo || '/logoMadrasah.webp'" alt="Logo Madrasah" class="max-w-full max-h-full object-contain" />
               </div>
               
-              <div class="flex-1 text-center">
-                <h2 class="text-lg font-bold uppercase leading-tight">{{ madrasahData.name }}</h2>
-                <p class="text-[9px] font-medium leading-tight mt-0.5">NSM: {{ madrasahData.nsm }} | NPSN: {{
-                  madrasahData.npsn }} | Akreditasi: {{ madrasahData.akreditasi }}</p>
+              <div class="flex-1 text-center px-2">
+                <h2 class="text-lg font-bold uppercase leading-tight">{{ customKop.name }}</h2>
+                <p class="text-[9px] font-medium leading-tight mt-0.5">
+                  NSM: {{ customKop.nsm }} | NPSN: {{ customKop.npsn }} | Akreditasi: {{ customKop.akreditasi }}
+                </p>
+                <p v-if="customKop.address" class="text-[8px] font-medium leading-tight opacity-80">{{ customKop.address }}</p>
                 <div class="mt-1 text-base font-bold border-t-2 border-black pt-1 uppercase">
                   {{ displayExamName }}
                 </div>
@@ -488,6 +534,144 @@ const syncScroll = (source, target) => {
         </div>
       </div>
     </div>
+    <!-- Modal Konfigurasi Kop -->
+    <Transition
+      enter-active-class="transition duration-300 ease-out"
+      enter-from-class="opacity-0 scale-95"
+      enter-to-class="opacity-100 scale-100"
+      leave-active-class="transition duration-200 ease-in"
+      leave-from-class="opacity-100 scale-100"
+      leave-to-class="opacity-0 scale-95"
+    >
+      <div v-if="showKopModal" class="fixed inset-0 z-[100] flex items-center justify-center p-4 lg:p-6 bg-slate-900/60 backdrop-blur-sm print:hidden">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-2xl rounded-3xl shadow-2xl border border-slate-200 dark:border-white/10 overflow-hidden flex flex-col max-h-[90vh]">
+          <!-- Modal Header -->
+          <div class="px-6 py-4 border-b border-slate-100 dark:border-white/5 flex justify-between items-center">
+            <div class="flex items-center gap-3">
+              <div class="p-2 bg-indigo-500/10 rounded-lg text-indigo-500">
+                <Settings :size="20" />
+              </div>
+              <div>
+                <h3 class="font-bold text-slate-900 dark:text-white">Pengaturan Kop Surat</h3>
+                <p class="text-[10px] text-slate-500 dark:text-gray-500 uppercase tracking-wider font-semibold">Kustomisasi Identitas Madrasah</p>
+              </div>
+            </div>
+            <button @click="showKopModal = false" class="p-2 hover:bg-slate-100 dark:hover:bg-white/5 rounded-full text-slate-400 transition-colors">
+              <X :size="20" />
+            </button>
+          </div>
+
+          <!-- Modal Body -->
+          <div class="p-6 overflow-y-auto custom-scrollbar space-y-6">
+            <!-- Logo Upload -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div class="flex flex-col items-center gap-3">
+                <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest self-start">Logo Madrasah</label>
+                <div class="relative group">
+                  <div class="w-32 h-32 rounded-2xl border-2 border-dashed border-slate-200 dark:border-white/10 flex items-center justify-center overflow-hidden bg-slate-50 dark:bg-white/5 group-hover:border-indigo-500 transition-colors">
+                    <img v-if="customKop.logo" :src="customKop.logo" class="w-28 h-28 object-contain" />
+                    <div v-else class="flex flex-col items-center gap-2 text-slate-400">
+                      <School :size="40" stroke-width="1.5" />
+                      <span class="text-[10px] font-medium">No Logo</span>
+                    </div>
+                  </div>
+                  <label class="absolute inset-0 cursor-pointer opacity-0 ring-0 h-full w-full">
+                    <input type="file" @change="handleLogoUpload" accept="image/*" class="hidden" />
+                  </label>
+                  <div v-if="customKop.logo" @click="resetKopLogo" class="absolute -top-2 -right-2 p-1.5 bg-red-500 text-white rounded-full shadow-lg cursor-pointer hover:bg-red-600 transition-colors">
+                    <X :size="12" />
+                  </div>
+                </div>
+                <label class="cursor-pointer bg-indigo-50 dark:bg-indigo-500/10 hover:bg-indigo-100 dark:hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 px-4 py-1.5 rounded-full text-[10px] font-bold flex items-center gap-2 transition-all">
+                  <Upload :size="12" />
+                  Ganti Logo
+                  <input type="file" @change="handleLogoUpload" accept="image/*" class="hidden" />
+                </label>
+              </div>
+
+              <div class="md:col-span-2 space-y-4">
+                <div class="space-y-1.5">
+                  <label class="text-xs font-bold text-slate-500 dark:text-gray-400 ml-1 uppercase tracking-widest">Nama Madrasah</label>
+                  <input v-model="customKop.name" type="text" placeholder="Masukkan nama madrasah..."
+                    class="w-full bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                  <div class="space-y-1.5">
+                    <label class="text-xs font-bold text-slate-500 dark:text-gray-400 ml-1 uppercase tracking-widest">NSM</label>
+                    <input v-model="customKop.nsm" type="text" placeholder="Nomor NSM..."
+                      class="w-full bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+                  </div>
+                  <div class="space-y-1.5">
+                    <label class="text-xs font-bold text-slate-500 dark:text-gray-400 ml-1 uppercase tracking-widest">NPSN</label>
+                    <input v-model="customKop.npsn" type="text" placeholder="Nomor NPSN..."
+                      class="w-full bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div class="space-y-1.5">
+                <label class="text-xs font-bold text-slate-500 dark:text-gray-400 ml-1 uppercase tracking-widest">Akreditasi</label>
+                <SearchableSelect 
+                  v-model="customKop.akreditasi" 
+                  :options="[
+                    { value: 'A', label: 'Terakreditasi A' },
+                    { value: 'B', label: 'Terakreditasi B' },
+                    { value: 'C', label: 'Terakreditasi C' },
+                    { value: 'Belum', label: 'Belum Akreditasi' }
+                  ]" 
+                  placeholder="Pilih Akreditasi..."
+                />
+              </div>
+              <div class="space-y-1.5">
+                <label class="text-xs font-bold text-slate-500 dark:text-gray-400 ml-1 uppercase tracking-widest">Alamat (Opsional)</label>
+                <input v-model="customKop.address" type="text" placeholder="Masukkan alamat lengkap..."
+                  class="w-full bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+              </div>
+            </div>
+
+            <!-- Preview Card -->
+            <div class="p-4 bg-slate-50 dark:bg-white/5 rounded-2xl border border-slate-200 dark:border-white/10">
+              <div class="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-3">Live Preview Header</div>
+              <div class="bg-white p-4 border border-slate-300 rounded shadow-sm scale-[0.85] origin-top">
+                <div class="border-b-2 border-black pb-2 mb-2 flex items-center gap-3">
+                  <div class="w-12 h-12 flex items-center justify-center bg-gray-50 overflow-hidden">
+                    <img :src="customKop.logo || '/logoMadrasah.webp'" class="max-w-full max-h-full object-contain" />
+                  </div>
+                  <div class="flex-1 text-center">
+                    <h2 class="text-xs font-bold uppercase leading-tight text-black">{{ customKop.name }}</h2>
+                    <p class="text-[6px] font-medium leading-tight mt-0.5 text-black">
+                      NSM: {{ customKop.nsm }} | NPSN: {{ customKop.npsn }} | Akreditasi: {{ customKop.akreditasi }}
+                    </p>
+                    <p v-if="customKop.address" class="text-[5px] font-medium leading-tight text-black">{{ customKop.address }}</p>
+                  </div>
+                  <div class="w-12 h-12 flex items-center justify-center">
+                     <div class="w-10 h-10 border border-black/20 flex items-center justify-center text-[5px] text-gray-300 italic">QR CODE</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Modal Footer -->
+          <div class="px-6 py-4 bg-slate-50 dark:bg-slate-900/50 border-t border-slate-100 dark:border-white/5 flex flex-wrap gap-3">
+            <button @click="resetKopToDefault" class="px-4 py-2.5 rounded-xl text-xs font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 transition-all border border-transparent hover:border-red-200">
+              Reset ke Default
+            </button>
+            <div class="flex-1 flex gap-3 min-w-[240px]">
+              <button @click="showKopModal = false" class="flex-1 px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 transition-all">
+                Batal
+              </button>
+              <button @click="saveKopConfig" class="flex-1 px-4 py-2.5 rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/20 transition-all flex items-center justify-center gap-2">
+                <Save :size="18" />
+                Simpan Perubahan
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Transition>
   </div>
 </template>
 

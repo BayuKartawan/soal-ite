@@ -41,10 +41,12 @@ const showApiKeyModal = ref(false)
 const quizHistory = ref([])
 const selectedQuizIndex = ref(-1)
 
-const { curricula, subjects, grades, geminiModels } = useCommonData()
+const { curricula, subjects, grades, geminiModels, examTypes } = useCommonData()
 
 const config = ref({
   curriculum: 'Kurikulum Merdeka',
+  examName: 'Asesmen Sumatif Akhir Semester Ganjil',
+  examNameCustom: '',
   subject: '',
   grade: '1',
   topics: [''],
@@ -57,6 +59,8 @@ const config = ref({
 const resetConfig = () => {
   config.value = {
     curriculum: 'Kurikulum Merdeka',
+    examName: 'Asesmen Sumatif Akhir Semester Ganjil',
+    examNameCustom: '',
     subject: '',
     grade: '1',
     topics: [''],
@@ -138,6 +142,15 @@ const removeTopic = (index) => {
 const totalPages = computed(() => {
   if (!results.value) return 0
   return Math.ceil(results.value.length / itemsPerPage)
+})
+
+const displayExamName = computed(() => {
+  const name = config.value.examName
+  const custom = config.value.examNameCustom
+  if (name === 'Input Manual') {
+    return custom || 'Input Manual'
+  }
+  return name || ''
 })
 
 const paginatedResults = computed(() => {
@@ -274,6 +287,8 @@ const saveToHistory = (data) => {
       subject: activeTab.value === 'auto' ? quizHistory.value[selectedQuizIndex.value].subject : config.value.subject,
       grade: activeTab.value === 'auto' ? quizHistory.value[selectedQuizIndex.value].grade : config.value.grade,
       curriculum: config.value.curriculum,
+      examName: activeTab.value === 'auto' ? quizHistory.value[selectedQuizIndex.value].examName : config.value.examName,
+      examNameCustom: activeTab.value === 'auto' ? quizHistory.value[selectedQuizIndex.value].examNameCustom : config.value.examNameCustom,
       topics: [...config.value.topics],
       model: config.value.model,
       results: data,
@@ -440,6 +455,19 @@ const formatDate = (dateString) => {
                   placeholder="Pilih kurikulum..."
                 />
               </div>
+
+              <div class="space-y-2">
+                <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Nama Ujian</label>
+                <SearchableSelect 
+                  v-model="config.examName" 
+                  :options="examTypes" 
+                  placeholder="Pilih nama ujian..."
+                />
+                <div v-if="config.examName === 'Input Manual'" class="mt-2">
+                  <input v-model="config.examNameCustom" type="text" placeholder="Ketik nama ujian..."
+                    class="w-full bg-slate-200 dark:bg-slate-900/50 border border-slate-300 dark:border-white/10 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+                </div>
+              </div>
               
               <div class="space-y-2">
                 <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Mata Pelajaran</label>
@@ -571,7 +599,10 @@ const formatDate = (dateString) => {
           <div class="flex items-center justify-between px-4">
             <div>
               <h2 class="text-xl font-bold text-slate-900 dark:text-white">Kisi-kisi Tergenerate</h2>
-              <p class="text-xs text-slate-500 dark:text-gray-500">Total {{ results.length }} entri kisi-kisi (Umum)</p>
+              <div class="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1">
+                <span class="text-xs font-medium text-slate-500 dark:text-gray-400">{{ displayExamName }} •</span>
+                <span class="text-xs text-slate-500 dark:text-gray-500">Total {{ results.length }} entri kisi-kisi ({{ config.subject }})</span>
+              </div>
             </div>
             <button @click="downloadDocx" class="flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-sm font-bold transition-all shadow-lg shadow-indigo-600/20">
               <Download :size="18" />

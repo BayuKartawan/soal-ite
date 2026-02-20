@@ -16,10 +16,12 @@ const activeTab = ref('manual') // 'manual' or 'kisi'
 const kisiHistory = ref([])
 const selectedKisiIndex = ref(-1)
 
-const { curricula, subjects, grades, geminiModels } = useCommonData()
+const { curricula, subjects, grades, geminiModels, examTypes, getAcademicYear } = useCommonData()
 
 const config = ref({
   curriculum: curricula[0],
+  examName: 'Asesmen Sumatif Akhir Semester Ganjil',
+  examNameCustom: '',
   subject: '',
   grade: '1',
   topics: [''],
@@ -33,6 +35,8 @@ const config = ref({
 const resetConfig = () => {
   config.value = {
     curriculum: curricula[0],
+    examName: 'Asesmen Sumatif Akhir Semester Ganjil',
+    examNameCustom: '',
     subject: '',
     grade: '1',
     topics: [''],
@@ -97,6 +101,15 @@ const totalQuestions = computed(() => {
          (parseInt(config.value.uraianCount) || 0)
 })
 
+const displayExamName = computed(() => {
+  const name = config.value.examName
+  const custom = config.value.examNameCustom
+  if (name === 'Input Manual') {
+    return custom || 'Input Manual'
+  }
+  return name || ''
+})
+
 // Computed untuk pagination
 const paginatedResults = computed(() => {
   if (!results.value) return []
@@ -136,7 +149,9 @@ onMounted(() => {
         pilganOptions: item.pilganOptions || 4,
         isianCount: item.isianCount || 0,
         uraianCount: item.uraianCount || 0,
-        model: item.model
+        model: item.model,
+        examName: item.examName || 'Asesmen Sumatif Akhir Semester Ganjil',
+        examNameCustom: item.examNameCustom || ''
       }
       results.value = item.results
     }
@@ -182,14 +197,13 @@ const generateQuestions = async () => {
       const optionLabels = config.value.pilganOptions === 3 ? 'a, b, c' : 'a, b, c, d'
       sections.push(`
 BAGIAN 1 - PILIHAN GANDA (${config.value.pilganCount} soal)
-- Buat ${config.value.pilganCount} soal pilihan ganda dengan ${config.value.pilganOptions} opsi (${optionLabels})
-- Nomor urut: 1 sampai ${config.value.pilganCount}
-- Gunakan HURUF KECIL untuk label opsi (a, b, c, d)
-- Setiap soal harus memiliki field "tipe": "pilgan"`)
+- Buat ${config.value.pilganCount} soal pilihan ganda dengan ${config.value.pilganOptions} opsi
+- Setiap soal harus memiliki field "tipe": "pilgan"
+- PENTING: Isi array "pilihan" HANYA dengan teks saja (TIDAK PERLU menyertakan label "a.", "b.", dsb.)`)
       
       const pilganExample = config.value.pilganOptions === 3 
-        ? '{ "tipe": "pilgan", "no": 1, "pertanyaan": "...", "pilihan": ["a. ...", "b. ...", "c. ..."], "kunci": "a", "penjelasan": "..." }'
-        : '{ "tipe": "pilgan", "no": 1, "pertanyaan": "...", "pilihan": ["a. ...", "b. ...", "c. ...", "d. ..."], "kunci": "a", "penjelasan": "..." }'
+        ? '{ "tipe": "pilgan", "no": 1, "pertanyaan": "...", "pilihan": ["Opsi 1", "Opsi 2", "Opsi 3"], "kunci": "a", "penjelasan": "..." }'
+        : '{ "tipe": "pilgan", "no": 1, "pertanyaan": "...", "pilihan": ["Opsi 1", "Opsi 2", "Opsi 3", "Opsi 4"], "kunci": "a", "penjelasan": "..." }'
       jsonStructureExamples.push(pilganExample)
     }
     
@@ -279,6 +293,8 @@ const saveToHistory = (data) => {
       subject: config.value.subject,
       grade: config.value.grade,
       curriculum: config.value.curriculum,
+      examName: config.value.examName,
+      examNameCustom: config.value.examNameCustom,
       topics: [...config.value.topics],
       pilganCount: config.value.pilganCount,
       pilganOptions: config.value.pilganOptions,
@@ -306,7 +322,7 @@ const downloadAsDocx = async () => {
   if (!results.value) return
 
   try {
-    const response = await fetch('/template.docx')
+    const response = await fetch('/template1.docx')
     if (!response.ok) {
         throw new Error('Template file "public/template.docx" tidak ditemukan. Harap pastikan file tersebut sudah ada di folder public.')
     }
@@ -319,17 +335,38 @@ const downloadAsDocx = async () => {
       linebreaks: true,
     })
 
+    const mappedResults = results.value.map(q => ({
+      ...q,
+      kunci: q.tipe === 'pilgan' ? q.kunci : (q.jawaban_singkat || q.jawaban_referensi || ''),
+      options: q.pilihan ? q.pilihan.map((opt, idx) => {
+        // Bersihkan segala jenis label di awal: "a. ", "1. ", "a) ", "a- ", dll.
+        const cleanText = typeof opt === 'string' 
+          ? opt.trim().replace(/^[a-z0-9][\.\)\-\s]+\s*/i, '') 
+          : opt;
+        return {
+          huruf: String.fromCharCode(97 + idx), // a, b, c, d
+          teks: cleanText
+        };
+      }) : [],
+      is_mcq: q.tipe === 'pilgan' || !!q.pilihan,
+      is_isian: q.tipe === 'isian' || !!q.jawaban_singkat,
+      is_essay: q.tipe === 'uraian' || !!q.jawaban_referensi
+    }))
+
     const data = {
+      type: displayExamName.value,
+      thn_ajaran: getAcademicYear(),
       subject: config.value.subject,
       grade: config.value.grade,
       curriculum: config.value.curriculum,
       total_questions: totalQuestions.value,
-      results: results.value.map(q => ({
-        ...q,
-        is_mcq: q.tipe === 'pilgan' || !!q.pilihan,
-        is_isian: q.tipe === 'isian' || !!q.jawaban_singkat,
-        is_essay: q.tipe === 'uraian' || !!q.jawaban_referensi
-      }))
+      results: mappedResults,
+      soal_pilgan: mappedResults.filter(q => q.is_mcq),
+      soal_isian: mappedResults.filter(q => q.is_isian),
+      soal_uraian: mappedResults.filter(q => q.is_essay),
+      has_pilgan: mappedResults.some(q => q.is_mcq),
+      has_isian: mappedResults.some(q => q.is_isian),
+      has_uraian: mappedResults.some(q => q.is_essay),
     }
 
     doc.render(data)
@@ -456,6 +493,19 @@ const getFirstSectionHeader = () => {
                 :options="curricula" 
                 placeholder="Pilih kurikulum..."
               />
+            </div>
+
+            <div class="space-y-2">
+              <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Nama Ujian</label>
+              <SearchableSelect 
+                v-model="config.examName" 
+                :options="examTypes" 
+                placeholder="Pilih nama ujian..."
+              />
+              <div v-if="config.examName === 'Input Manual'" class="mt-2">
+                <input v-model="config.examNameCustom" type="text" placeholder="Ketik nama ujian..."
+                  class="w-full bg-slate-200 dark:bg-slate-900 border border-slate-300 dark:border-white/5 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all" />
+              </div>
             </div>
             
             <div class="space-y-2">
@@ -632,6 +682,7 @@ const getFirstSectionHeader = () => {
           <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 px-4">
             <div>
               <h2 class="text-xl font-bold text-slate-900 dark:text-white">Hasil Soal {{ config.subject }}</h2>
+              <p class="text-xs text-slate-500 dark:text-gray-400 font-medium mb-0.5">{{ displayExamName }}</p>
               <p class="text-xs text-slate-500 dark:text-gray-500">
                 Kelas {{ config.grade }} MI • {{ config.curriculum }} • {{ totalQuestions }} soal
               </p>
@@ -713,10 +764,11 @@ const getFirstSectionHeader = () => {
                       <div 
                         v-for="(opt, idx) in q.pilihan" 
                         :key="idx"
-                        :class="opt.startsWith(q.kunci) ? 'bg-green-500/10 border-green-500/30 text-green-600 dark:text-green-300' : 'bg-slate-100 dark:bg-white/5 border-slate-300 dark:border-white/5 text-slate-600 dark:text-gray-400'"
+                        :class="String.fromCharCode(97 + idx) === q.kunci ? 'bg-green-500/10 border-green-500/30 text-green-600 dark:text-green-300' : 'bg-slate-100 dark:bg-white/5 border-slate-300 dark:border-white/5 text-slate-600 dark:text-gray-400'"
                         class="p-4 rounded-2xl border text-sm transition-colors"
                       >
-                        {{ opt }}
+                        <span class="font-bold mr-2">{{ String.fromCharCode(97 + idx) }}.</span> 
+                        {{ typeof opt === 'string' ? opt.replace(/^[a-z]\.\s*/i, '') : opt }}
                       </div>
                     </div>
 

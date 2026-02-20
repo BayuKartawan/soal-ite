@@ -44,6 +44,13 @@ const formatDate = (dateString) => {
   }).format(date)
 }
 
+const getExamDisplayName = (item) => {
+  if (item.examName === 'Input Manual') {
+    return item.examNameCustom || 'Ujian Manual'
+  }
+  return item.examName || 'Latihan/Assessment'
+}
+
 const deleteItem = (e, item) => {
   e.stopPropagation()
   const storageKey = (item.activityType === 'Kisi-kisi' || item.type === 'Kisi-kisi') ? 'kisi_history' : 'quiz_history'
@@ -129,7 +136,8 @@ const clearAllHistory = () => {
               >
                 {{ item.activityType || item.type }}
               </span>
-              <h3 class="text-slate-900 dark:text-slate-100 font-bold truncate">{{ item.subject }}</h3>
+              <h3 class="text-slate-900 dark:text-slate-100 font-bold truncate leading-tight">{{ item.subject }}</h3>
+              <p class="text-[10px] text-slate-500 dark:text-gray-400 mt-0.5 truncate">{{ getExamDisplayName(item) }}</p>
             </div>
           </div>
 
@@ -145,6 +153,9 @@ const clearAllHistory = () => {
               <h3 class="text-lg font-bold text-slate-900 dark:text-white truncate">
                 {{ item.subject }}
               </h3>
+              <p class="text-xs text-slate-500 dark:text-indigo-400 font-medium -mt-1 mb-1 truncate">
+                {{ getExamDisplayName(item) }}
+              </p>
             </div>
             
             <div class="flex flex-wrap items-center gap-x-4 gap-y-2">

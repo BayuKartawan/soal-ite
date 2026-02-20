@@ -1,6 +1,13 @@
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 
 export function useCommonData() {
+    const getAcademicYear = () => {
+        const currentYear = new Date().getFullYear()
+        const currentMonth = new Date().getMonth() + 1
+        const startYear = currentMonth >= 7 ? currentYear : currentYear - 1
+        return `${startYear}/${startYear + 1}`
+    }
+
     const curricula = [
         'Kurikulum Merdeka'
     ]
@@ -37,10 +44,19 @@ export function useCommonData() {
         { value: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash Lite' }
     ]
 
+    const examTypes = [
+        'Asesmen Sumatif Akhir Semester Ganjil',
+        'Asesmen Sumatif Akhir Semester Genap',
+        'Ujian Madrasah',
+        'Input Manual'
+    ]
+
     return {
         curricula,
         subjects,
         grades,
-        geminiModels
+        geminiModels,
+        examTypes,
+        getAcademicYear
     }
 }
