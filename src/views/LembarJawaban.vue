@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import { Printer, Download, Save, School, User, ListChecks, FileText, ChevronLeft, ChevronRight, History, FileSpreadsheet, Info, RotateCcw, Settings, Upload, X } from 'lucide-vue-next'
 import QrcodeVue from 'qrcode.vue'
 import SearchableSelect from '../components/SearchableSelect.vue'
+import InputInfo from '../components/InputInfo.vue'
 import { useCommonData } from '../composables/useCommonData'
 
 const activeTab = ref('manual') // 'manual' or 'kisi'
@@ -266,7 +267,10 @@ const syncScroll = (source, target) => {
                 Pengaturan Kop Surat
               </button>
               <div class="relative">
-                <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Nama Ujian</label>
+                <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1 flex items-center">
+                  Nama Ujian
+                  <InputInfo title="Nama Ujian" content="Pilih nama ujian yang akan tertera pada kop Lembar Jawaban Komputer (LJK)." />
+                </label>
                 <SearchableSelect 
                   v-model="madrasahInfo.examName" 
                   :options="examTypes" 
@@ -281,7 +285,10 @@ const syncScroll = (source, target) => {
 
               <div>
                 <div class="flex justify-between items-center mb-1">
-                  <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Pilihan Ganda</label>
+                  <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1 flex items-center">
+                    Pilihan Ganda
+                    <InputInfo title="Pilihan Ganda" content="Banyaknya butir soal pilihan ganda yang akan muncul pada LJK." />
+                  </label>
                   <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400">{{ config.mcCount }}</span>
                 </div>
                 <input v-model.number="config.mcCount" type="range" min="0" max="40" step="5"
@@ -291,7 +298,10 @@ const syncScroll = (source, target) => {
               <div class="grid grid-cols-2 gap-4">
                 <div>
                   <div class="flex justify-between items-center mb-1">
-                    <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Isian Singkat</label>
+                    <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1 flex items-center">
+                      Isian Singkat
+                      <InputInfo title="Isian Singkat" content="Jumlah baris jawaban yang disediakan untuk soal tipe isian singkat." />
+                    </label>
                     <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400">{{ config.isianCount }}</span>
                   </div>
                   <input v-model.number="config.isianCount" type="range" min="0" max="10" step="5"
@@ -300,7 +310,10 @@ const syncScroll = (source, target) => {
 
                 <div>
                   <div class="flex justify-between items-center mb-1">
-                    <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Tampilkan Uraian</label>
+                    <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1 flex items-center">
+                      Tampilkan Uraian
+                      <InputInfo title="Uraian" content="Aktifkan ini jika Anda ingin menyediakan ruang kosong di bagian bawah LJK untuk jawaban uraian/essay." />
+                    </label>
                   </div>
                   <button 
                     @click="config.showUraian = !config.showUraian"
@@ -314,7 +327,10 @@ const syncScroll = (source, target) => {
 
               <div class="grid grid-cols-2 gap-4">
                 <div class="relative">
-                  <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Opsi</label>
+                  <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1 flex items-center">
+                    Opsi
+                    <InputInfo title="Opsi Jawaban" content="Pilih jumlah pilihan jawaban (A-C atau A-D) sesuai dengan tingkat kelas MI." />
+                  </label>
                   <SearchableSelect 
                     v-model="config.optionsPerQuestion" 
                     :options="[
@@ -326,7 +342,10 @@ const syncScroll = (source, target) => {
                 </div>
 
                 <div class="relative">
-                  <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Kertas</label>
+                  <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1 flex items-center">
+                    Kertas
+                    <InputInfo title="Ukuran Kertas" content="Pilih ukuran kertas yang akan digunakan untuk mencetak LJK (F4 atau A4)." />
+                  </label>
                   <SearchableSelect 
                     v-model="config.paperSize" 
                     :options="[
@@ -339,7 +358,41 @@ const syncScroll = (source, target) => {
               </div>
 
               <div class="relative">
-                <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Model AI (AI Helper)</label>
+                <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1 flex items-center">
+                  Model AI (AI Helper)
+                  <InputInfo 
+                    title="Informasi Model AI" 
+                    content="Gunakan model Gemini 3 Flash untuk hasil terbaik, tercepat, dan gratis dengan kuota yang sangat besar."
+                    actionText="Atur API Key Gemini"
+                    actionPath="/pengaturan"
+                  >
+                    <template #extra>
+                      <div class="w-full bg-slate-50 dark:bg-white/5 rounded-2xl border border-slate-200 dark:border-white/5 overflow-hidden mb-6 text-left">
+                        <table class="w-full text-[10px] text-left">
+                          <thead class="bg-indigo-500/5 border-b border-slate-200 dark:border-white/5">
+                            <tr>
+                              <th class="px-3 py-2 font-bold text-indigo-600">Model</th>
+                              <th class="px-3 py-2 font-bold text-indigo-600">Token Limit</th>
+                              <th class="px-3 py-2 font-bold text-indigo-600">Free Tier</th>
+                            </tr>
+                          </thead>
+                          <tbody class="divide-y divide-slate-100 dark:divide-white/5">
+                            <tr>
+                              <td class="px-3 py-2 font-semibold text-slate-700 dark:text-slate-300">Gemini 3 Flash</td>
+                              <td class="px-3 py-2 italic text-slate-500">1.0M Context</td>
+                              <td class="px-3 py-2 text-green-600 font-bold">15 RPM</td>
+                            </tr>
+                            <tr>
+                              <td class="px-3 py-2 font-semibold text-slate-700 dark:text-slate-300">Gemini 3 Pro</td>
+                              <td class="px-3 py-2 italic text-slate-500">2.0M Context</td>
+                              <td class="px-3 py-2 text-green-600 font-bold">2 RPM</td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    </template>
+                  </InputInfo>
+                </label>
                 <SearchableSelect 
                   v-model="madrasahInfo.model" 
                   :options="geminiModels" 

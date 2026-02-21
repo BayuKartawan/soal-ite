@@ -8,6 +8,7 @@ import Docxtemplater from 'docxtemplater'
 import { saveAs } from 'file-saver'
 import SearchableSelect from '../components/SearchableSelect.vue'
 import ApiKeyModal from '../components/ApiKeyModal.vue'
+import InputInfo from '../components/InputInfo.vue'
 import { useCommonData } from '../composables/useCommonData'
 
 const route = useRoute()
@@ -487,7 +488,10 @@ const getFirstSectionHeader = () => {
 
           <div class="grid grid-cols-1 gap-4">
             <div class="space-y-2">
-              <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Kurikulum</label>
+              <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
+                Kurikulum
+                <InputInfo title="Kurikulum" content="Pilih kurikulum yang digunakan di sekolah Anda (Merdeka atau K13) untuk menyesuaikan format soal." />
+              </label>
               <SearchableSelect 
                 v-model="config.curriculum" 
                 :options="curricula" 
@@ -496,7 +500,10 @@ const getFirstSectionHeader = () => {
             </div>
 
             <div class="space-y-2">
-              <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Nama Ujian</label>
+              <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
+                Nama Ujian
+                <InputInfo title="Nama Ujian" content="Jenis asesmen atau ujian yang sedang dilaksanakan (misal: PAS, PAT, atau Sumatif Akhir)." />
+              </label>
               <SearchableSelect 
                 v-model="config.examName" 
                 :options="examTypes" 
@@ -509,7 +516,10 @@ const getFirstSectionHeader = () => {
             </div>
             
             <div class="space-y-2">
-              <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Mata Pelajaran</label>
+              <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
+                Mata Pelajaran
+                <InputInfo title="Mata Pelajaran" content="Pilih atau ketik mata pelajaran yang ingin dibuatkan soalnya." />
+              </label>
               <SearchableSelect 
                 v-model="config.subject" 
                 :options="subjects" 
@@ -518,7 +528,10 @@ const getFirstSectionHeader = () => {
             </div>
 
             <div class="space-y-2">
-              <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Kelas (MI)</label>
+              <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
+                Kelas (MI)
+                <InputInfo title="Kelas" content="Tingkat kelas Madrasah Ibtida'iyah (1-6) untuk menyesuaikan tingkat kesulitan bahasa AI." />
+              </label>
               <SearchableSelect 
                 v-model="config.grade" 
                 :options="grades" 
@@ -530,7 +543,10 @@ const getFirstSectionHeader = () => {
           <!-- Topics Dynamic Input -->
           <div class="space-y-3">
             <div class="flex items-center justify-between">
-              <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Daftar Materi Semester</label>
+              <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
+                Daftar Materi Semester
+                <InputInfo title="Materi Semester" content="Masukkan poin-poin materi atau topik yang sudah diajarkan. Semakin spesifik materi, semakin akurat soal yang dihasilkan AI." />
+              </label>
               <button @click="addTopic" class="text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 dark:hover:text-indigo-300 transition-colors">
                 <Plus :size="18" />
               </button>
@@ -555,7 +571,10 @@ const getFirstSectionHeader = () => {
           <!-- Jumlah Soal per Tipe -->
           <div class="space-y-4 p-4 bg-slate-100 dark:bg-slate-900/50 rounded-2xl border border-slate-300 dark:border-white/5">
             <div class="flex items-center justify-between mb-2">
-              <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Jumlah Soal per Tipe</label>
+              <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
+                Jumlah Soal per Tipe
+                <InputInfo title="Jumlah Soal" content="Tentukan berapa banyak soal yang ingin Anda hasilkan untuk setiap kategori (PG, Isian, atau Uraian)." />
+              </label>
               <span v-if="totalQuestions > 0" class="text-xs font-bold text-indigo-600 dark:text-indigo-400">
                 Total: {{ totalQuestions }}
               </span>
@@ -623,7 +642,41 @@ const getFirstSectionHeader = () => {
           </div>
 
           <div class="space-y-2">
-            <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest">Model Gemini</label>
+            <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
+              Model Gemini
+              <InputInfo 
+                title="Informasi Model AI" 
+                content="Gunakan model Gemini 3 Flash untuk hasil terbaik, tercepat, dan gratis dengan kuota yang sangat besar."
+                actionText="Atur API Key Gemini"
+                actionPath="/pengaturan"
+              >
+                <template #extra>
+                  <div class="w-full bg-slate-50 dark:bg-white/5 rounded-2xl border border-slate-200 dark:border-white/5 overflow-hidden mb-6">
+                    <table class="w-full text-[10px] text-left">
+                      <thead class="bg-indigo-500/5 border-b border-slate-200 dark:border-white/5">
+                        <tr>
+                          <th class="px-3 py-2 font-bold text-indigo-600">Model</th>
+                          <th class="px-3 py-2 font-bold text-indigo-600">Token Limit</th>
+                          <th class="px-3 py-2 font-bold text-indigo-600">Free Tier</th>
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y divide-slate-100 dark:divide-white/5">
+                        <tr>
+                          <td class="px-3 py-2 font-semibold">Gemini 3 Flash</td>
+                          <td class="px-3 py-2 italic text-slate-500">1.0M Context</td>
+                          <td class="px-3 py-2 text-green-600 font-bold">15 RPM</td>
+                        </tr>
+                        <tr>
+                          <td class="px-3 py-2 font-semibold">Gemini 3 Pro</td>
+                          <td class="px-3 py-2 italic text-slate-500">2.0M Context</td>
+                          <td class="px-3 py-2 text-green-600 font-bold">2 RPM</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </template>
+              </InputInfo>
+            </label>
             <SearchableSelect 
               v-model="config.model" 
               :options="geminiModels" 

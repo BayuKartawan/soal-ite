@@ -13,7 +13,7 @@ export function useAuth() {
     const login = () => {
         state.isAuthenticated = true
         localStorage.setItem('is_authenticated', 'true')
-        showToast('Login berhasil! Selamat datang.', 'success')
+        showToast('Akses promosi aktif! Selamat datang.', 'success')
     }
 
     const logout = () => {

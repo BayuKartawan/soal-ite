@@ -1,8 +1,6 @@
 <script setup>
-import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuth } from '../auth'
-import PatternLock from '../components/PatternLock.vue'
 import { 
   ShieldCheck, 
   Zap, 
@@ -13,27 +11,11 @@ import {
 } from 'lucide-vue-next'
 
 const router = useRouter()
-const { login, showToast } = useAuth()
-const error = ref('')
-const patternLock = ref(null)
+const { login } = useAuth()
 
-// Hardcoded pattern: 0-1-2-5-8 (Top row then right side)
-const REQUIRED_PATTERN = [0, 1, 2, 5, 8]
-
-const handleComplete = (pattern) => {
-  if (JSON.stringify(pattern) === JSON.stringify(REQUIRED_PATTERN)) {
-    // Pattern benar - otomatis masuk
-    login()
-    router.push('/')
-  } else {
-    // Pattern salah - otomatis reset dan tampilkan error
-    error.value = 'Pola salah, silakan coba lagi.'
-    showToast('Login gagal! Pola yang Anda masukkan salah.', 'error')
-    patternLock.value?.reset()
-    setTimeout(() => {
-      error.value = ''
-    }, 3000)
-  }
+const handleStart = () => {
+  login()
+  router.push('/')
 }
 
 const appName = import.meta.env.VITE_APP_NAME || 'Pisiki'
@@ -67,14 +49,14 @@ const appVersion = import.meta.env.VITE_APP_VERSION || '1.0'
       
       <!-- Info Section (Desktop) / Minimal Branding (Mobile) -->
       <div class="w-full lg:w-1/2 flex flex-col items-center lg:items-start text-center lg:text-left pt-4 lg:pt-0">
-        <!-- Badge - Hidden on mobile if extra space needed, but kept minimal for context -->
+        <!-- Badge -->
         <div class="inline-flex lg:flex items-center space-x-2 px-2.5 py-1 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-[10px] md:text-xs font-bold uppercase tracking-widest mb-3 lg:mb-8 border border-indigo-500/20">
           <span class="relative flex h-2 w-2">
             <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75"></span>
             <span class="relative inline-flex rounded-full h-2 w-2 bg-indigo-500"></span>
           </span>
-          <span class="hidden sm:inline">Sistem Informasi Terpadu</span>
-          <span class="sm:hidden">SIT {{ appName }}</span>
+          <span class="hidden sm:inline">PROMO TERBATAS: AKSES GRATIS</span>
+          <span class="sm:hidden">FREE ACCESS</span>
         </div>
 
         <h1 class="text-3xl md:text-5xl lg:text-6xl font-black text-slate-900 dark:text-white mb-2 lg:mb-6 tracking-tight leading-tight">
@@ -86,7 +68,7 @@ const appVersion = import.meta.env.VITE_APP_VERSION || '1.0'
           <span class="text-slate-900 dark:text-slate-200 font-semibold">AI Assistant</span> untuk koreksi jawaban otomatis dan pembuatan LJK instan.
         </p>
 
-        <!-- Features Grid - HIDDEN ON MOBILE (Clean Workspace) -->
+        <!-- Features Grid -->
         <div class="hidden lg:grid grid-cols-2 gap-6 w-full max-w-lg mb-0">
           <div class="flex items-center space-x-4 group p-2 rounded-xl transition-all">
             <div class="flex-shrink-0 w-12 h-12 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-center text-indigo-500 shadow-sm">
@@ -109,40 +91,43 @@ const appVersion = import.meta.env.VITE_APP_VERSION || '1.0'
         </div>
       </div>
 
-      <!-- Login Card Section - Dominant on Mobile -->
+      <!-- Start Button Card -->
       <div class="w-full lg:w-auto flex justify-center py-2 lg:py-0">
-        <div class="w-full max-w-[360px] md:max-w-[400px] p-6 lg:p-10 rounded-[2.5rem] glass shadow-2xl relative">
+        <div class="w-full max-w-[360px] md:max-w-[400px] p-6 lg:p-10 rounded-[2.5rem] glass shadow-2xl relative overflow-hidden group">
+          <!-- Inner Glow -->
+          <div class="absolute -top-24 -right-24 w-48 h-48 bg-indigo-500/20 rounded-full blur-3xl group-hover:bg-indigo-500/30 transition-colors duration-500"></div>
           
-          <div class="text-center mb-6 lg:mb-8">
-            <h3 class="text-xl lg:text-2xl font-bold text-slate-900 dark:text-white mb-1.5">Masuk Ke Panel</h3>
-            <p class="text-slate-500 dark:text-slate-400 text-xs lg:text-sm px-2">Gunakan pola keamanan untuk akses sistem</p>
+          <div class="text-center mb-8 relative z-10">
+            <div class="w-16 h-16 bg-indigo-600 rounded-2xl mx-auto mb-6 flex items-center justify-center shadow-lg shadow-indigo-500/30">
+              <Zap class="text-white w-8 h-8 fill-current" />
+            </div>
+            <h3 class="text-2xl font-bold text-slate-900 dark:text-white mb-2">Siap Memulai?</h3>
+            <p class="text-slate-500 dark:text-slate-400 text-sm px-2">Akses fitur premium secara gratis selama masa promosi.</p>
           </div>
 
-          <!-- Pattern Lock Component -->
-          <div class="flex justify-center bg-slate-50/50 dark:bg-slate-950/50 p-0 lg:p-2 rounded-2xl lg:rounded-3xl border border-slate-200/50 dark:border-slate-800/50 scale-90 xs:scale-100 transition-transform">
-            <PatternLock 
-              ref="patternLock"
-              @complete="handleComplete" 
-            />
-          </div>
-
-          <!-- Error Message -->
-          <div 
-            class="mt-4 lg:mt-6 min-h-[20px] transition-all duration-300 transform text-center"
-            :class="error ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'"
+          <button 
+            @click="handleStart"
+            class="w-full group/btn relative py-4 px-6 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-lg transition-all duration-300 shadow-xl shadow-indigo-500/25 hover:shadow-indigo-500/40 hover:-translate-y-1 active:scale-95 flex items-center justify-center gap-3 overflow-hidden"
           >
-            <p class="text-red-500 font-medium flex items-center justify-center gap-2 text-[10px] lg:text-sm bg-red-50 dark:bg-red-950/30 py-2 px-3 lg:px-4 rounded-lg lg:rounded-xl">
-              <ShieldCheck class="h-3 w-3 lg:h-4 lg:w-4" />
-              <span>{{ error }}</span>
-            </p>
-          </div>
+            <!-- Shimmer effect -->
+            <div class="absolute inset-0 translate-x-[-100%] group-hover/btn:animate-[shimmer_1.5s_infinite] bg-gradient-to-r from-transparent via-white/20 to-transparent"></div>
+            
+            <span>Mulai Sekarang</span>
+            <ShieldCheck class="w-5 h-5" />
+          </button>
 
-          <div class="mt-6 lg:mt-8 pt-4 lg:pt-6 border-t border-slate-200 dark:border-slate-800 text-center">
-            <p class="text-[10px] text-slate-400 uppercase tracking-widest font-semibold">Bayu Dev &copy; 2026</p>
+          <p class="mt-6 text-center text-[10px] text-slate-400 dark:text-slate-500 font-medium tracking-wide">
+            TIDAK PERLU LOGIN &bull; SEKALI KLIK LANGSUNG KERJA
+          </p>
+
+          <div class="mt-8 pt-6 border-t border-slate-200/60 dark:border-slate-800/60 text-center">
+            <p class="text-[10px] text-slate-400 uppercase tracking-widest font-semibold flex items-center justify-center gap-2">
+              <span class="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"></span>
+              Server Status: Online
+            </p>
           </div>
         </div>
       </div>
-
     </main>
 
     <!-- Version Indicator (Mobile) -->
@@ -165,6 +150,11 @@ const appVersion = import.meta.env.VITE_APP_VERSION || '1.0'
 @keyframes pulse-slow {
   0%, 100% { opacity: 0.3; transform: scale(1); }
   50% { opacity: 0.6; transform: scale(1.1); }
+}
+
+@keyframes shimmer {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
 }
 
 .animate-subtle-drift {
