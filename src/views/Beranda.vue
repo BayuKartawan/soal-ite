@@ -206,7 +206,7 @@ const clearAllHistory = () => {
             class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
           />
           <div class="absolute inset-0 bg-slate-900/80 flex items-center justify-center transition-colors group-hover:bg-slate-900/40">
-            <div class="w-20 h-20 bg-white/20 backdrop-blur-md rounded-full flex items-center justify-center border border-white/30 transform transition-all duration-300 group-hover:scale-110 group-hover:bg-white/40">
+            <div class="w-20 h-20 bg-white/20 opacity-95 rounded-full flex items-center justify-center border border-white/30 transform transition-all duration-300 group-hover:scale-110 group-hover:bg-white/40">
               <PlayCircle :size="48" class="text-white fill-white/20" />
             </div>
           </div>

@@ -42,7 +42,7 @@ const handleAction = () => {
 </script>
 
 <template>
-  <div class="inline-flex items-center ml-1.5 self-center">
+  <div class="inline-flex items-center ml-0.5 self-center">
     <!-- Trigger Button -->
     <button 
       type="button" 
@@ -50,7 +50,7 @@ const handleAction = () => {
       class="text-slate-400 hover:text-indigo-500 hover:bg-indigo-500/10 p-0.5 rounded-full transition-all cursor-help focus:outline-none focus:ring-2 focus:ring-indigo-500/20 active:scale-90"
       :aria-label="'Informasi tentang ' + title"
     >
-      <HelpCircle :size="14" />
+      <HelpCircle :size="10" />
     </button>
 
     <!-- Modal Portal -->
@@ -66,15 +66,15 @@ const handleAction = () => {
         <div v-if="isOpen" class="fixed inset-0 z-[210] flex items-center justify-center p-4 sm:p-6">
           <!-- Backdrop with Backdrop Blur -->
           <div 
-            class="absolute inset-0 bg-slate-900/60 backdrop-blur-md transition-opacity" 
+            class="absolute inset-0 bg-slate-900/60 opacity-95 transition-opacity" 
             @click="closeModal"
           ></div>
           
           <!-- Modal Card -->
           <div class="relative w-full max-w-sm glass bg-white dark:bg-slate-900 rounded-[2.5rem] border border-slate-300 dark:border-white/10 shadow-2xl overflow-hidden animate-in zoom-in duration-300">
             <!-- Decorative Glow Background -->
-            <div class="absolute -top-12 -right-12 w-32 h-32 bg-indigo-500/10 rounded-full blur-2xl"></div>
-            <div class="absolute -bottom-12 -left-12 w-32 h-32 bg-violet-500/10 rounded-full blur-2xl"></div>
+            <div class="absolute -top-12 -right-12 w-32 h-32 bg-indigo-500/10 rounded-full opacity-50"></div>
+            <div class="absolute -bottom-12 -left-12 w-32 h-32 bg-violet-500/10 rounded-full opacity-50"></div>
 
             <div class="p-8 relative z-10">
               <div class="flex flex-col items-center text-center">

@@ -42,8 +42,8 @@ const appVersion = import.meta.env.VITE_APP_VERSION || '1.0'
     </div>
 
     <!-- Background Glow Decor -->
-    <div class="fixed top-[-10%] left-[-10%] w-[50%] h-[50%] bg-indigo-500/10 dark:bg-indigo-600/5 blur-[130px] rounded-full -z-10 animate-pulse-slow"></div>
-    <div class="fixed bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-violet-500/10 dark:bg-violet-600/5 blur-[130px] rounded-full -z-10 animate-pulse-slow" style="animation-delay: 3s"></div>
+    <div class="fixed top-[-10%] left-[-10%] w-[50%] h-[50%] bg-indigo-500/10 dark:bg-indigo-600/5 opacity-50 rounded-full -z-10 animate-pulse-slow"></div>
+    <div class="fixed bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-violet-500/10 dark:bg-violet-600/5 opacity-50 rounded-full -z-10 animate-pulse-slow" style="animation-delay: 3s"></div>
 
     <main class="relative z-10 w-full max-w-6xl px-4 md:px-6 flex flex-col lg:flex-row items-center justify-center lg:justify-between gap-4 lg:gap-12">
       
@@ -95,7 +95,7 @@ const appVersion = import.meta.env.VITE_APP_VERSION || '1.0'
       <div class="w-full lg:w-auto flex justify-center py-2 lg:py-0">
         <div class="w-full max-w-[360px] md:max-w-[400px] p-6 lg:p-10 rounded-[2.5rem] glass shadow-2xl relative overflow-hidden group">
           <!-- Inner Glow -->
-          <div class="absolute -top-24 -right-24 w-48 h-48 bg-indigo-500/20 rounded-full blur-3xl group-hover:bg-indigo-500/30 transition-colors duration-500"></div>
+          <div class="absolute -top-24 -right-24 w-48 h-48 bg-indigo-500/20 rounded-full opacity-50 group-hover:bg-indigo-500/30 transition-colors duration-500"></div>
           
           <div class="text-center mb-8 relative z-10">
             <div class="w-16 h-16 bg-indigo-600 rounded-2xl mx-auto mb-6 flex items-center justify-center shadow-lg shadow-indigo-500/30">

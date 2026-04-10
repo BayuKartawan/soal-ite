@@ -79,7 +79,7 @@ onMounted(() => {
     <div 
       v-if="isSidebarOpen && isAuthenticated" 
       @click="isSidebarOpen = false"
-      class="lg:hidden fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-[55] transition-opacity print:hidden"
+      class="lg:hidden fixed inset-0 bg-slate-950/60 opacity-95 z-[55] transition-opacity print:hidden"
     ></div>
 
     <!-- Main Content Area -->
@@ -110,8 +110,8 @@ onMounted(() => {
     </div>
 
     <!-- Background Decorative Elements -->
-    <div class="fixed top-[-10%] left-[-10%] w-[40%] h-[40%] bg-indigo-500/10 dark:bg-indigo-500/5 blur-[120px] rounded-full -z-10 animate-pulse"></div>
-    <div class="fixed bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-violet-500/10 dark:bg-violet-500/5 blur-[120px] rounded-full -z-10 animate-pulse" style="animation-delay: 2s"></div>
+    <div class="fixed top-[-10%] left-[-10%] w-[40%] h-[40%] bg-indigo-500/10 dark:bg-indigo-500/5 opacity-50 rounded-full -z-10 animate-pulse"></div>
+    <div class="fixed bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-violet-500/10 dark:bg-violet-500/5 opacity-50 rounded-full -z-10 animate-pulse" style="animation-delay: 2s"></div>
 
     <!-- Global Toast Notifications -->
     <transition name="toast">

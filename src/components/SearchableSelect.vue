@@ -146,7 +146,7 @@ onUnmounted(() => {
   <div class="relative w-full" ref="dropdownRef">
     <div 
       @click="toggleDropdown"
-      class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-white/5 rounded-xl py-3 px-4 text-slate-900 dark:text-white flex items-center justify-between cursor-pointer hover:border-indigo-500/50 transition-all focus:ring-2 focus:ring-indigo-500"
+      class="w-full bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-white/5 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white flex items-center justify-between cursor-pointer hover:border-indigo-500/50 transition-all focus:ring-2 focus:ring-indigo-500"
     >
       <span v-if="modelValue" class="truncate">{{ selectedLabel }}</span>
       <span v-else class="text-slate-500 dark:text-gray-500 truncate">{{ placeholder }}</span>

@@ -8,10 +8,10 @@ import ApiKeyModal from '../components/ApiKeyModal.vue'
 import { useCommonData } from '../composables/useCommonData'
 
 const { geminiModels } = useCommonData()
-const selectedModel = ref(geminiModels[0].value)
 
 const apiKey = ref(localStorage.getItem('gemini_api_key') || '')
 const loading = ref(false)
+const loadingMessage = ref('')
 const showApiKeyModal = ref(false)
 const imagePreview = ref(null)
 const selectedFile = ref(null)
@@ -103,17 +103,10 @@ const analyzeImage = async () => {
     }
 
     loading.value = true
+    loadingMessage.value = 'Menyiapkan gambar dan prompt...'
     results.value = null
 
     try {
-        const genAI = new GoogleGenerativeAI(key)
-        const model = genAI.getGenerativeModel({ 
-            model: selectedModel.value,
-            generationConfig: {
-                responseMimeType: "application/json",
-            }
-        })
-
         const imagePart = await fileToGenerativePart(selectedFile.value)
         
         const prompt = `
@@ -143,12 +136,41 @@ const analyzeImage = async () => {
             }
         `
 
-        const result = await model.generateContent([prompt, imagePart])
-        const response = await result.response
-        const text = response.text()
-        
-        results.value = JSON.parse(text)
-        saveToHistory(results.value)
+        const genAI = new GoogleGenerativeAI(key)
+        let success = false;
+        let lastError = null;
+
+        for (const modelInfo of geminiModels) {
+            if (success) break;
+
+            try {
+                console.log(`Mencoba model ${modelInfo.label} (${modelInfo.value})...`);
+                loadingMessage.value = `Memproses gambar dengan ${modelInfo.label}...`;
+                const model = genAI.getGenerativeModel({ 
+                    model: modelInfo.value,
+                    generationConfig: {
+                        responseMimeType: "application/json",
+                    }
+                })
+
+                const result = await model.generateContent([prompt, imagePart])
+                const response = await result.response
+                const text = response.text()
+                
+                results.value = JSON.parse(text)
+                saveToHistory(results.value)
+                success = true;
+                break;
+            } catch (error) {
+                console.warn(`Gagal menggunakan model ${modelInfo.label}:`, error);
+                lastError = error;
+            }
+        }
+
+        if (!success) {
+            throw lastError || new Error('Semua model Gemini gagal memproses permintaan, mungkin karena limit kuota. Silakan coba lagi nanti.');
+        }
+
     } catch (error) {
         console.error(error)
         alert('Terjadi kesalahan: ' + error.message)
@@ -192,11 +214,12 @@ const deleteHistory = (id) => {
       </div>
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+    <div class="flex flex-col gap-8">
       <!-- Input Panel -->
-      <div class="lg:col-span-1 space-y-6">
+      <div class="w-full space-y-6">
         <div class="glass p-6 rounded-3xl border border-slate-300 dark:border-white/10 space-y-6">
-          <div class="space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div class="space-y-4">
             <div class="flex items-center justify-between">
                 <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest block">1. Kunci Jawaban (Opsional)</label>
                 <div class="flex gap-2">
@@ -262,15 +285,7 @@ const deleteHistory = (id) => {
                     <Trash2 :size="18" />
                 </button>
             </div>
-          </div>
-
-          <div class="space-y-4">
-            <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest block">3. Pilih Model Gemini</label>
-            <SearchableSelect 
-              v-model="selectedModel" 
-              :options="geminiModels" 
-              placeholder="Pilih model AI..."
-            />
+            </div>
           </div>
 
           <button 
@@ -286,8 +301,8 @@ const deleteHistory = (id) => {
       </div>
 
       <!-- Result Panel -->
-      <div class="lg:col-span-2 space-y-6">
-        <div v-if="!results && !loading" class="h-full min-h-[400px] glass rounded-3xl border border-dashed border-slate-400 dark:border-white/10 flex flex-col items-center justify-center p-12 text-center">
+      <div class="w-full space-y-6">
+        <div v-if="!results && !loading" class="min-h-[400px] glass rounded-3xl border border-dashed border-slate-400 dark:border-white/10 flex flex-col items-center justify-center p-12 text-center">
           <div class="w-20 h-20 bg-slate-200 dark:bg-white/5 rounded-full flex items-center justify-center mb-6">
             <ClipboardList :size="32" class="text-slate-400 dark:text-gray-600" />
           </div>
@@ -303,8 +318,8 @@ const deleteHistory = (id) => {
                <Sparkles :size="32" class="animate-pulse" />
             </div>
           </div>
-          <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">AI sedang menganalisis gambar...</h3>
-          <p class="text-slate-500 dark:text-gray-500">Mengekstrak teks, mengenali jawaban, dan menghitung skor.</p>
+          <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">AI sedang memproses...</h3>
+          <p class="text-slate-500 dark:text-gray-500">{{ loadingMessage }}</p>
         </div>
 
         <div v-if="results && !loading" class="space-y-6 animate-in slide-in-from-bottom duration-500">

@@ -198,26 +198,26 @@ const syncScroll = (source, target) => {
 
 <template>
   <div
-    class="flex flex-col lg:flex-row gap-6 lg:gap-8 min-h-screen bg-slate-50 dark:bg-slate-950 w-full overflow-x-hidden selection:bg-indigo-500 selection:text-white">
+    class="flex flex-col gap-6 lg:gap-8 min-h-screen bg-slate-50 dark:bg-slate-950 w-full overflow-x-hidden selection:bg-indigo-500 selection:text-white">
     <!-- Controls Panel -->
-    <div class="w-full lg:w-96 shrink-0 relative z-30 print:hidden flex flex-col pt-4 lg:pt-8 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-white/5">
+    <div class="w-full shrink-0 relative z-30 print:hidden flex flex-col pt-4 lg:pt-8 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-white/5">
       <div class="px-4 lg:px-6 space-y-4 pb-12 lg:pb-8 overflow-y-auto custom-scrollbar overflow-x-visible">
         <!-- Tab Switcher -->
         <div class="flex p-1 bg-slate-100 dark:bg-slate-800/50 rounded-2xl border border-slate-200 dark:border-white/5">
           <button 
             @click="activeTab = 'manual'"
             :class="activeTab === 'manual' ? 'bg-white dark:bg-white/10 shadow-sm text-indigo-600 dark:text-indigo-400 font-bold' : 'text-slate-500 dark:text-gray-500 hover:text-slate-700 dark:hover:text-gray-300'"
-            class="flex-1 py-2 px-4 rounded-xl text-xs transition-all flex items-center justify-center gap-2"
+            class="flex-1 py-1.5 px-3 rounded-xl text-[10px] transition-all flex items-center justify-center gap-2"
           >
-            <User :size="14" />
+            <User :size="12" />
             Manual
           </button>
           <button 
             @click="activeTab = 'kisi'"
             :class="activeTab === 'kisi' ? 'bg-white dark:bg-white/10 shadow-sm text-indigo-600 dark:text-indigo-400 font-bold' : 'text-slate-500 dark:text-gray-500 hover:text-slate-700 dark:hover:text-gray-300'"
-            class="flex-1 py-2 px-4 rounded-xl text-xs transition-all flex items-center justify-center gap-2"
+            class="flex-1 py-1.5 px-3 rounded-xl text-[10px] transition-all flex items-center justify-center gap-2"
           >
-            <History :size="14" />
+            <History :size="12" />
             Dari Kisi-kisi
           </button>
         </div>
@@ -232,16 +232,16 @@ const syncScroll = (source, target) => {
             <Info :size="16" class="text-amber-500 shrink-0 mt-0.5" />
             <p class="text-[10px] text-amber-600 dark:text-amber-400 leading-relaxed font-medium">Belum ada riwayat kisi-kisi. Buat kisi-kisi terlebih dahulu.</p>
           </div>
-          <div v-else class="space-y-2 max-h-[220px] overflow-y-auto pr-1 custom-scrollbar">
+          <div v-else class="space-y-2 max-h-[180px] overflow-y-auto pr-1 custom-scrollbar">
             <button 
               v-for="(history, index) in kisiHistory" 
               :key="history.id"
               @click="selectKisi(index)"
               :class="selectedKisiIndex === index ? 'border-indigo-500 bg-indigo-500/5 ring-1 ring-indigo-500' : 'border-slate-200 dark:border-white/5 hover:border-indigo-500/30 hover:bg-slate-50 dark:hover:bg-white/5'"
-              class="w-full text-left p-3 rounded-xl border transition-all text-xs"
+              class="w-full text-left p-2.5 rounded-xl border transition-all text-[10px]"
             >
-              <div class="font-bold text-slate-900 dark:text-white mb-1 truncate">{{ history.subject }}</div>
-              <div class="flex justify-between items-center text-[10px] text-slate-500">
+              <div class="font-bold text-slate-900 dark:text-white mb-0.5 truncate">{{ history.subject }}</div>
+              <div class="flex justify-between items-center text-[9px] text-slate-500">
                 <span>Kelas {{ history.grade }}</span>
                 <span>{{ new Date(history.date).toLocaleDateString('id-ID') }}</span>
               </div>
@@ -266,138 +266,114 @@ const syncScroll = (source, target) => {
                 <Settings :size="14" />
                 Pengaturan Kop Surat
               </button>
-              <div class="relative">
-                <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1 flex items-center">
-                  Nama Ujian
-                  <InputInfo title="Nama Ujian" content="Pilih nama ujian yang akan tertera pada kop Lembar Jawaban Komputer (LJK)." />
-                </label>
-                <SearchableSelect 
-                  v-model="madrasahInfo.examName" 
-                  :options="examTypes" 
-                  placeholder="Pilih nama ujian..."
-                />
-              </div>
-              <div v-if="madrasahInfo.examName === 'Input Manual'" class="relative">
-                <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Nama Ujian Custom</label>
-                <input v-model="madrasahInfo.examNameCustom" type="text" placeholder="Ketik nama ujian..."
-                  class="w-full bg-slate-200 dark:bg-slate-900/50 border border-slate-300 dark:border-white/10 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
-              </div>
-
-              <div>
-                <div class="flex justify-between items-center mb-1">
-                  <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1 flex items-center">
-                    Pilihan Ganda
-                    <InputInfo title="Pilihan Ganda" content="Banyaknya butir soal pilihan ganda yang akan muncul pada LJK." />
-                  </label>
-                  <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400">{{ config.mcCount }}</span>
-                </div>
-                <input v-model.number="config.mcCount" type="range" min="0" max="40" step="5"
-                  class="w-full h-1.5 bg-slate-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer accent-indigo-500" />
-              </div>
-
-              <div class="grid grid-cols-2 gap-4">
-                <div>
-                  <div class="flex justify-between items-center mb-1">
+              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 items-start">
+                <div class="space-y-4">
+                  <div class="relative">
                     <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1 flex items-center">
-                      Isian Singkat
-                      <InputInfo title="Isian Singkat" content="Jumlah baris jawaban yang disediakan untuk soal tipe isian singkat." />
+                      Nama Ujian
+                      <InputInfo title="Nama Ujian" content="Pilih nama ujian yang akan tertera pada kop Lembar Jawaban Komputer (LJK)." />
                     </label>
-                    <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400">{{ config.isianCount }}</span>
+                    <SearchableSelect 
+                      v-model="madrasahInfo.examName" 
+                      :options="examTypes" 
+                      placeholder="Pilih nama ujian..."
+                    />
                   </div>
-                  <input v-model.number="config.isianCount" type="range" min="0" max="10" step="5"
-                    class="w-full h-1.5 bg-slate-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer accent-indigo-500" />
+                  <div v-if="madrasahInfo.examName === 'Input Manual'" class="relative">
+                    <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Nama Ujian Custom</label>
+                    <input v-model="madrasahInfo.examNameCustom" type="text" placeholder="Ketik nama ujian..."
+                      class="w-full bg-slate-200 dark:bg-slate-900/50 border border-slate-300 dark:border-white/10 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+                  </div>
                 </div>
 
-                <div>
-                  <div class="flex justify-between items-center mb-1">
-                    <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1 flex items-center">
-                      Tampilkan Uraian
-                      <InputInfo title="Uraian" content="Aktifkan ini jika Anda ingin menyediakan ruang kosong di bagian bawah LJK untuk jawaban uraian/essay." />
-                    </label>
+                <div class="space-y-4">
+                  <div>
+                    <div class="flex justify-between items-center mb-1">
+                      <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1 flex items-center">
+                        Pilihan Ganda
+                        <InputInfo title="Pilihan Ganda" content="Banyaknya butir soal pilihan ganda yang akan muncul pada LJK." />
+                      </label>
+                      <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400">{{ config.mcCount }}</span>
+                    </div>
+                    <input v-model.number="config.mcCount" type="range" min="0" max="40" step="5"
+                      class="w-full h-1.5 bg-slate-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer accent-indigo-500" />
                   </div>
-                  <button 
-                    @click="config.showUraian = !config.showUraian"
-                    :class="config.showUraian ? 'bg-indigo-600 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-500'"
-                    class="w-full py-2 rounded-xl text-xs font-bold transition-all"
-                  >
-                    {{ config.showUraian ? 'AKTIF' : 'NON-AKTIF' }}
-                  </button>
+                  <div>
+                    <div class="flex justify-between items-center mb-1">
+                      <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1 flex items-center">
+                        Isian Singkat
+                        <InputInfo title="Isian Singkat" content="Jumlah baris jawaban yang disediakan untuk soal tipe isian singkat." />
+                      </label>
+                      <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400">{{ config.isianCount }}</span>
+                    </div>
+                    <input v-model.number="config.isianCount" type="range" min="0" max="10" step="5"
+                      class="w-full h-1.5 bg-slate-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer accent-indigo-500" />
+                  </div>
                 </div>
-              </div>
 
-              <div class="grid grid-cols-2 gap-4">
+                <div class="space-y-4">
+                  <div>
+                    <div class="flex justify-between items-center mb-1">
+                      <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1 flex items-center">
+                        Tampilkan Uraian
+                        <InputInfo title="Uraian" content="Aktifkan ini jika Anda ingin menyediakan ruang kosong di bagian bawah LJK untuk jawaban uraian/essay." />
+                      </label>
+                    </div>
+                    <button 
+                      @click="config.showUraian = !config.showUraian"
+                      :class="config.showUraian ? 'bg-indigo-600 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-500'"
+                      class="w-full py-2.5 rounded-xl text-xs font-bold transition-all"
+                    >
+                      {{ config.showUraian ? 'AKTIF' : 'NON-AKTIF' }}
+                    </button>
+                  </div>
+                  <div class="grid grid-cols-2 gap-4">
+                    <div class="relative">
+                      <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1 flex items-center">
+                        Opsi
+                        <InputInfo title="Opsi Jawaban" content="Pilih jumlah pilihan jawaban (A-C atau A-D) sesuai dengan tingkat kelas MI." />
+                      </label>
+                      <SearchableSelect 
+                        v-model="config.optionsPerQuestion" 
+                        :options="[
+                          { value: 3, label: '3 Opsi' },
+                          { value: 4, label: '4 Opsi' }
+                        ]" 
+                        placeholder="Opsi..."
+                      />
+                    </div>
+
+                    <div class="relative">
+                      <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1 flex items-center">
+                        Kertas
+                        <InputInfo title="Ukuran Kertas" content="Pilih ukuran kertas yang akan digunakan untuk mencetak LJK (F4 atau A4)." />
+                      </label>
+                      <SearchableSelect 
+                        v-model="config.paperSize" 
+                        :options="[
+                          { value: 'f4', label: 'F4' },
+                          { value: 'a4', label: 'A4' }
+                        ]" 
+                        placeholder="Ukuran..."
+                      />
+                    </div>
+                  </div>
+                </div>
+
                 <div class="relative">
                   <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1 flex items-center">
-                    Opsi
-                    <InputInfo title="Opsi Jawaban" content="Pilih jumlah pilihan jawaban (A-C atau A-D) sesuai dengan tingkat kelas MI." />
+                    Model AI (AI Helper)
+                    <InputInfo 
+                      title="Informasi Model AI" 
+                      content="Gunakan model Gemini 3 Flash untuk hasil terbaik, tercepat, dan gratis dengan kuota yang sangat besar."
+                    />
                   </label>
                   <SearchableSelect 
-                    v-model="config.optionsPerQuestion" 
-                    :options="[
-                      { value: 3, label: '3 Opsi' },
-                      { value: 4, label: '4 Opsi' }
-                    ]" 
-                    placeholder="Opsi..."
+                    v-model="madrasahInfo.model" 
+                    :options="geminiModels" 
+                    placeholder="Pilih model AI..."
                   />
                 </div>
-
-                <div class="relative">
-                  <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1 flex items-center">
-                    Kertas
-                    <InputInfo title="Ukuran Kertas" content="Pilih ukuran kertas yang akan digunakan untuk mencetak LJK (F4 atau A4)." />
-                  </label>
-                  <SearchableSelect 
-                    v-model="config.paperSize" 
-                    :options="[
-                      { value: 'f4', label: 'F4' },
-                      { value: 'a4', label: 'A4' }
-                    ]" 
-                    placeholder="Ukuran..."
-                  />
-                </div>
-              </div>
-
-              <div class="relative">
-                <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1 flex items-center">
-                  Model AI (AI Helper)
-                  <InputInfo 
-                    title="Informasi Model AI" 
-                    content="Gunakan model Gemini 3 Flash untuk hasil terbaik, tercepat, dan gratis dengan kuota yang sangat besar."
-                    actionText="Atur API Key Gemini"
-                    actionPath="/pengaturan"
-                  >
-                    <template #extra>
-                      <div class="w-full bg-slate-50 dark:bg-white/5 rounded-2xl border border-slate-200 dark:border-white/5 overflow-hidden mb-6 text-left">
-                        <table class="w-full text-[10px] text-left">
-                          <thead class="bg-indigo-500/5 border-b border-slate-200 dark:border-white/5">
-                            <tr>
-                              <th class="px-3 py-2 font-bold text-indigo-600">Model</th>
-                              <th class="px-3 py-2 font-bold text-indigo-600">Token Limit</th>
-                              <th class="px-3 py-2 font-bold text-indigo-600">Free Tier</th>
-                            </tr>
-                          </thead>
-                          <tbody class="divide-y divide-slate-100 dark:divide-white/5">
-                            <tr>
-                              <td class="px-3 py-2 font-semibold text-slate-700 dark:text-slate-300">Gemini 3 Flash</td>
-                              <td class="px-3 py-2 italic text-slate-500">1.0M Context</td>
-                              <td class="px-3 py-2 text-green-600 font-bold">15 RPM</td>
-                            </tr>
-                            <tr>
-                              <td class="px-3 py-2 font-semibold text-slate-700 dark:text-slate-300">Gemini 3 Pro</td>
-                              <td class="px-3 py-2 italic text-slate-500">2.0M Context</td>
-                              <td class="px-3 py-2 text-green-600 font-bold">2 RPM</td>
-                            </tr>
-                          </tbody>
-                        </table>
-                      </div>
-                    </template>
-                  </InputInfo>
-                </label>
-                <SearchableSelect 
-                  v-model="madrasahInfo.model" 
-                  :options="geminiModels" 
-                  placeholder="Pilih model AI..."
-                />
               </div>
             </div>
           </div>
@@ -406,7 +382,7 @@ const syncScroll = (source, target) => {
 
       <!-- Sticky Button Mobile -->
       <div
-        class="fixed bottom-0 left-0 right-0 p-4 bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl border-t border-slate-200 dark:border-white/10 lg:static lg:bg-transparent lg:p-0 lg:border-none z-50 lg:hidden print:hidden">
+        class="fixed bottom-0 left-0 right-0 p-4 bg-white/90 dark:bg-slate-900/90 opacity-95 border-t border-slate-200 dark:border-white/10 lg:static lg:bg-transparent lg:p-0 lg:border-none z-50 lg:hidden print:hidden">
         <div class="flex flex-col gap-2">
           <button @click="printAnswerSheet"
             class="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-3.5 rounded-xl font-bold flex items-center justify-center gap-2 transition-all shadow-lg shadow-indigo-600/20 active:scale-[0.98]">
@@ -440,7 +416,7 @@ const syncScroll = (source, target) => {
 
     <!-- Preview Canvas -->
     <div
-      class="flex-1 w-full max-w-full flex flex-col bg-transparent lg:bg-black/5 dark:lg:bg-black/20 lg:rounded-3xl lg:my-8 lg:mr-8 overflow-hidden print:bg-white print:p-0 print:overflow-visible print:m-0">
+      class="flex-1 w-full max-w-full flex flex-col bg-transparent lg:bg-black/5 dark:lg:bg-black/20 lg:rounded-3xl lg:mb-8 lg:mx-8 overflow-hidden print:bg-white print:p-0 print:overflow-visible print:m-0">
       
       <!-- Top Scrollbar Hook -->
       <div ref="topScroll" class="w-full overflow-x-auto print:hidden hidden lg:block custom-scrollbar-top" 
@@ -596,7 +572,7 @@ const syncScroll = (source, target) => {
       leave-from-class="opacity-100 scale-100"
       leave-to-class="opacity-0 scale-95"
     >
-      <div v-if="showKopModal" class="fixed inset-0 z-[100] flex items-center justify-center p-4 lg:p-6 bg-slate-900/60 backdrop-blur-sm print:hidden">
+      <div v-if="showKopModal" class="fixed inset-0 z-[100] flex items-center justify-center p-4 lg:p-6 bg-slate-900/60 opacity-95 print:hidden">
         <div class="bg-white dark:bg-slate-900 w-full max-w-2xl rounded-3xl shadow-2xl border border-slate-200 dark:border-white/10 overflow-hidden flex flex-col max-h-[90vh]">
           <!-- Modal Header -->
           <div class="px-6 py-4 border-b border-slate-100 dark:border-white/5 flex justify-between items-center">

@@ -20,31 +20,31 @@ const selectedKisiIndex = ref(-1)
 const { curricula, subjects, grades, geminiModels, examTypes, getAcademicYear } = useCommonData()
 
 const config = ref({
-  curriculum: curricula[0],
-  examName: 'Asesmen Sumatif Akhir Semester Ganjil',
+  curriculum: '',
+  examName: '',
   examNameCustom: '',
   subject: '',
-  grade: '1',
+  grade: '',
   topics: [''],
-  pilganCount: 0,
+  pilganCount: null,
   pilganOptions: 4,
-  isianCount: 0,
-  uraianCount: 0,
+  isianCount: null,
+  uraianCount: null,
   model: geminiModels[0].value
 })
 
 const resetConfig = () => {
   config.value = {
-    curriculum: curricula[0],
-    examName: 'Asesmen Sumatif Akhir Semester Ganjil',
+    curriculum: '',
+    examName: '',
     examNameCustom: '',
     subject: '',
-    grade: '1',
+    grade: '',
     topics: [''],
-    pilganCount: 0,
+    pilganCount: null,
     pilganOptions: 4,
-    isianCount: 0,
-    uraianCount: 0,
+    isianCount: null,
+    uraianCount: null,
     model: geminiModels[0].value
   }
   selectedKisiIndex.value = -1
@@ -60,7 +60,19 @@ const selectKisi = (index) => {
     config.value.subject = kisi.subject
     config.value.grade = kisi.grade
     config.value.curriculum = kisi.curriculum
-    config.value.topics = [...kisi.topics]
+    const materiFromResults = kisi.results 
+      ? [...new Set(kisi.results.map(r => r.materi || r.Materi).filter(Boolean))]
+      : []
+    
+    if (materiFromResults.length > 0) {
+      config.value.topics = materiFromResults
+    } else if (Array.isArray(kisi.topics) && kisi.topics.length > 0) {
+      config.value.topics = [...kisi.topics]
+    } else {
+      config.value.topics = ['']
+    }
+    config.value.examName = kisi.examName || config.value.examName
+    config.value.examNameCustom = kisi.examNameCustom || ''
     
     // Calculate counts
     let pg = 0
@@ -82,6 +94,7 @@ const selectKisi = (index) => {
 }
 
 const loading = ref(false)
+const loadingMessage = ref('')
 const showApiKeyModal = ref(false)
 const results = ref(null)
 const copied = ref(false)
@@ -182,12 +195,10 @@ const generateQuestions = async () => {
   }
 
   loading.value = true
+  loadingMessage.value = 'Mempersiapkan data materi...'
   currentPage.value = 1 // Reset ke halaman 1
   
   try {
-    const genAI = new GoogleGenerativeAI(apiKey)
-    const model = genAI.getGenerativeModel({ model: config.value.model })
-
     const topicsString = config.value.topics.filter(t => t.trim() !== '').join(', ')
     
     // Build prompt berdasarkan tipe soal yang diminta dengan penomoran terpisah
@@ -255,27 +266,50 @@ Format jawaban harus dalam JSON array dengan struktur:
 
 PENTING: Berikan HANYA JSON array tanpa penjelasan tambahan, tanpa markdown code block, tanpa backtick.`
 
-    const result = await model.generateContent(prompt)
-    const response = await result.response
-    const text = response.text()
-    
-    const jsonMatch = text.match(/\[[\s\S]*\]/)
-    if (jsonMatch) {
-      const parsedResults = JSON.parse(jsonMatch[0])
+    const genAI = new GoogleGenerativeAI(apiKey)
+    let success = false;
+    let lastError = null;
+
+    for (const modelInfo of geminiModels) {
+      if (success) break;
       
-      // Sortir: pilgan dulu, lalu isian, lalu uraian
-      const sorted = parsedResults.sort((a, b) => {
-        const typeOrder = { pilgan: 1, isian: 2, uraian: 3 }
-        if (typeOrder[a.tipe] !== typeOrder[b.tipe]) {
-          return typeOrder[a.tipe] - typeOrder[b.tipe]
+      try {
+        console.log(`Mencoba model ${modelInfo.label} (${modelInfo.value})...`);
+        loadingMessage.value = `Menyusun soal menggunakan ${modelInfo.label}...`;
+        const model = genAI.getGenerativeModel({ model: modelInfo.value })
+        const result = await model.generateContent(prompt)
+        const response = await result.response
+        const text = response.text()
+        
+        const jsonMatch = text.match(/\[[\s\S]*\]/)
+        if (jsonMatch) {
+          const parsedResults = JSON.parse(jsonMatch[0])
+          
+          // Sortir: pilgan dulu, lalu isian, lalu uraian
+          const sorted = parsedResults.sort((a, b) => {
+            const typeOrder = { pilgan: 1, isian: 2, uraian: 3 }
+            if (typeOrder[a.tipe] !== typeOrder[b.tipe]) {
+              return typeOrder[a.tipe] - typeOrder[b.tipe]
+            }
+            return a.no - b.no
+          })
+          
+          results.value = sorted
+          config.value.model = modelInfo.value;
+          saveToHistory(sorted)
+          success = true;
+          break;
+        } else {
+          throw new Error(`Gagal memproses format response AI dari ${modelInfo.label}.`)
         }
-        return a.no - b.no
-      })
-      
-      results.value = sorted
-      saveToHistory(sorted)
-    } else {
-      throw new Error('Gagal memproses format response AI.')
+      } catch (error) {
+        console.warn(`Gagal menggunakan model ${modelInfo.label}:`, error);
+        lastError = error;
+      }
+    }
+
+    if (!success) {
+      throw lastError || new Error('Semua model Gemini gagal memproses permintaan, mungkin karena limit kuota. Silakan coba lagi nanti.');
     }
   } catch (error) {
     console.error(error)
@@ -323,9 +357,19 @@ const downloadAsDocx = async () => {
   if (!results.value) return
 
   try {
-    const response = await fetch('/template1.docx')
+    let templateName = '/template1.docx'
+    const examNameLower = config.value.examName.toLowerCase()
+    const customExamNameLower = config.value.examNameCustom.toLowerCase()
+    
+    // Support either exact 'Ujian Madrasah' or 'ujian amadrasah' as typed by the user or manual custom name
+    if (examNameLower === 'ujian madrasah' || examNameLower === 'ujian amadrasah' || 
+       (config.value.examName === 'Input Manual' && (customExamNameLower === 'ujian madrasah' || customExamNameLower === 'ujian amadrasah'))) {
+      templateName = '/template-um.docx'
+    }
+
+    const response = await fetch(templateName)
     if (!response.ok) {
-        throw new Error('Template file "public/template.docx" tidak ditemukan. Harap pastikan file tersebut sudah ada di folder public.')
+        throw new Error(`Template file "public${templateName}" tidak ditemukan. Harap pastikan file tersebut sudah ada di folder public.`)
     }
     const content = await response.arrayBuffer()
 
@@ -425,19 +469,10 @@ const getFirstSectionHeader = () => {
 
 <template>
   <div class="space-y-8 animate-in fade-in duration-500 pb-20">
-    <div class="flex items-center justify-between">
-      <div>
-        <h1 class="text-3xl font-bold text-slate-900 dark:text-white mb-2">Pembuat Soal (Edisi MI)</h1>
-        <p class="text-slate-500 dark:text-gray-400">Pembuat soal otomatis khusus jenjang Madrasah Ibtida'iyah.</p>
-      </div>
-      <div class="hidden md:block">
-        <BrainCircuit :size="48" class="text-indigo-500 opacity-20" />
-      </div>
-    </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+    <div class="flex flex-col gap-8">
       <!-- Config Panel -->
-      <div class="lg:col-span-1 space-y-6">
+      <div class="w-full space-y-6">
         <div class="glass p-6 rounded-3xl border border-slate-300 dark:border-white/10 space-y-6">
           <!-- Tab Switcher -->
           <div class="flex p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-white/10">
@@ -459,229 +494,238 @@ const getFirstSectionHeader = () => {
             </button>
           </div>
 
-          <!-- Kisi-kisi Selector -->
-          <div v-if="activeTab === 'kisi'" class="space-y-3">
+          <div v-if="activeTab === 'kisi'" class="space-y-4">
             <div class="flex items-center gap-2 text-indigo-600 dark:text-indigo-400 font-bold text-[10px] uppercase tracking-widest px-1">
               <FileSpreadsheet :size="14" />
               Pilih Riwayat Kisi-kisi
             </div>
+            
             <div v-if="kisiHistory.length === 0" class="p-4 bg-amber-500/10 border border-amber-500/20 rounded-xl flex items-start gap-3">
               <Info :size="16" class="text-amber-500 shrink-0 mt-0.5" />
-              <p class="text-xs text-amber-600 dark:text-amber-400 leading-relaxed font-medium">Belum ada riwayat kisi-kisi.</p>
+              <p class="text-xs text-amber-600 dark:text-amber-400 leading-relaxed font-medium">Belum ada riwayat kisi-kisi. Silakan buat kisi-kisi terlebih dahulu.</p>
             </div>
+            
             <div v-else class="space-y-2 max-h-[220px] overflow-y-auto pr-2 custom-scrollbar">
               <button 
                 v-for="(history, index) in kisiHistory" 
                 :key="history.id"
                 @click="selectKisi(index)"
                 :class="selectedKisiIndex === index ? 'border-indigo-500 bg-indigo-500/5 ring-1 ring-indigo-500' : 'border-slate-300 dark:border-white/10 hover:border-indigo-500/50 hover:bg-slate-100 dark:hover:bg-white/5'"
-                class="w-full text-left p-3 rounded-xl border transition-all text-xs"
+                class="w-full text-left p-4 rounded-xl border transition-all"
               >
-                <div class="font-bold text-slate-900 dark:text-white mb-1 truncate">{{ history.subject }}</div>
-                <div class="flex justify-between items-center text-[10px] text-slate-500">
-                  <span>Kelas {{ history.grade }}</span>
-                  <span>{{ new Date(history.date).toLocaleDateString('id-ID') }}</span>
+                <div class="flex justify-between items-start mb-2">
+                  <span class="text-sm font-bold text-slate-900 dark:text-white">{{ history.subject }}</span>
+                  <span class="text-[10px] text-slate-400 dark:text-gray-500 font-medium">{{ new Date(history.date).toLocaleDateString('id-ID') }}</span>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <span class="text-[10px] px-1.5 py-0.5 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 rounded-md font-bold uppercase">{{ history.curriculum }}</span>
+                  <span class="text-[10px] px-1.5 py-0.5 bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-gray-400 rounded-md font-bold">Kelas {{ history.grade }}</span>
+                  <span class="text-[10px] px-1.5 py-0.5 bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-gray-400 rounded-md font-bold">{{ history.count }} soal</span>
                 </div>
               </button>
             </div>
-          </div>
 
-          <div class="grid grid-cols-1 gap-4">
-            <div class="space-y-2">
-              <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
-                Kurikulum
-                <InputInfo title="Kurikulum" content="Pilih kurikulum yang digunakan di sekolah Anda (Merdeka atau K13) untuk menyesuaikan format soal." />
-              </label>
-              <SearchableSelect 
-                v-model="config.curriculum" 
-                :options="curricula" 
-                placeholder="Pilih kurikulum..."
-              />
-            </div>
-
-            <div class="space-y-2">
-              <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
-                Nama Ujian
-                <InputInfo title="Nama Ujian" content="Jenis asesmen atau ujian yang sedang dilaksanakan (misal: PAS, PAT, atau Sumatif Akhir)." />
-              </label>
-              <SearchableSelect 
-                v-model="config.examName" 
-                :options="examTypes" 
-                placeholder="Pilih nama ujian..."
-              />
-              <div v-if="config.examName === 'Input Manual'" class="mt-2">
-                <input v-model="config.examNameCustom" type="text" placeholder="Ketik nama ujian..."
-                  class="w-full bg-slate-200 dark:bg-slate-900 border border-slate-300 dark:border-white/5 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all" />
+            <!-- Kisi-kisi Data Summary (Optional Info) -->
+            <div v-if="selectedKisiIndex !== -1" class="p-4 bg-indigo-500/5 border border-indigo-500/20 rounded-2xl space-y-3 animate-in fade-in slide-in-from-top-2">
+              <div class="flex items-center gap-2 text-indigo-600 dark:text-indigo-400 font-bold text-[10px] uppercase tracking-widest">
+                <Check :size="14" />
+                Data Terdeteksi
               </div>
-            </div>
-            
-            <div class="space-y-2">
-              <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
-                Mata Pelajaran
-                <InputInfo title="Mata Pelajaran" content="Pilih atau ketik mata pelajaran yang ingin dibuatkan soalnya." />
-              </label>
-              <SearchableSelect 
-                v-model="config.subject" 
-                :options="subjects" 
-                placeholder="Cari atau pilih mata pelajaran..."
-              />
-            </div>
-
-            <div class="space-y-2">
-              <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
-                Kelas (MI)
-                <InputInfo title="Kelas" content="Tingkat kelas Madrasah Ibtida'iyah (1-6) untuk menyesuaikan tingkat kesulitan bahasa AI." />
-              </label>
-              <SearchableSelect 
-                v-model="config.grade" 
-                :options="grades" 
-                placeholder="Pilih kelas..."
-              />
-            </div>
-          </div>
-
-          <!-- Topics Dynamic Input -->
-          <div class="space-y-3">
-            <div class="flex items-center justify-between">
-              <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
-                Daftar Materi Semester
-                <InputInfo title="Materi Semester" content="Masukkan poin-poin materi atau topik yang sudah diajarkan. Semakin spesifik materi, semakin akurat soal yang dihasilkan AI." />
-              </label>
-              <button @click="addTopic" class="text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 dark:hover:text-indigo-300 transition-colors">
-                <Plus :size="18" />
-              </button>
-            </div>
-            <div v-for="(topic, index) in config.topics" :key="index" class="flex gap-2">
-              <input 
-                v-model="config.topics[index]"
-                type="text" 
-                :placeholder="'Materi ' + (index + 1)"
-                class="flex-1 bg-slate-200 dark:bg-slate-900 border border-slate-300 dark:border-white/5 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all"
-              />
-              <button 
-                v-if="config.topics.length > 1"
-                @click="removeTopic(index)" 
-                class="p-2 text-slate-500 dark:text-gray-500 hover:text-red-600 dark:hover:text-red-400 transition-colors"
-              >
-                <Trash2 :size="16" />
-              </button>
-            </div>
-          </div>
-
-          <!-- Jumlah Soal per Tipe -->
-          <div class="space-y-4 p-4 bg-slate-100 dark:bg-slate-900/50 rounded-2xl border border-slate-300 dark:border-white/5">
-            <div class="flex items-center justify-between mb-2">
-              <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
-                Jumlah Soal per Tipe
-                <InputInfo title="Jumlah Soal" content="Tentukan berapa banyak soal yang ingin Anda hasilkan untuk setiap kategori (PG, Isian, atau Uraian)." />
-              </label>
-              <span v-if="totalQuestions > 0" class="text-xs font-bold text-indigo-600 dark:text-indigo-400">
-                Total: {{ totalQuestions }}
-              </span>
-            </div>
-            
-            <!-- Pilihan Ganda -->
-            <div class="space-y-2">
-              <div class="flex items-center justify-between">
-                <label class="text-xs font-semibold text-purple-600 dark:text-purple-400">Pilihan Ganda</label>
-                <span class="text-[10px] text-slate-400 dark:text-gray-500">maks. 40 soal</span>
+              <div class="grid grid-cols-2 gap-4">
+                <div class="space-y-1">
+                  <p class="text-[10px] text-slate-400 uppercase font-bold">Materi</p>
+                  <p class="text-xs text-slate-700 dark:text-gray-300 font-medium">{{ config.topics.length }} materi pokok</p>
+                </div>
+                <div class="space-y-1">
+                  <p class="text-[10px] text-slate-400 uppercase font-bold">Komposisi Soal</p>
+                  <p class="text-xs text-slate-700 dark:text-gray-300 font-medium">
+                    {{ config.pilganCount }} PG, {{ config.isianCount }} Isian, {{ config.uraianCount }} Uraian
+                  </p>
+                </div>
               </div>
-              <div class="flex gap-2">
-                <input 
-                  v-model.number="config.pilganCount"
-                  type="number" 
-                  min="0"
-                  max="40"
-                  placeholder="0"
-                  class="flex-1 bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none transition-all"
-                />
+              <!-- Still allow picking pilgan options even in kisi mode -->
+              <div v-if="config.pilganCount > 0" class="pt-2 border-t border-indigo-500/10">
+                <label class="text-[10px] font-bold text-slate-400 dark:text-gray-500 uppercase tracking-tight block mb-2">Jumlah Opsi PG</label>
                 <SearchableSelect 
                   v-model="config.pilganOptions" 
-                  :disabled="!config.pilganCount || config.pilganCount === 0"
                   :options="[
-                    { value: 3, label: '3 Opsi' },
-                    { value: 4, label: '4 Opsi' }
+                    { value: 3, label: '3 Opsi (A, B, C)' },
+                    { value: 4, label: '4 Opsi (A, B, C, D)' }
                   ]" 
                   placeholder="Opsi..."
-                  class="flex-1"
+                />
+              </div>
+            </div>
+          </div>
+
+          <!-- Manual Configuration -->
+          <div v-else class="space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div class="space-y-2">
+                <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
+                  Kurikulum
+                  <InputInfo title="Kurikulum" content="Pilih kurikulum yang digunakan di sekolah Anda (Merdeka atau K13) untuk menyesuaikan format soal." />
+                </label>
+                <SearchableSelect 
+                  v-model="config.curriculum" 
+                  :options="curricula" 
+                  placeholder="Pilih kurikulum..."
+                />
+              </div>
+
+              <div class="space-y-2">
+                <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
+                  Nama Ujian
+                  <InputInfo title="Nama Ujian" content="Jenis asesmen atau ujian yang sedang dilaksanakan (misal: PAS, PAT, atau Sumatif Akhir)." />
+                </label>
+                <SearchableSelect 
+                  v-model="config.examName" 
+                  :options="examTypes" 
+                  placeholder="Pilih nama ujian..."
+                />
+                <div v-if="config.examName === 'Input Manual'" class="mt-2">
+                  <input v-model="config.examNameCustom" type="text" placeholder="Ketik nama ujian..."
+                    class="w-full bg-slate-200 dark:bg-slate-900 border border-slate-300 dark:border-white/5 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all" />
+                </div>
+              </div>
+              
+              <div class="space-y-2">
+                <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
+                  Mata Pelajaran
+                  <InputInfo title="Mata Pelajaran" content="Pilih atau ketik mata pelajaran yang ingin dibuatkan soalnya." />
+                </label>
+                <SearchableSelect 
+                  v-model="config.subject" 
+                  :options="subjects" 
+                  placeholder="Cari atau pilih mata pelajaran..."
+                />
+              </div>
+
+              <div class="space-y-2">
+                <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
+                  Kelas (MI)
+                  <InputInfo title="Kelas" content="Tingkat kelas Madrasah Ibtida'iyah (1-6) untuk menyesuaikan tingkat kesulitan bahasa AI." />
+                </label>
+                <SearchableSelect 
+                  v-model="config.grade" 
+                  :options="grades" 
+                  placeholder="Pilih kelas..."
                 />
               </div>
             </div>
 
-            <!-- Isian Singkat -->
-            <div class="space-y-2">
-              <div class="flex items-center justify-between">
-                <label class="text-xs font-semibold text-blue-600 dark:text-blue-400">Isian Singkat</label>
-                <span class="text-[10px] text-slate-400 dark:text-gray-500">maks. 10 soal</span>
+            <!-- Topics Dynamic Input -->
+            <div class="space-y-4 p-4 bg-slate-100 dark:bg-slate-900/50 rounded-2xl border border-slate-300 dark:border-white/5">
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
+                  Daftar Materi Pokok
+                  <InputInfo title="Materi Semester" content="Masukkan poin-poin materi atau topik yang sudah diajarkan. Semakin spesifik materi, semakin akurat soal yang dihasilkan AI." />
+                </label>
               </div>
-              <input 
-                v-model.number="config.isianCount"
-                type="number" 
-                min="0"
-                max="10"
-                placeholder="0"
-                class="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500/50 outline-none transition-all"
-              />
+
+              <div class="flex flex-wrap gap-2.5 items-center">
+                <div v-for="(topic, index) in config.topics" :key="index" 
+                  class="flex-grow flex items-center gap-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 px-4 py-2 rounded-xl focus-within:ring-2 focus-within:ring-indigo-500/50 transition-all shadow-sm"
+                >
+                  <input 
+                    v-model="config.topics[index]"
+                    type="text" 
+                    :placeholder="'Materi ' + (index + 1)"
+                    class="flex-grow bg-transparent border-none outline-none text-sm text-slate-900 dark:text-white min-w-[120px]"
+                    :style="{ width: (config.topics[index]?.length || 10) + 'ch' }"
+                  />
+                  <button 
+                    v-if="config.topics.length > 1"
+                    @click="removeTopic(index)" 
+                    class="text-slate-400 hover:text-red-500 dark:hover:text-red-400 transition-colors shrink-0"
+                  >
+                    <Trash2 :size="14" />
+                  </button>
+                </div>
+
+                <button 
+                  @click="addTopic" 
+                  class="flex items-center gap-1.5 px-4 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 rounded-xl transition-all shadow-sm text-xs font-bold uppercase tracking-wider"
+                >
+                  <Plus :size="16" />
+                  Tambah Materi
+                </button>
+              </div>
             </div>
 
-            <!-- Uraian -->
-            <div class="space-y-2">
-              <div class="flex items-center justify-between">
-                <label class="text-xs font-semibold text-indigo-600 dark:text-indigo-400">Uraian</label>
-                <span class="text-[10px] text-slate-400 dark:text-gray-500">maks. 10 soal</span>
+            <div class="space-y-4 p-4 bg-slate-100 dark:bg-slate-900/50 rounded-2xl border border-slate-300 dark:border-white/5">
+              <div class="flex items-center justify-between mb-2">
+                <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
+                  Komposisi Jumlah Soal
+                  <InputInfo title="Jumlah Soal" content="Tentukan berapa banyak soal yang ingin Anda hasilkan untuk setiap kategori (PG, Isian, atau Uraian)." />
+                </label>
+                <span v-if="totalQuestions > 0" class="text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                  Total: {{ totalQuestions }}
+                </span>
               </div>
-              <input 
-                v-model.number="config.uraianCount"
-                type="number" 
-                min="0"
-                max="10"
-                placeholder="0"
-                class="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all"
-              />
-            </div>
-          </div>
-
-          <div class="space-y-2">
-            <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
-              Model Gemini
-              <InputInfo 
-                title="Informasi Model AI" 
-                content="Gunakan model Gemini 3 Flash untuk hasil terbaik, tercepat, dan gratis dengan kuota yang sangat besar."
-                actionText="Atur API Key Gemini"
-                actionPath="/pengaturan"
-              >
-                <template #extra>
-                  <div class="w-full bg-slate-50 dark:bg-white/5 rounded-2xl border border-slate-200 dark:border-white/5 overflow-hidden mb-6">
-                    <table class="w-full text-[10px] text-left">
-                      <thead class="bg-indigo-500/5 border-b border-slate-200 dark:border-white/5">
-                        <tr>
-                          <th class="px-3 py-2 font-bold text-indigo-600">Model</th>
-                          <th class="px-3 py-2 font-bold text-indigo-600">Token Limit</th>
-                          <th class="px-3 py-2 font-bold text-indigo-600">Free Tier</th>
-                        </tr>
-                      </thead>
-                      <tbody class="divide-y divide-slate-100 dark:divide-white/5">
-                        <tr>
-                          <td class="px-3 py-2 font-semibold">Gemini 3 Flash</td>
-                          <td class="px-3 py-2 italic text-slate-500">1.0M Context</td>
-                          <td class="px-3 py-2 text-green-600 font-bold">15 RPM</td>
-                        </tr>
-                        <tr>
-                          <td class="px-3 py-2 font-semibold">Gemini 3 Pro</td>
-                          <td class="px-3 py-2 italic text-slate-500">2.0M Context</td>
-                          <td class="px-3 py-2 text-green-600 font-bold">2 RPM</td>
-                        </tr>
-                      </tbody>
-                    </table>
+              
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Pilihan Ganda -->
+                <div class="space-y-2">
+                  <div class="flex items-center justify-between">
+                    <label class="text-xs font-semibold text-purple-600 dark:text-purple-400">Pilihan Ganda</label>
+                    <span class="text-[10px] text-slate-400 dark:text-gray-500">maks. 40 soal</span>
                   </div>
-                </template>
-              </InputInfo>
-            </label>
-            <SearchableSelect 
-              v-model="config.model" 
-              :options="geminiModels" 
-              placeholder="Pilih model AI..."
-            />
+                  <div class="flex gap-2">
+                    <input 
+                      v-model.number="config.pilganCount"
+                      type="number" 
+                      min="0"
+                      max="40"
+                      placeholder="0"
+                      class="flex-1 bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none transition-all"
+                    />
+                    <SearchableSelect 
+                      v-model="config.pilganOptions" 
+                      :disabled="!config.pilganCount || config.pilganCount === 0"
+                      :options="[
+                        { value: 3, label: '3 Opsi' },
+                        { value: 4, label: '4 Opsi' }
+                      ]" 
+                      placeholder="Opsi..."
+                      class="flex-1"
+                    />
+                  </div>
+                </div>
+
+                <!-- Isian Singkat -->
+                <div class="space-y-2">
+                  <div class="flex items-center justify-between">
+                    <label class="text-xs font-semibold text-blue-600 dark:text-blue-400">Isian Singkat</label>
+                    <span class="text-[10px] text-slate-400 dark:text-gray-500">maks. 10 soal</span>
+                  </div>
+                  <input 
+                    v-model.number="config.isianCount"
+                    type="number" 
+                    min="0"
+                    max="10"
+                    placeholder="0"
+                    class="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500/50 outline-none transition-all"
+                  />
+                </div>
+
+                <!-- Uraian -->
+                <div class="space-y-2">
+                  <div class="flex items-center justify-between">
+                    <label class="text-xs font-semibold text-indigo-600 dark:text-indigo-400">Uraian</label>
+                    <span class="text-[10px] text-slate-400 dark:text-gray-500">maks. 10 soal</span>
+                  </div>
+                  <input 
+                    v-model.number="config.uraianCount"
+                    type="number" 
+                    min="0"
+                    max="10"
+                    placeholder="0"
+                    class="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all"
+                  />
+                </div>
+              </div>
+            </div>
           </div>
 
           <div class="flex gap-3">
@@ -703,15 +747,12 @@ const getFirstSectionHeader = () => {
             </button>
           </div>
           
-          <p v-if="!hasValidQuestionCount && !loading" class="text-xs text-center text-amber-600 dark:text-amber-400">
-            * Isi minimal 1 jenis soal
-          </p>
         </div>
       </div>
 
       <!-- Result Panel -->
-      <div class="lg:col-span-2 space-y-6">
-        <div v-if="!results && !loading" class="h-full min-h-[400px] glass rounded-3xl border border-dashed border-slate-300 dark:border-white/10 flex flex-col items-center justify-center p-12 text-center">
+      <div class="w-full space-y-6">
+        <div v-if="!results && !loading" class="min-h-[400px] glass rounded-3xl border border-dashed border-slate-300 dark:border-white/10 flex flex-col items-center justify-center p-12 text-center">
           <div class="w-20 h-20 bg-slate-200 dark:bg-white/5 rounded-full flex items-center justify-center mb-6">
             <Sparkles :size="32" class="text-slate-400 dark:text-gray-600" />
           </div>
@@ -727,8 +768,8 @@ const getFirstSectionHeader = () => {
               <BrainCircuit :size="32" class="text-indigo-400" />
             </div>
           </div>
-          <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">AI sedang menyusun soal MI...</h3>
-          <p class="text-slate-500 dark:text-gray-500">Mencocokkan materi dengan kurikulum dan tingkat pemahaman anak MI.</p>
+          <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">AI sedang memproses...</h3>
+          <p class="text-slate-500 dark:text-gray-500">{{ loadingMessage }}</p>
         </div>
 
         <div v-if="results && !loading" class="space-y-6">

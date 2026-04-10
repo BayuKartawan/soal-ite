@@ -58,7 +58,7 @@ const pageTitle = computed(() => {
     <Teleport to="body">
       <div v-if="showLogoutConfirm" class="fixed inset-0 z-[100] flex items-center justify-center p-4">
         <div 
-          class="absolute inset-0 bg-slate-950/40 backdrop-blur-md"
+          class="absolute inset-0 bg-slate-950/40 opacity-95"
           @click="showLogoutConfirm = false"
         ></div>
         <div 
