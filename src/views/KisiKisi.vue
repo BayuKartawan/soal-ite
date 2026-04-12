@@ -20,19 +20,8 @@ import SearchableSelect from '../components/SearchableSelect.vue'
 import ApiKeyModal from '../components/ApiKeyModal.vue'
 import InputInfo from '../components/InputInfo.vue'
 import { useCommonData } from '../composables/useCommonData'
-import { 
-  Document, 
-  Packer, 
-  Paragraph, 
-  Table, 
-  TableCell, 
-  TableRow, 
-  WidthType, 
-  AlignmentType, 
-  BorderStyle,
-  TextRun,
-  HeadingLevel
-} from 'docx'
+import PizZip from 'pizzip'
+import Docxtemplater from 'docxtemplater'
 import { saveAs } from 'file-saver'
 
 const route = useRoute()
@@ -43,7 +32,7 @@ const showApiKeyModal = ref(false)
 const quizHistory = ref([])
 const selectedQuizIndex = ref(-1)
 
-const { curricula, subjects, grades, geminiModels, examTypes } = useCommonData()
+const { curricula, subjects, grades, geminiModels, examTypes, getAcademicYear } = useCommonData()
 
 const config = ref({
   curriculum: '',
@@ -213,6 +202,7 @@ PENTING:
    - BentukSoal (PG, Isian, atau Uraian)
    - NomorSoal (Daftar nomor soal, contoh: "1, 2, 5" atau "10-12")
    - JumlahSoal (Total soal dalam kelompok tersebut)
+4. HANYA sertakan teks berbahasa Arab jika memang relevan dengan daftar soal yang diberikan (biasanya untuk mapel Agama/Bahasa Arab). Jika tidak ada di soal, JANGAN mengada-ada teks Arab. Jika ada teks Arab, WAJIB menyertakan harakat/syakal/baris yang lengkap dan benar.
 
 Format JSON array:
 [
@@ -247,6 +237,8 @@ Setiap entri harus memiliki field:
 5. bentuk (PG/Isian/Uraian)
 6. no_soal (Rentang nomor soal yang diusulkan, misal: "1-3")
 7. jumlah (Jumlah soal per indikator tersebut)
+
+PENTING: JANGAN gunakan teks berbahasa Arab kecuali untuk mata pelajaran Agama Islam (seperti Fikih, Akidah Akhlak, Al-Qur'an Hadist, dll) atau Bahasa Arab. Untuk mata pelajaran UMUM seperti Bahasa Indonesia, Matematika, IPAS, dll, gunakan Bahasa Indonesia SEPENUHNYA. Jika ada teks Arab pada mapel agama, WAJIB menyertakan harakat/syakal/baris yang lengkap dan benar.
 
 Format JSON:
 [
@@ -330,68 +322,52 @@ const saveToHistory = (data) => {
 const downloadDocx = async () => {
   if (!results.value) return
 
-  const subject = activeTab.value === 'auto' ? quizHistory.value[selectedQuizIndex.value].subject : config.value.subject
-  const grade = activeTab.value === 'auto' ? quizHistory.value[selectedQuizIndex.value].grade : config.value.grade
+  try {
+    const subject = activeTab.value === 'auto' ? quizHistory.value[selectedQuizIndex.value].subject : config.value.subject
+    const grade = activeTab.value === 'auto' ? quizHistory.value[selectedQuizIndex.value].grade : config.value.grade
+    
+    const response = await fetch('/template-kisi.docx')
+    if (!response.ok) {
+        throw new Error('Template "template-kisi.docx" tidak ditemukan di folder public.')
+    }
+    const content = await response.arrayBuffer()
 
-  const doc = new Document({
-    sections: [{
-      properties: {},
-      children: [
-        new Paragraph({
-          text: `KISI-KISI ASESMEN`,
-          heading: HeadingLevel.HEADING_1,
-          alignment: AlignmentType.CENTER,
-        }),
-        new Paragraph({
-          children: [
-            new TextRun({ text: `Mata Pelajaran: ${subject}`, bold: true }),
-          ],
-          alignment: AlignmentType.CENTER,
-        }),
-        new Paragraph({
-          children: [
-            new TextRun({ text: `Kelas/Jenjang: ${grade} (MI)`, bold: true }),
-          ],
-          alignment: AlignmentType.CENTER,
-          spacing: { after: 400 },
-        }),
-        new Table({
-          width: {
-            size: 100,
-            type: WidthType.PERCENTAGE,
-          },
-          rows: [
-            new TableRow({
-              children: [
-                new TableCell({ children: [new Paragraph({ text: "No", bold: true, alignment: AlignmentType.CENTER })], width: { size: 5, type: WidthType.PERCENTAGE } }),
-                new TableCell({ children: [new Paragraph({ text: "Materi", bold: true, alignment: AlignmentType.CENTER })], width: { size: 15, type: WidthType.PERCENTAGE } }),
-                new TableCell({ children: [new Paragraph({ text: "Indikator Soal", bold: true, alignment: AlignmentType.CENTER })], width: { size: 40, type: WidthType.PERCENTAGE } }),
-                new TableCell({ children: [new Paragraph({ text: "Level", bold: true, alignment: AlignmentType.CENTER })], width: { size: 8, type: WidthType.PERCENTAGE } }),
-                new TableCell({ children: [new Paragraph({ text: "Bentuk", bold: true, alignment: AlignmentType.CENTER })], width: { size: 10, type: WidthType.PERCENTAGE } }),
-                new TableCell({ children: [new Paragraph({ text: "No. Soal", bold: true, alignment: AlignmentType.CENTER })], width: { size: 12, type: WidthType.PERCENTAGE } }),
-                new TableCell({ children: [new Paragraph({ text: "Jml", bold: true, alignment: AlignmentType.CENTER })], width: { size: 10, type: WidthType.PERCENTAGE } }),
-              ],
-            }),
-            ...results.value.map(item => new TableRow({
-              children: [
-                new TableCell({ children: [new Paragraph({ text: String(item.no), alignment: AlignmentType.CENTER })] }),
-                new TableCell({ children: [new Paragraph({ text: item.materi || item.Materi })] }),
-                new TableCell({ children: [new Paragraph({ text: item.indikator || item.IndikatorSoal })] }),
-                new TableCell({ children: [new Paragraph({ text: item.level || item.LevelKognitif, alignment: AlignmentType.CENTER })] }),
-                new TableCell({ children: [new Paragraph({ text: item.bentuk || item.BentukSoal, alignment: AlignmentType.CENTER })] }),
-                new TableCell({ children: [new Paragraph({ text: String(item.no_soal || item.NomorSoal), alignment: AlignmentType.CENTER })] }),
-                new TableCell({ children: [new Paragraph({ text: String(item.jumlah || item.JumlahSoal || 1), alignment: AlignmentType.CENTER })] }),
-              ],
-            }))
-          ],
-        }),
-      ],
-    }],
-  })
+    const zip = new PizZip(content)
+    
+    const doc = new Docxtemplater(zip, {
+      paragraphLoop: true,
+      linebreaks: true,
+    })
 
-  Packer.toBlob(doc).then(blob => {
-    saveAs(blob, `Kisi-kisi_${subject}_Kelas_${grade}_MI.docx`)
-  })
+    const data = {
+      type: displayExamName.value,
+      thn_ajaran: getAcademicYear(),
+      subject: subject,
+      grade: grade,
+      curriculum: config.value.curriculum,
+      results: results.value.map(item => ({
+        no: item.no,
+        materi: item.materi || item.Materi,
+        indikator: item.indikator || item.IndikatorSoal,
+        level: item.level || item.LevelKognitif,
+        bentuk: item.bentuk || item.BentukSoal,
+        no_soal: item.no_soal || item.NomorSoal,
+        jumlah: item.jumlah || item.JumlahSoal || 1
+      }))
+    }
+
+    doc.render(data)
+
+    const out = doc.getZip().generate({
+      type: "blob",
+      mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    })
+    
+    saveAs(out, `Kisi-kisi_${subject}_Kelas_${grade}_MI.docx`)
+  } catch (error) {
+    console.error(error)
+    alert('Gagal mendownload DOCX: ' + error.message)
+  }
 }
 
 const formatDate = (dateString) => {
@@ -466,99 +442,105 @@ const formatDate = (dateString) => {
             </div>
           </div>
 
+          <!-- Manual Input Section -->
           <div v-else class="space-y-6">
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div class="space-y-2">
-                <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
-                  Kurikulum
-                  <InputInfo title="Kurikulum" content="Pilih kurikulum yang digunakan (Merdeka/K13). AI akan menyesuaikan indikator soal dengan standar kurikulum tersebut." />
-                </label>
-                <SearchableSelect 
-                  v-model="config.curriculum" 
-                  :options="curricula" 
-                  placeholder="Pilih kurikulum..."
-                />
-              </div>
 
-              <div class="space-y-2">
-                <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
-                  Nama Ujian
-                  <InputInfo title="Nama Ujian" content="Tentukan nama asesmen (misal: Sumatif Akhir Semester) untuk ditampilkan pada header dokumen." />
-                </label>
-                <SearchableSelect 
-                  v-model="config.examName" 
-                  :options="examTypes" 
-                  placeholder="Pilih nama ujian..."
-                />
-                <div v-if="config.examName === 'Input Manual'" class="mt-2">
-                  <input v-model="config.examNameCustom" type="text" placeholder="Ketik nama ujian..."
-                    class="w-full bg-slate-200 dark:bg-slate-900 border border-slate-300 dark:border-white/5 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all" />
+              <div class="grid grid-cols-1 gap-6">
+                <div class="space-y-2">
+                  <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
+                    Kurikulum
+                    <InputInfo title="Kurikulum" content="Pilih kurikulum yang digunakan (Merdeka/K13). AI akan menyesuaikan indikator soal dengan standar kurikulum tersebut." />
+                  </label>
+                  <SearchableSelect 
+                    v-model="config.curriculum" 
+                    :options="curricula" 
+                    placeholder="Pilih kurikulum..."
+                  />
+                </div>
+
+                <div class="space-y-2">
+                  <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
+                    Nama Ujian
+                    <InputInfo title="Nama Ujian" content="Tentukan nama asesmen (misal: Sumatif Akhir Semester) untuk ditampilkan pada header dokumen." />
+                  </label>
+                  <SearchableSelect 
+                    v-model="config.examName" 
+                    :options="examTypes" 
+                    placeholder="Pilih nama ujian..."
+                  />
+                  <div v-if="config.examName === 'Input Manual'" class="mt-2">
+                    <input v-model="config.examNameCustom" type="text" placeholder="Ketik nama ujian..."
+                      class="w-full bg-slate-200 dark:bg-slate-900 border border-slate-300 dark:border-white/5 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all" />
+                  </div>
+                </div>
+                
+                <div class="space-y-2">
+                  <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
+                    Mata Pelajaran
+                    <InputInfo title="Mata Pelajaran" content="Pilih mata pelajaran yang akan disusun kisi-kisinya." />
+                  </label>
+                  <SearchableSelect 
+                    v-model="config.subject" 
+                    :options="subjects" 
+                    placeholder="Cari atau pilih mata pelajaran..."
+                  />
+                </div>
+
+                <div class="space-y-2">
+                  <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
+                    Kelas (MI)
+                    <InputInfo title="Kelas" content="Tingkat kelas Madrasah Ibtida'iyah (1-6) untuk penyesuaian materi." />
+                  </label>
+                  <SearchableSelect 
+                    v-model="config.grade" 
+                    :options="grades" 
+                    placeholder="Pilih kelas..."
+                  />
                 </div>
               </div>
-              
-              <div class="space-y-2">
-                <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
-                  Mata Pelajaran
-                  <InputInfo title="Mata Pelajaran" content="Pilih mata pelajaran yang akan disusun kisi-kisinya." />
-                </label>
-                <SearchableSelect 
-                  v-model="config.subject" 
-                  :options="subjects" 
-                  placeholder="Cari atau pilih mata pelajaran..."
-                />
-              </div>
 
-              <div class="space-y-2">
-                <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
-                  Kelas (MI)
-                  <InputInfo title="Kelas" content="Tingkat kelas Madrasah Ibtida'iyah (1-6) untuk penyesuaian materi." />
-                </label>
-                <SearchableSelect 
-                  v-model="config.grade" 
-                  :options="grades" 
-                  placeholder="Pilih kelas..."
-                />
-              </div>
-            </div>
+              <!-- Topics Dynamic Input Section -->
+              <div class="space-y-4 p-4 bg-slate-100 dark:bg-slate-900/50 rounded-2xl border border-slate-300 dark:border-white/10">
+                <div class="flex items-center justify-between mb-1">
+                  <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
+                    Daftar Materi Pokok
+                    <InputInfo title="Daftar Materi" content="Masukkan poin-poin materi yang akan diujikan. AI akan memecah materi ini menjadi indikator-indikator soal yang spesifik." />
+                  </label>
+                </div>
 
-            <!-- Topics Dynamic Input Section -->
-            <div class="space-y-4 p-4 bg-slate-100 dark:bg-slate-900/50 rounded-2xl border border-slate-300 dark:border-white/10">
-              <div class="flex items-center justify-between mb-1">
-                <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
-                  Daftar Materi Pokok
-                  <InputInfo title="Daftar Materi" content="Masukkan poin-poin materi yang akan diujikan. AI akan memecah materi ini menjadi indikator-indikator soal yang spesifik." />
-                </label>
-              </div>
-
-              <div class="flex flex-wrap gap-2.5 items-center">
-                <div v-for="(topic, index) in config.topics" :key="index" 
-                  class="flex-grow flex items-center gap-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 px-4 py-2 rounded-xl focus-within:ring-2 focus-within:ring-indigo-500/50 transition-all shadow-sm"
-                >
-                  <input 
-                    v-model="config.topics[index]"
-                    type="text" 
-                    :placeholder="'Materi ' + (index + 1)"
-                    class="flex-grow bg-transparent border-none outline-none text-sm text-slate-900 dark:text-white min-w-[120px]"
-                    :style="{ width: (config.topics[index]?.length || 10) + 'ch' }"
-                  />
-                  <button 
-                    v-if="config.topics.length > 1"
-                    @click="removeTopic(index)" 
-                    class="text-slate-400 hover:text-red-500 dark:hover:text-red-400 transition-colors shrink-0"
+                <div class="flex flex-wrap gap-2.5 items-center">
+                  <div v-for="(topic, index) in config.topics" :key="index" 
+                    class="flex items-center gap-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 px-4 py-2 rounded-xl focus-within:ring-2 focus-within:ring-indigo-500/50 transition-all shadow-sm"
                   >
-                    <Trash2 :size="14" />
+                    <input 
+                      v-model="config.topics[index]"
+                      type="text" 
+                      :placeholder="'Materi ' + (index + 1)"
+                      class="bg-transparent border-none outline-none text-sm text-slate-900 dark:text-white min-w-[120px]"
+                      :style="{ width: (config.topics[index]?.length || 10) + 'ch' }"
+                    />
+                    <button 
+                      v-if="config.topics.length > 1"
+                      @click="removeTopic(index)" 
+                      class="text-slate-400 hover:text-red-500 dark:hover:text-red-400 transition-colors shrink-0"
+                    >
+                      <Trash2 :size="14" />
+                    </button>
+                  </div>
+
+                  <button 
+                    @click="addTopic" 
+                    class="flex items-center gap-1.5 px-4 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 rounded-xl transition-all shadow-sm text-xs font-bold uppercase tracking-wider"
+                  >
+                    <Plus :size="16" />
+                    Tambah Materi
                   </button>
                 </div>
-
-                <button 
-                  @click="addTopic" 
-                  class="flex items-center gap-1.5 px-4 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 rounded-xl transition-all shadow-sm text-xs font-bold uppercase tracking-wider"
-                >
-                  <Plus :size="16" />
-                  Tambah Materi
-                </button>
               </div>
+
             </div>
+
 
             <!-- Question Composition Section -->
             <div class="space-y-4 p-4 bg-slate-100 dark:bg-slate-900/50 rounded-2xl border border-slate-300 dark:border-white/10">

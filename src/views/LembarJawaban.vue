@@ -6,9 +6,9 @@ import SearchableSelect from '../components/SearchableSelect.vue'
 import InputInfo from '../components/InputInfo.vue'
 import { useCommonData } from '../composables/useCommonData'
 
-const activeTab = ref('manual') // 'manual' or 'kisi'
-const kisiHistory = ref([])
-const selectedKisiIndex = ref(-1)
+const activeTab = ref('manual') // 'manual' or 'soal'
+const quizHistory = ref([])
+const selectedQuizIndex = ref(-1)
 
 const madrasahData = {
   name: 'MADRASAH IBTIDAIYAH NW PENYENGGIR',
@@ -31,8 +31,8 @@ const customKop = ref({
 const showKopModal = ref(false)
 
 onMounted(() => {
-  const history = JSON.parse(localStorage.getItem('kisi_history') || '[]')
-  kisiHistory.value = history
+  const history = JSON.parse(localStorage.getItem('quiz_history') || '[]')
+  quizHistory.value = history
 
   const savedKop = localStorage.getItem('custom_kop_config')
   if (savedKop) {
@@ -71,30 +71,21 @@ const resetKopToDefault = () => {
   }
 }
 
-const selectKisi = (index) => {
-  selectedKisiIndex.value = index
-  const kisi = kisiHistory.value[index]
-  if (kisi) {
-    // Calculate counts from kisi results
-    let pg = 0
-    let isian = 0
-    let uraian = 0
-    
-    kisi.results.forEach(item => {
-      const type = (item.bentuk || item.BentukSoal || '').toLowerCase()
-      const count = parseInt(item.jumlah || item.JumlahSoal || 1)
-      if (type.includes('pg') || type.includes('pilihan ganda')) pg += count
-      else if (type.includes('isian')) isian += count
-      else if (type.includes('uraian') || type.includes('essay')) uraian += count
-    })
-    
-    config.value.mcCount = pg
-    config.value.isianCount = isian
-    config.value.uraianCount = uraian
+const selectQuiz = (index) => {
+  selectedQuizIndex.value = index
+  const quiz = quizHistory.value[index]
+  if (quiz) {
+    // Fill configuration from the selected quiz data
+    madrasahInfo.value.examName = quiz.examName || 'Asesmen Sumatif Akhir Semester Ganjil'
+    madrasahInfo.value.examNameCustom = quiz.examNameCustom || ''
+    config.value.mcCount = quiz.pilganCount || 0
+    config.value.isianCount = quiz.isianCount || 0
+    config.value.showUraian = (quiz.uraianCount || 0) > 0
+    config.value.optionsPerQuestion = quiz.pilganOptions || 4
   }
 }
 
-const { curricula, subjects, grades, geminiModels, examTypes, getAcademicYear } = useCommonData()
+const { curricula, subjects, grades, examTypes, getAcademicYear } = useCommonData()
 
 const config = ref({
   mcCount: 40,
@@ -110,8 +101,7 @@ const madrasahInfo = ref({
   name: madrasahData.name,
   examName: 'Asesmen Sumatif Akhir Semester Ganjil',
   examNameCustom: '',
-  semester: 'GANJIL',
-  model: geminiModels[0].value
+  semester: 'GANJIL'
 })
 
 const resetConfig = () => {
@@ -119,8 +109,7 @@ const resetConfig = () => {
     name: madrasahData.name,
     examName: 'Asesmen Sumatif Akhir Semester Ganjil',
     examNameCustom: '',
-    semester: 'GANJIL',
-    model: geminiModels[0].value
+    semester: 'GANJIL'
   }
   config.value = {
     mcCount: 40,
@@ -129,7 +118,7 @@ const resetConfig = () => {
     optionsPerQuestion: 4,
     paperSize: 'f4',
   }
-  selectedKisiIndex.value = -1
+  selectedQuizIndex.value = -1
   resetKopToDefault()
   localStorage.removeItem('custom_kop_config')
 }
@@ -213,36 +202,36 @@ const syncScroll = (source, target) => {
             Manual
           </button>
           <button 
-            @click="activeTab = 'kisi'"
-            :class="activeTab === 'kisi' ? 'bg-white dark:bg-white/10 shadow-sm text-indigo-600 dark:text-indigo-400 font-bold' : 'text-slate-500 dark:text-gray-500 hover:text-slate-700 dark:hover:text-gray-300'"
+            @click="activeTab = 'soal'"
+            :class="activeTab === 'soal' ? 'bg-white dark:bg-white/10 shadow-sm text-indigo-600 dark:text-indigo-400 font-bold' : 'text-slate-500 dark:text-gray-500 hover:text-slate-700 dark:hover:text-gray-300'"
             class="flex-1 py-1.5 px-3 rounded-xl text-[10px] transition-all flex items-center justify-center gap-2"
           >
             <History :size="12" />
-            Dari Kisi-kisi
+            Dari Riwayat Soal
           </button>
         </div>
 
-        <!-- Kisi-kisi Selector -->
-        <div v-if="activeTab === 'kisi'" class="space-y-3">
+        <!-- Quiz History Selector -->
+        <div v-if="activeTab === 'soal'" class="space-y-3">
           <div class="flex items-center gap-2 text-indigo-600 dark:text-indigo-400 font-bold text-[10px] uppercase tracking-widest px-1">
             <FileSpreadsheet :size="14" />
-            Pilih Riwayat Kisi-kisi
+            Pilih Riwayat Soal
           </div>
-          <div v-if="kisiHistory.length === 0" class="p-4 bg-amber-500/5 border border-amber-500/10 rounded-2xl flex items-start gap-3">
+          <div v-if="quizHistory.length === 0" class="p-4 bg-amber-500/5 border border-amber-500/10 rounded-2xl flex items-start gap-3">
             <Info :size="16" class="text-amber-500 shrink-0 mt-0.5" />
-            <p class="text-[10px] text-amber-600 dark:text-amber-400 leading-relaxed font-medium">Belum ada riwayat kisi-kisi. Buat kisi-kisi terlebih dahulu.</p>
+            <p class="text-[10px] text-amber-600 dark:text-amber-400 leading-relaxed font-medium">Belum ada riwayat soal. Buat soal terlebih dahulu.</p>
           </div>
           <div v-else class="space-y-2 max-h-[180px] overflow-y-auto pr-1 custom-scrollbar">
             <button 
-              v-for="(history, index) in kisiHistory" 
+              v-for="(history, index) in quizHistory" 
               :key="history.id"
-              @click="selectKisi(index)"
-              :class="selectedKisiIndex === index ? 'border-indigo-500 bg-indigo-500/5 ring-1 ring-indigo-500' : 'border-slate-200 dark:border-white/5 hover:border-indigo-500/30 hover:bg-slate-50 dark:hover:bg-white/5'"
+              @click="selectQuiz(index)"
+              :class="selectedQuizIndex === index ? 'border-indigo-500 bg-indigo-500/5 ring-1 ring-indigo-500' : 'border-slate-200 dark:border-white/5 hover:border-indigo-500/30 hover:bg-slate-50 dark:hover:bg-white/5'"
               class="w-full text-left p-2.5 rounded-xl border transition-all text-[10px]"
             >
               <div class="font-bold text-slate-900 dark:text-white mb-0.5 truncate">{{ history.subject }}</div>
               <div class="flex justify-between items-center text-[9px] text-slate-500">
-                <span>Kelas {{ history.grade }}</span>
+                <span>Kelas {{ history.grade }} | {{ history.count }} Soal</span>
                 <span>{{ new Date(history.date).toLocaleDateString('id-ID') }}</span>
               </div>
             </button>
@@ -266,69 +255,95 @@ const syncScroll = (source, target) => {
                 <Settings :size="14" />
                 Pengaturan Kop Surat
               </button>
-              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 items-start">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6 items-start px-1">
+                <!-- Column 1: Identity & Exam Type -->
                 <div class="space-y-4">
-                  <div class="relative">
-                    <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1 flex items-center">
-                      Nama Ujian
-                      <InputInfo title="Nama Ujian" content="Pilih nama ujian yang akan tertera pada kop Lembar Jawaban Komputer (LJK)." />
-                    </label>
-                    <SearchableSelect 
-                      v-model="madrasahInfo.examName" 
-                      :options="examTypes" 
-                      placeholder="Pilih nama ujian..."
-                    />
-                  </div>
-                  <div v-if="madrasahInfo.examName === 'Input Manual'" class="relative">
-                    <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Nama Ujian Custom</label>
-                    <input v-model="madrasahInfo.examNameCustom" type="text" placeholder="Ketik nama ujian..."
-                      class="w-full bg-slate-200 dark:bg-slate-900/50 border border-slate-300 dark:border-white/10 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
-                  </div>
-                </div>
-
-                <div class="space-y-4">
-                  <div>
-                    <div class="flex justify-between items-center mb-1">
-                      <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1 flex items-center">
-                        Pilihan Ganda
-                        <InputInfo title="Pilihan Ganda" content="Banyaknya butir soal pilihan ganda yang akan muncul pada LJK." />
-                      </label>
-                      <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400">{{ config.mcCount }}</span>
-                    </div>
-                    <input v-model.number="config.mcCount" type="range" min="0" max="40" step="5"
-                      class="w-full h-1.5 bg-slate-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer accent-indigo-500" />
-                  </div>
-                  <div>
-                    <div class="flex justify-between items-center mb-1">
-                      <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1 flex items-center">
-                        Isian Singkat
-                        <InputInfo title="Isian Singkat" content="Jumlah baris jawaban yang disediakan untuk soal tipe isian singkat." />
-                      </label>
-                      <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400">{{ config.isianCount }}</span>
-                    </div>
-                    <input v-model.number="config.isianCount" type="range" min="0" max="10" step="5"
-                      class="w-full h-1.5 bg-slate-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer accent-indigo-500" />
-                  </div>
-                </div>
-
-                <div class="space-y-4">
-                  <div>
-                    <div class="flex justify-between items-center mb-1">
-                      <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1 flex items-center">
-                        Tampilkan Uraian
-                        <InputInfo title="Uraian" content="Aktifkan ini jika Anda ingin menyediakan ruang kosong di bagian bawah LJK untuk jawaban uraian/essay." />
-                      </label>
-                    </div>
-                    <button 
-                      @click="config.showUraian = !config.showUraian"
-                      :class="config.showUraian ? 'bg-indigo-600 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-500'"
-                      class="w-full py-2.5 rounded-xl text-xs font-bold transition-all"
-                    >
-                      {{ config.showUraian ? 'AKTIF' : 'NON-AKTIF' }}
-                    </button>
-                  </div>
-                  <div class="grid grid-cols-2 gap-4">
+                  <div v-if="activeTab === 'manual'" class="space-y-4">
                     <div class="relative">
+                      <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1 flex items-center">
+                        Nama Ujian
+                        <InputInfo title="Nama Ujian" content="Pilih nama ujian yang akan tertera pada kop Lembar Jawaban Komputer (LJK)." />
+                      </label>
+                      <SearchableSelect 
+                        v-model="madrasahInfo.examName" 
+                        :options="examTypes" 
+                        placeholder="Pilih nama ujian..."
+                      />
+                    </div>
+                    <div v-if="madrasahInfo.examName === 'Input Manual'" class="relative animate-in slide-in-from-top-2 duration-300">
+                      <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1">Nama Ujian Custom</label>
+                      <input v-model="madrasahInfo.examNameCustom" type="text" placeholder="Ketik nama ujian..."
+                        class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-white/10 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all shadow-sm" />
+                    </div>
+                    
+                    <div>
+                      <div class="flex justify-between items-center mb-1">
+                        <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1 flex items-center">
+                          Tampilkan Uraian
+                          <InputInfo title="Uraian" content="Aktifkan ini jika Anda ingin menyediakan ruang kosong di bagian bawah LJK untuk jawaban uraian/essay." />
+                        </label>
+                      </div>
+                      <button 
+                        @click="config.showUraian = !config.showUraian"
+                        :class="config.showUraian ? 'bg-indigo-600 text-white border-indigo-600 shadow-indigo-600/20' : 'bg-slate-100 dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-white/5'"
+                        class="w-full py-2.5 rounded-xl text-xs font-bold transition-all border shadow-sm"
+                      >
+                        {{ config.showUraian ? 'AKTIF' : 'NON-AKTIF' }}
+                      </button>
+                    </div>
+                  </div>
+                  <div v-else class="p-4 bg-indigo-500/5 border border-indigo-500/10 rounded-2xl space-y-3">
+                    <div class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-widest flex items-center gap-2">
+                       <FileText :size="14" />
+                       Info Soal Terpilih
+                    </div>
+                    <div v-if="selectedQuizIndex === -1" class="text-[10px] text-slate-400 italic">Silakan pilih riwayat soal di atas</div>
+                    <div v-else class="space-y-2">
+                       <div class="flex justify-between items-center">
+                         <span class="text-[10px] text-slate-500">Nama Ujian:</span>
+                         <span class="text-[10px] font-bold text-slate-900 dark:text-white">{{ displayExamName }}</span>
+                       </div>
+                       <div class="flex justify-between items-center">
+                         <span class="text-[10px] text-slate-500">Komposisi:</span>
+                         <span class="text-[10px] font-bold text-slate-900 dark:text-white">{{ config.mcCount }} PG, {{ config.isianCount }} Isian</span>
+                       </div>
+                       <div class="flex justify-between items-center">
+                         <span class="text-[10px] text-slate-500">Uraian:</span>
+                         <span class="text-[10px] font-bold text-indigo-600">{{ config.showUraian ? 'AKTIF' : 'NON-AKTIF' }}</span>
+                       </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Column 2: Numbers & Logic -->
+                <div class="space-y-6">
+                  <div v-if="activeTab === 'manual'" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="space-y-1">
+                      <div class="flex justify-between items-center px-1">
+                        <label class="text-[10px] text-slate-500 dark:text-gray-500 font-bold uppercase tracking-wider flex items-center">
+                          PG
+                          <InputInfo title="Pilihan Ganda" content="Banyaknya butir soal pilihan ganda yang akan muncul pada LJK." />
+                        </label>
+                        <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400">{{ config.mcCount }}</span>
+                      </div>
+                      <input v-model.number="config.mcCount" type="range" min="0" max="40" step="5"
+                        class="w-full h-1.5 bg-slate-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer accent-indigo-500" />
+                    </div>
+                    <div class="space-y-1">
+                      <div class="flex justify-between items-center px-1">
+                        <label class="text-[10px] text-slate-500 dark:text-gray-500 font-bold uppercase tracking-wider flex items-center">
+                          Isian
+                          <InputInfo title="Isian Singkat" content="Jumlah baris jawaban yang disediakan untuk soal tipe isian singkat." />
+                        </label>
+                        <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400">{{ config.isianCount }}</span>
+                      </div>
+                      <input v-model.number="config.isianCount" type="range" min="0" max="10" step="5"
+                        class="w-full h-1.5 bg-slate-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer accent-indigo-500" />
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-2 gap-4 pt-2 border-t border-slate-100 dark:border-white/5">
+                    <div v-if="activeTab === 'manual'" class="relative">
                       <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1 flex items-center">
                         Opsi
                         <InputInfo title="Opsi Jawaban" content="Pilih jumlah pilihan jawaban (A-C atau A-D) sesuai dengan tingkat kelas MI." />
@@ -341,6 +356,14 @@ const syncScroll = (source, target) => {
                         ]" 
                         placeholder="Opsi..."
                       />
+                    </div>
+                    <div v-else class="relative">
+                      <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1 flex items-center">
+                        Opsi PG
+                      </label>
+                      <div class="bg-slate-50 dark:bg-white/5 px-4 py-2 rounded-xl text-sm font-bold text-indigo-600">
+                        {{ config.optionsPerQuestion }} Opsi
+                      </div>
                     </div>
 
                     <div class="relative">
@@ -358,21 +381,6 @@ const syncScroll = (source, target) => {
                       />
                     </div>
                   </div>
-                </div>
-
-                <div class="relative">
-                  <label class="text-xs text-slate-500 dark:text-gray-500 font-medium ml-1 flex items-center">
-                    Model AI (AI Helper)
-                    <InputInfo 
-                      title="Informasi Model AI" 
-                      content="Gunakan model Gemini 3 Flash untuk hasil terbaik, tercepat, dan gratis dengan kuota yang sangat besar."
-                    />
-                  </label>
-                  <SearchableSelect 
-                    v-model="madrasahInfo.model" 
-                    :options="geminiModels" 
-                    placeholder="Pilih model AI..."
-                  />
                 </div>
               </div>
             </div>

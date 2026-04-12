@@ -8,7 +8,8 @@ import {
   ListChecks,
   ChevronLeft,
   ChevronRight,
-  FileSpreadsheet
+  FileSpreadsheet,
+  PenLine
 } from 'lucide-vue-next'
 import { useRouter, useRoute } from 'vue-router'
 import { ref, onMounted, onUnmounted } from 'vue'
@@ -20,6 +21,7 @@ const navItems = [
   { name: 'Beranda', path: '/', icon: LayoutDashboard },
   { name: 'Kisi-kisi', path: '/kisi-kisi', icon: FileSpreadsheet },
   { name: 'Buat Soal', path: '/buat-soal', icon: FilePlus },
+  { name: 'Input Manual Soal', path: '/input-manual', icon: PenLine },
   { name: 'Lembar Jawaban', path: '/lembar-jawaban', icon: ClipboardList },
   { name: 'Rekap Jawaban', path: '/rekap-jawaban', icon: ListChecks },
   { name: 'Pengaturan', path: '/pengaturan', icon: Settings },

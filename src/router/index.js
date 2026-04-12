@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import Beranda from '../views/Beranda.vue'
 import BuatSoal from '../views/BuatSoal.vue'
+import InputManual from '../views/InputManual.vue'
 import LembarJawaban from '../views/LembarJawaban.vue'
 import Pengaturan from '../views/Pengaturan.vue'
 import RekapJawaban from '../views/RekapJawaban.vue'
@@ -11,6 +12,7 @@ const routes = [
     { path: '/login', name: 'Login', component: Login },
     { path: '/', name: 'Beranda', component: Beranda },
     { path: '/buat-soal', name: 'Buat Soal', component: BuatSoal },
+    { path: '/input-manual', name: 'Input Manual Soal', component: InputManual },
     { path: '/lembar-jawaban', name: 'Lembar Jawaban', component: LembarJawaban },
     { path: '/rekap-jawaban', name: 'Rekap Jawaban', component: RekapJawaban },
     { path: '/kisi-kisi', name: 'Kisi-kisi', component: () => import('../views/KisiKisi.vue') },

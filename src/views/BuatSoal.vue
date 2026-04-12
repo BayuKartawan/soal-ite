@@ -30,7 +30,8 @@ const config = ref({
   pilganOptions: 4,
   isianCount: null,
   uraianCount: null,
-  model: geminiModels[0].value
+  model: geminiModels[0].value,
+  includeWacana: false
 })
 
 const resetConfig = () => {
@@ -45,13 +46,13 @@ const resetConfig = () => {
     pilganOptions: 4,
     isianCount: null,
     uraianCount: null,
-    model: geminiModels[0].value
+    model: geminiModels[0].value,
+    includeWacana: false,
+    includeGambar: false
   }
   selectedKisiIndex.value = -1
   results.value = null
 }
-
-
 
 const selectKisi = (index) => {
   selectedKisiIndex.value = index
@@ -60,10 +61,10 @@ const selectKisi = (index) => {
     config.value.subject = kisi.subject
     config.value.grade = kisi.grade
     config.value.curriculum = kisi.curriculum
-    const materiFromResults = kisi.results 
+    const materiFromResults = kisi.results
       ? [...new Set(kisi.results.map(r => r.materi || r.Materi).filter(Boolean))]
       : []
-    
+
     if (materiFromResults.length > 0) {
       config.value.topics = materiFromResults
     } else if (Array.isArray(kisi.topics) && kisi.topics.length > 0) {
@@ -73,12 +74,11 @@ const selectKisi = (index) => {
     }
     config.value.examName = kisi.examName || config.value.examName
     config.value.examNameCustom = kisi.examNameCustom || ''
-    
-    // Calculate counts
+
     let pg = 0
     let isian = 0
     let uraian = 0
-    
+
     kisi.results.forEach(item => {
       const type = (item.bentuk || item.BentukSoal || '').toLowerCase()
       const count = parseInt(item.jumlah || item.JumlahSoal || 1)
@@ -86,7 +86,7 @@ const selectKisi = (index) => {
       else if (type.includes('isian')) isian += count
       else if (type.includes('uraian') || type.includes('essay')) uraian += count
     })
-    
+
     config.value.pilganCount = pg
     config.value.isianCount = isian
     config.value.uraianCount = uraian
@@ -110,9 +110,9 @@ const hasValidQuestionCount = computed(() => {
 
 // Computed untuk total soal
 const totalQuestions = computed(() => {
-  return (parseInt(config.value.pilganCount) || 0) + 
-         (parseInt(config.value.isianCount) || 0) + 
-         (parseInt(config.value.uraianCount) || 0)
+  return (parseInt(config.value.pilganCount) || 0) +
+    (parseInt(config.value.isianCount) || 0) +
+    (parseInt(config.value.uraianCount) || 0)
 })
 
 const displayExamName = computed(() => {
@@ -165,7 +165,9 @@ onMounted(() => {
         uraianCount: item.uraianCount || 0,
         model: item.model,
         examName: item.examName || 'Asesmen Sumatif Akhir Semester Ganjil',
-        examNameCustom: item.examNameCustom || ''
+        examNameCustom: item.examNameCustom || '',
+        includeWacana: item.includeWacana || false,
+        includeGambar: item.includeGambar || false
       }
       results.value = item.results
     }
@@ -197,14 +199,14 @@ const generateQuestions = async () => {
   loading.value = true
   loadingMessage.value = 'Mempersiapkan data materi...'
   currentPage.value = 1 // Reset ke halaman 1
-  
+
   try {
     const topicsString = config.value.topics.filter(t => t.trim() !== '').join(', ')
-    
+
     // Build prompt berdasarkan tipe soal yang diminta dengan penomoran terpisah
     let sections = []
     let jsonStructureExamples = []
-    
+
     if (config.value.pilganCount > 0) {
       const optionLabels = config.value.pilganOptions === 3 ? 'a, b, c' : 'a, b, c, d'
       sections.push(`
@@ -212,13 +214,13 @@ BAGIAN 1 - PILIHAN GANDA (${config.value.pilganCount} soal)
 - Buat ${config.value.pilganCount} soal pilihan ganda dengan ${config.value.pilganOptions} opsi
 - Setiap soal harus memiliki field "tipe": "pilgan"
 - PENTING: Isi array "pilihan" HANYA dengan teks saja (TIDAK PERLU menyertakan label "a.", "b.", dsb.)`)
-      
-      const pilganExample = config.value.pilganOptions === 3 
+
+      const pilganExample = config.value.pilganOptions === 3
         ? '{ "tipe": "pilgan", "no": 1, "pertanyaan": "...", "pilihan": ["Opsi 1", "Opsi 2", "Opsi 3"], "kunci": "a", "penjelasan": "..." }'
         : '{ "tipe": "pilgan", "no": 1, "pertanyaan": "...", "pilihan": ["Opsi 1", "Opsi 2", "Opsi 3", "Opsi 4"], "kunci": "a", "penjelasan": "..." }'
       jsonStructureExamples.push(pilganExample)
     }
-    
+
     if (config.value.isianCount > 0) {
       sections.push(`
 BAGIAN 2 - ISIAN SINGKAT (${config.value.isianCount} soal)
@@ -227,7 +229,7 @@ BAGIAN 2 - ISIAN SINGKAT (${config.value.isianCount} soal)
 - Setiap soal harus memiliki field "tipe": "isian"`)
       jsonStructureExamples.push('{ "tipe": "isian", "no": 1, "pertanyaan": "...", "jawaban_singkat": "...", "penjelasan": "..." }')
     }
-    
+
     if (config.value.uraianCount > 0) {
       sections.push(`
 BAGIAN 3 - URAIAN (${config.value.uraianCount} soal)
@@ -258,6 +260,22 @@ PENTING:
 - Contoh: PG nomor 1-10, Isian nomor 1-5, Uraian nomor 1-5
 - Gunakan Bahasa Indonesia yang baik dan benar, sesuaikan untuk anak tingkat MI
 - Urutkan hasil dalam array: semua soal pilgan dulu, lalu isian, lalu uraian
+- Jika terdapat teks berbahasa Arab (khususnya untuk mapel agama), WAJIB menyertakan harakat/syakal/baris yang lengkap, sesuai, dan benar.
+${config.value.includeWacana ? `
+BAGIAN BACAAN PANJANG / WACANA:
+KARENA OPSI WACANA DIAKTIFKAN, sesuaikan soal dengan menyertakan teks wacana bacaan panjang untuk menjawab beberapa soal sekaligus secara berurutan.
+CARA MEMASUKKAN WACANA KEDALAM JSON:
+1. JANGAN PERNAH membuat object JSON terpisah khusus untuk teks wacana.
+2. Tuliskan teks wacana bacaan SELURUHNYA ke dalam string value "pertanyaan" HANYA PADA SOAL PERTAMA.
+3. Berikan kalimat awalan: "Bacalah teks berikut untuk menjawab soal nomor [A] sampai [B]!" diikuti karakter enter literal string "\\n\\n" lalu teks wacananya keseluruhan, dan diikuti "\\n\\n" lagi, baru kemudian masukkan pertanyaan soal sebenarnya.
+4. Pada soal-soal berikutnya yang mengacu pada wacana yang sama, Anda TIDAK PERLU lagi memasukkan wacananya.` : ''}
+${config.value.includeGambar ? `
+SOAL BERGAMBAR (ACUAN GAMBAR):
+KARENA OPSI SOAL BERGAMBAR DIAKTIFKAN, buatlah beberapa soal yang membutuhkan gambar sebagai acuan utama pertanyaan.
+CARA MEMASUKKAN GAMBAR:
+1. Sisipkan penanda gambar langsung di dalam teks "pertanyaan" (jangan membuat field JSON baru).
+2. Gunakan format kurung siku seperti ini: [Sisipkan gambar: deskripsi gambar selengkap mungkin]. 
+3. Contoh: "Perhatikan gambar berikut! \\n[Sisipkan gambar: seekor burung elang sedang terbang]\\nApa fungsi dari bagian tubuh yang ditunjuk angka 1?"` : ''}
 
 Format jawaban harus dalam JSON array dengan struktur:
 [
@@ -272,7 +290,7 @@ PENTING: Berikan HANYA JSON array tanpa penjelasan tambahan, tanpa markdown code
 
     for (const modelInfo of geminiModels) {
       if (success) break;
-      
+
       try {
         console.log(`Mencoba model ${modelInfo.label} (${modelInfo.value})...`);
         loadingMessage.value = `Menyusun soal menggunakan ${modelInfo.label}...`;
@@ -280,11 +298,11 @@ PENTING: Berikan HANYA JSON array tanpa penjelasan tambahan, tanpa markdown code
         const result = await model.generateContent(prompt)
         const response = await result.response
         const text = response.text()
-        
+
         const jsonMatch = text.match(/\[[\s\S]*\]/)
         if (jsonMatch) {
           const parsedResults = JSON.parse(jsonMatch[0])
-          
+
           // Sortir: pilgan dulu, lalu isian, lalu uraian
           const sorted = parsedResults.sort((a, b) => {
             const typeOrder = { pilgan: 1, isian: 2, uraian: 3 }
@@ -293,7 +311,7 @@ PENTING: Berikan HANYA JSON array tanpa penjelasan tambahan, tanpa markdown code
             }
             return a.no - b.no
           })
-          
+
           results.value = sorted
           config.value.model = modelInfo.value;
           saveToHistory(sorted)
@@ -336,10 +354,12 @@ const saveToHistory = (data) => {
       isianCount: config.value.isianCount,
       uraianCount: config.value.uraianCount,
       model: config.value.model,
+      includeWacana: config.value.includeWacana,
+      includeGambar: config.value.includeGambar,
       results: data,
       count: totalQuestions.value
     }
-    
+
     const updatedHistory = [newEntry, ...history].slice(0, 10)
     localStorage.setItem('quiz_history', JSON.stringify(updatedHistory))
   } catch (e) {
@@ -360,21 +380,21 @@ const downloadAsDocx = async () => {
     let templateName = '/template1.docx'
     const examNameLower = config.value.examName.toLowerCase()
     const customExamNameLower = config.value.examNameCustom.toLowerCase()
-    
+
     // Support either exact 'Ujian Madrasah' or 'ujian amadrasah' as typed by the user or manual custom name
-    if (examNameLower === 'ujian madrasah' || examNameLower === 'ujian amadrasah' || 
-       (config.value.examName === 'Input Manual' && (customExamNameLower === 'ujian madrasah' || customExamNameLower === 'ujian amadrasah'))) {
+    if (examNameLower === 'ujian madrasah' || examNameLower === 'ujian amadrasah' ||
+      (config.value.examName === 'Input Manual' && (customExamNameLower === 'ujian madrasah' || customExamNameLower === 'ujian amadrasah'))) {
       templateName = '/template-um.docx'
     }
 
     const response = await fetch(templateName)
     if (!response.ok) {
-        throw new Error(`Template file "public${templateName}" tidak ditemukan. Harap pastikan file tersebut sudah ada di folder public.`)
+      throw new Error(`Template file "public${templateName}" tidak ditemukan. Harap pastikan file tersebut sudah ada di folder public.`)
     }
     const content = await response.arrayBuffer()
 
     const zip = new PizZip(content)
-    
+
     const doc = new Docxtemplater(zip, {
       paragraphLoop: true,
       linebreaks: true,
@@ -385,8 +405,8 @@ const downloadAsDocx = async () => {
       kunci: q.tipe === 'pilgan' ? q.kunci : (q.jawaban_singkat || q.jawaban_referensi || ''),
       options: q.pilihan ? q.pilihan.map((opt, idx) => {
         // Bersihkan segala jenis label di awal: "a. ", "1. ", "a) ", "a- ", dll.
-        const cleanText = typeof opt === 'string' 
-          ? opt.trim().replace(/^[a-z0-9][\.\)\-\s]+\s*/i, '') 
+        const cleanText = typeof opt === 'string'
+          ? opt.trim().replace(/^[a-z0-9][\.\)\-\s]+\s*/i, '')
           : opt;
         return {
           huruf: String.fromCharCode(97 + idx), // a, b, c, d
@@ -420,7 +440,7 @@ const downloadAsDocx = async () => {
       type: "blob",
       mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     })
-    
+
     saveAs(out, `Soal_${config.value.subject}_Kelas_${config.value.grade}_MI.docx`)
   } catch (error) {
     console.error(error)
@@ -443,10 +463,10 @@ const getTypeBadge = (question) => {
 // Helper untuk mendapatkan section header
 const getSectionHeader = (index) => {
   if (!results.value || index === 0) return null
-  
+
   const currentType = results.value[index].tipe
   const prevType = results.value[index - 1].tipe
-  
+
   if (currentType !== prevType) {
     if (currentType === 'isian') {
       return 'B. ISIAN SINGKAT'
@@ -476,65 +496,70 @@ const getFirstSectionHeader = () => {
         <div class="glass p-6 rounded-3xl border border-slate-300 dark:border-white/10 space-y-6">
           <!-- Tab Switcher -->
           <div class="flex p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-white/10">
-            <button 
-              @click="activeTab = 'manual'"
+            <button @click="activeTab = 'manual'"
               :class="activeTab === 'manual' ? 'bg-white dark:bg-white/10 shadow-sm text-indigo-600 dark:text-indigo-400 font-bold' : 'text-slate-500 dark:text-gray-400 hover:text-slate-700 dark:hover:text-gray-200'"
-              class="flex-1 py-2 px-4 rounded-xl text-xs transition-all flex items-center justify-center gap-2"
-            >
+              class="flex-1 py-2 px-4 rounded-xl text-xs transition-all flex items-center justify-center gap-2">
               <Plus :size="14" />
               Input Manual
             </button>
-            <button 
-              @click="activeTab = 'kisi'"
+            <button @click="activeTab = 'kisi'"
               :class="activeTab === 'kisi' ? 'bg-white dark:bg-white/10 shadow-sm text-indigo-600 dark:text-indigo-400 font-bold' : 'text-slate-500 dark:text-gray-400 hover:text-slate-700 dark:hover:text-gray-200'"
-              class="flex-1 py-2 px-4 rounded-xl text-xs transition-all flex items-center justify-center gap-2"
-            >
+              class="flex-1 py-2 px-4 rounded-xl text-xs transition-all flex items-center justify-center gap-2">
               <History :size="14" />
               Dari Kisi-kisi
             </button>
           </div>
 
           <div v-if="activeTab === 'kisi'" class="space-y-4">
-            <div class="flex items-center gap-2 text-indigo-600 dark:text-indigo-400 font-bold text-[10px] uppercase tracking-widest px-1">
+            <div
+              class="flex items-center gap-2 text-indigo-600 dark:text-indigo-400 font-bold text-[10px] uppercase tracking-widest px-1">
               <FileSpreadsheet :size="14" />
               Pilih Riwayat Kisi-kisi
             </div>
-            
-            <div v-if="kisiHistory.length === 0" class="p-4 bg-amber-500/10 border border-amber-500/20 rounded-xl flex items-start gap-3">
+
+            <div v-if="kisiHistory.length === 0"
+              class="p-4 bg-amber-500/10 border border-amber-500/20 rounded-xl flex items-start gap-3">
               <Info :size="16" class="text-amber-500 shrink-0 mt-0.5" />
-              <p class="text-xs text-amber-600 dark:text-amber-400 leading-relaxed font-medium">Belum ada riwayat kisi-kisi. Silakan buat kisi-kisi terlebih dahulu.</p>
+              <p class="text-xs text-amber-600 dark:text-amber-400 leading-relaxed font-medium">Belum ada riwayat
+                kisi-kisi. Silakan buat kisi-kisi terlebih dahulu.</p>
             </div>
-            
+
             <div v-else class="space-y-2 max-h-[220px] overflow-y-auto pr-2 custom-scrollbar">
-              <button 
-                v-for="(history, index) in kisiHistory" 
-                :key="history.id"
-                @click="selectKisi(index)"
+              <button v-for="(history, index) in kisiHistory" :key="history.id" @click="selectKisi(index)"
                 :class="selectedKisiIndex === index ? 'border-indigo-500 bg-indigo-500/5 ring-1 ring-indigo-500' : 'border-slate-300 dark:border-white/10 hover:border-indigo-500/50 hover:bg-slate-100 dark:hover:bg-white/5'"
-                class="w-full text-left p-4 rounded-xl border transition-all"
-              >
+                class="w-full text-left p-4 rounded-xl border transition-all">
                 <div class="flex justify-between items-start mb-2">
                   <span class="text-sm font-bold text-slate-900 dark:text-white">{{ history.subject }}</span>
-                  <span class="text-[10px] text-slate-400 dark:text-gray-500 font-medium">{{ new Date(history.date).toLocaleDateString('id-ID') }}</span>
+                  <span class="text-[10px] text-slate-400 dark:text-gray-500 font-medium">{{ new
+                    Date(history.date).toLocaleDateString('id-ID') }}</span>
                 </div>
                 <div class="flex flex-wrap gap-2">
-                  <span class="text-[10px] px-1.5 py-0.5 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 rounded-md font-bold uppercase">{{ history.curriculum }}</span>
-                  <span class="text-[10px] px-1.5 py-0.5 bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-gray-400 rounded-md font-bold">Kelas {{ history.grade }}</span>
-                  <span class="text-[10px] px-1.5 py-0.5 bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-gray-400 rounded-md font-bold">{{ history.count }} soal</span>
+                  <span
+                    class="text-[10px] px-1.5 py-0.5 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 rounded-md font-bold uppercase">{{
+                      history.curriculum }}</span>
+                  <span
+                    class="text-[10px] px-1.5 py-0.5 bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-gray-400 rounded-md font-bold">Kelas
+                    {{ history.grade }}</span>
+                  <span
+                    class="text-[10px] px-1.5 py-0.5 bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-gray-400 rounded-md font-bold">{{
+                      history.count }} soal</span>
                 </div>
               </button>
             </div>
 
             <!-- Kisi-kisi Data Summary (Optional Info) -->
-            <div v-if="selectedKisiIndex !== -1" class="p-4 bg-indigo-500/5 border border-indigo-500/20 rounded-2xl space-y-3 animate-in fade-in slide-in-from-top-2">
-              <div class="flex items-center gap-2 text-indigo-600 dark:text-indigo-400 font-bold text-[10px] uppercase tracking-widest">
+            <div v-if="selectedKisiIndex !== -1"
+              class="p-4 bg-indigo-500/5 border border-indigo-500/20 rounded-2xl space-y-3 animate-in fade-in slide-in-from-top-2">
+              <div
+                class="flex items-center gap-2 text-indigo-600 dark:text-indigo-400 font-bold text-[10px] uppercase tracking-widest">
                 <Check :size="14" />
                 Data Terdeteksi
               </div>
               <div class="grid grid-cols-2 gap-4">
                 <div class="space-y-1">
                   <p class="text-[10px] text-slate-400 uppercase font-bold">Materi</p>
-                  <p class="text-xs text-slate-700 dark:text-gray-300 font-medium">{{ config.topics.length }} materi pokok</p>
+                  <p class="text-xs text-slate-700 dark:text-gray-300 font-medium">{{ config.topics.length }} materi
+                    pokok</p>
                 </div>
                 <div class="space-y-1">
                   <p class="text-[10px] text-slate-400 uppercase font-bold">Komposisi Soal</p>
@@ -543,227 +568,254 @@ const getFirstSectionHeader = () => {
                   </p>
                 </div>
               </div>
-              <!-- Still allow picking pilgan options even in kisi mode -->
-              <div v-if="config.pilganCount > 0" class="pt-2 border-t border-indigo-500/10">
-                <label class="text-[10px] font-bold text-slate-400 dark:text-gray-500 uppercase tracking-tight block mb-2">Jumlah Opsi PG</label>
-                <SearchableSelect 
-                  v-model="config.pilganOptions" 
-                  :options="[
+              <!-- Options specifically for generator from Kisi-kisi -->
+              <div class="pt-2 border-t border-indigo-500/10 space-y-3">
+                <div v-if="config.pilganCount > 0">
+                  <label
+                    class="text-[10px] font-bold text-slate-400 dark:text-gray-500 uppercase tracking-tight block mb-2">Jumlah
+                    Opsi PG</label>
+                  <SearchableSelect v-model="config.pilganOptions" :options="[
                     { value: 3, label: '3 Opsi (A, B, C)' },
                     { value: 4, label: '4 Opsi (A, B, C, D)' }
-                  ]" 
-                  placeholder="Opsi..."
-                />
+                  ]" placeholder="Opsi..." />
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div
+                    class="flex items-center gap-2 p-2.5 bg-white dark:bg-white/5 border border-indigo-200 dark:border-white/10 rounded-xl transition-all hover:bg-indigo-50 dark:hover:bg-white/10">
+                    <input type="checkbox" id="wacanaToggleKisi" v-model="config.includeWacana"
+                      class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 bg-white dark:bg-slate-800 border-indigo-300 dark:border-indigo-500/30 cursor-pointer" />
+                    <label for="wacanaToggleKisi" class="flex items-center gap-0.5 cursor-pointer select-none flex-grow">
+                      <span class="text-[10px] font-bold text-slate-700 dark:text-indigo-200">Soal Wacana</span>
+                      <InputInfo title="Teks Wacana"
+                        content="Aktifkan untuk menyertakan teks bacaan/paragraf panjang yang menjadi acuan untuk beberapa butir soal sekaligus." />
+                    </label>
+                  </div>
+
+                  <div
+                    class="flex items-center gap-2 p-2.5 bg-white dark:bg-white/5 border border-teal-200 dark:border-white/10 rounded-xl transition-all hover:bg-teal-50 dark:hover:bg-white/10">
+                    <input type="checkbox" id="gambarToggleKisi" v-model="config.includeGambar"
+                      class="w-4 h-4 rounded text-teal-600 focus:ring-teal-500 bg-white dark:bg-slate-800 border-teal-300 dark:border-teal-500/30 cursor-pointer" />
+                    <label for="gambarToggleKisi" class="flex items-center gap-0.5 cursor-pointer select-none flex-grow">
+                      <span class="text-[10px] font-bold text-slate-700 dark:text-teal-200">Bergambar</span>
+                      <InputInfo title="Acuan Visual"
+                        content="AI akan menyertakan instruksi penempatan gambar [Sisipkan gambar: ...] yang relevan dengan pertanyaan secara otomatis." />
+                    </label>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
 
           <!-- Manual Configuration -->
           <div v-else class="space-y-6">
+            <!-- Wacana & Gambar Toggles -->
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div class="space-y-2">
-                <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
-                  Kurikulum
-                  <InputInfo title="Kurikulum" content="Pilih kurikulum yang digunakan di sekolah Anda (Merdeka atau K13) untuk menyesuaikan format soal." />
-                </label>
-                <SearchableSelect 
-                  v-model="config.curriculum" 
-                  :options="curricula" 
-                  placeholder="Pilih kurikulum..."
-                />
-              </div>
 
-              <div class="space-y-2">
-                <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
-                  Nama Ujian
-                  <InputInfo title="Nama Ujian" content="Jenis asesmen atau ujian yang sedang dilaksanakan (misal: PAS, PAT, atau Sumatif Akhir)." />
-                </label>
-                <SearchableSelect 
-                  v-model="config.examName" 
-                  :options="examTypes" 
-                  placeholder="Pilih nama ujian..."
-                />
-                <div v-if="config.examName === 'Input Manual'" class="mt-2">
-                  <input v-model="config.examNameCustom" type="text" placeholder="Ketik nama ujian..."
-                    class="w-full bg-slate-200 dark:bg-slate-900 border border-slate-300 dark:border-white/5 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all" />
+              <div class="grid grid-cols-1 gap-6">
+                <div class="space-y-2">
+                  <label
+                    class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
+                    Kurikulum
+                    <InputInfo title="Kurikulum"
+                      content="Pilih kurikulum yang digunakan di sekolah Anda (Merdeka atau K13) untuk menyesuaikan format soal." />
+                  </label>
+                  <SearchableSelect v-model="config.curriculum" :options="curricula" placeholder="Pilih kurikulum..." />
+                </div>
+
+                <div class="space-y-2">
+                  <label
+                    class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
+                    Nama Ujian
+                    <InputInfo title="Nama Ujian"
+                      content="Jenis asesmen atau ujian yang sedang dilaksanakan (misal: PAS, PAT, atau Sumatif Akhir)." />
+                  </label>
+                  <SearchableSelect v-model="config.examName" :options="examTypes" placeholder="Pilih nama ujian..." />
+                  <div v-if="config.examName === 'Input Manual'" class="mt-2">
+                    <input v-model="config.examNameCustom" type="text" placeholder="Ketik nama ujian..."
+                      class="w-full bg-slate-200 dark:bg-slate-900 border border-slate-300 dark:border-white/5 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all" />
+                  </div>
+                </div>
+
+                <div class="space-y-2">
+                  <label
+                    class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
+                    Mata Pelajaran
+                    <InputInfo title="Mata Pelajaran"
+                      content="Pilih atau ketik mata pelajaran yang ingin dibuatkan soalnya." />
+                  </label>
+                  <SearchableSelect v-model="config.subject" :options="subjects"
+                    placeholder="Cari atau pilih mata pelajaran..." />
+                </div>
+
+                <div class="space-y-2">
+                  <label
+                    class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
+                    Kelas (MI)
+                    <InputInfo title="Kelas"
+                      content="Tingkat kelas Madrasah Ibtida'iyah (1-6) untuk menyesuaikan tingkat kesulitan bahasa AI." />
+                  </label>
+                  <SearchableSelect v-model="config.grade" :options="grades" placeholder="Pilih kelas..." />
                 </div>
               </div>
-              
-              <div class="space-y-2">
-                <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
-                  Mata Pelajaran
-                  <InputInfo title="Mata Pelajaran" content="Pilih atau ketik mata pelajaran yang ingin dibuatkan soalnya." />
-                </label>
-                <SearchableSelect 
-                  v-model="config.subject" 
-                  :options="subjects" 
-                  placeholder="Cari atau pilih mata pelajaran..."
-                />
-              </div>
 
-              <div class="space-y-2">
-                <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
-                  Kelas (MI)
-                  <InputInfo title="Kelas" content="Tingkat kelas Madrasah Ibtida'iyah (1-6) untuk menyesuaikan tingkat kesulitan bahasa AI." />
-                </label>
-                <SearchableSelect 
-                  v-model="config.grade" 
-                  :options="grades" 
-                  placeholder="Pilih kelas..."
-                />
-              </div>
-            </div>
+              <!-- Topics Dynamic Input -->
+              <div
+                class="space-y-4 p-4 bg-slate-100 dark:bg-slate-900/50 rounded-2xl border border-slate-300 dark:border-white/5">
+                <div class="flex items-center justify-between mb-1">
+                  <label
+                    class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
+                    Daftar Materi Pokok
+                    <InputInfo title="Materi Semester"
+                      content="Masukkan poin-poin materi atau topik yang sudah diajarkan. Semakin spesifik materi, semakin akurat soal yang dihasilkan AI." />
+                  </label>
+                </div>
 
-            <!-- Topics Dynamic Input -->
-            <div class="space-y-4 p-4 bg-slate-100 dark:bg-slate-900/50 rounded-2xl border border-slate-300 dark:border-white/5">
-              <div class="flex items-center justify-between mb-1">
-                <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
-                  Daftar Materi Pokok
-                  <InputInfo title="Materi Semester" content="Masukkan poin-poin materi atau topik yang sudah diajarkan. Semakin spesifik materi, semakin akurat soal yang dihasilkan AI." />
-                </label>
-              </div>
+                <div class="flex flex-wrap gap-2.5 items-center">
+                  <div v-for="(topic, index) in config.topics" :key="index"
+                    class="flex-grow flex items-center gap-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 px-4 py-2 rounded-xl focus-within:ring-2 focus-within:ring-indigo-500/50 transition-all shadow-sm">
+                    <input v-model="config.topics[index]" type="text" :placeholder="'Materi ' + (index + 1)"
+                      class="flex-grow bg-transparent border-none outline-none text-sm text-slate-900 dark:text-white min-w-[120px]"
+                      :style="{ width: (config.topics[index]?.length || 10) + 'ch' }" />
+                    <button v-if="config.topics.length > 1" @click="removeTopic(index)"
+                      class="text-slate-400 hover:text-red-500 dark:hover:text-red-400 transition-colors shrink-0">
+                      <Trash2 :size="14" />
+                    </button>
+                  </div>
 
-              <div class="flex flex-wrap gap-2.5 items-center">
-                <div v-for="(topic, index) in config.topics" :key="index" 
-                  class="flex-grow flex items-center gap-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 px-4 py-2 rounded-xl focus-within:ring-2 focus-within:ring-indigo-500/50 transition-all shadow-sm"
-                >
-                  <input 
-                    v-model="config.topics[index]"
-                    type="text" 
-                    :placeholder="'Materi ' + (index + 1)"
-                    class="flex-grow bg-transparent border-none outline-none text-sm text-slate-900 dark:text-white min-w-[120px]"
-                    :style="{ width: (config.topics[index]?.length || 10) + 'ch' }"
-                  />
-                  <button 
-                    v-if="config.topics.length > 1"
-                    @click="removeTopic(index)" 
-                    class="text-slate-400 hover:text-red-500 dark:hover:text-red-400 transition-colors shrink-0"
-                  >
-                    <Trash2 :size="14" />
+                  <button @click="addTopic"
+                    class="flex items-center gap-1.5 px-4 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 rounded-xl transition-all shadow-sm text-xs font-bold uppercase tracking-wider">
+                    <Plus :size="16" />
+                    Tambah Materi
                   </button>
                 </div>
-
-                <button 
-                  @click="addTopic" 
-                  class="flex items-center gap-1.5 px-4 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 rounded-xl transition-all shadow-sm text-xs font-bold uppercase tracking-wider"
-                >
-                  <Plus :size="16" />
-                  Tambah Materi
-                </button>
               </div>
+
             </div>
 
-            <div class="space-y-4 p-4 bg-slate-100 dark:bg-slate-900/50 rounded-2xl border border-slate-300 dark:border-white/5">
-              <div class="flex items-center justify-between mb-2">
-                <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
-                  Komposisi Jumlah Soal
-                  <InputInfo title="Jumlah Soal" content="Tentukan berapa banyak soal yang ingin Anda hasilkan untuk setiap kategori (PG, Isian, atau Uraian)." />
-                </label>
-                <span v-if="totalQuestions > 0" class="text-xs font-bold text-indigo-600 dark:text-indigo-400">
-                  Total: {{ totalQuestions }}
-                </span>
-              </div>
-              
-              <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <!-- Pilihan Ganda -->
-                <div class="space-y-2">
-                  <div class="flex items-center justify-between">
-                    <label class="text-xs font-semibold text-purple-600 dark:text-purple-400">Pilihan Ganda</label>
-                    <span class="text-[10px] text-slate-400 dark:text-gray-500">maks. 40 soal</span>
-                  </div>
-                  <div class="flex gap-2">
-                    <input 
-                      v-model.number="config.pilganCount"
-                      type="number" 
-                      min="0"
-                      max="40"
-                      placeholder="0"
-                      class="flex-1 bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none transition-all"
-                    />
-                    <SearchableSelect 
-                      v-model="config.pilganOptions" 
-                      :disabled="!config.pilganCount || config.pilganCount === 0"
-                      :options="[
-                        { value: 3, label: '3 Opsi' },
-                        { value: 4, label: '4 Opsi' }
-                      ]" 
-                      placeholder="Opsi..."
-                      class="flex-1"
-                    />
-                  </div>
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <!-- Fitur Tambahan (1/3 ruang) -->
+              <div class="lg:col-span-1 flex flex-col gap-3">
+                <div
+                  class="flex items-center gap-2.5 p-3 bg-indigo-50 dark:bg-indigo-500/10 rounded-xl border border-indigo-200 dark:border-indigo-500/20 transition-all hover:bg-indigo-100/50 dark:hover:bg-indigo-500/20">
+                  <input type="checkbox" id="wacanaToggle" v-model="config.includeWacana"
+                    class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 bg-white dark:bg-slate-800 border-indigo-300 dark:border-indigo-500/30 cursor-pointer" />
+                  <label for="wacanaToggle" class="flex items-center gap-1.5 cursor-pointer select-none flex-grow">
+                    <span class="text-xs font-bold text-indigo-900 dark:text-indigo-200">Soal Wacana</span>
+                    <span class="text-[9px] font-medium text-indigo-500/60 uppercase tracking-tighter">(Opsional)</span>
+                    <InputInfo title="Teks Wacana"
+                      content="Aktifkan untuk menyertakan teks bacaan/paragraf panjang yang menjadi acuan untuk beberapa butir soal sekaligus." />
+                  </label>
                 </div>
 
-                <!-- Isian Singkat -->
-                <div class="space-y-2">
-                  <div class="flex items-center justify-between">
-                    <label class="text-xs font-semibold text-blue-600 dark:text-blue-400">Isian Singkat</label>
-                    <span class="text-[10px] text-slate-400 dark:text-gray-500">maks. 10 soal</span>
-                  </div>
-                  <input 
-                    v-model.number="config.isianCount"
-                    type="number" 
-                    min="0"
-                    max="10"
-                    placeholder="0"
-                    class="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500/50 outline-none transition-all"
-                  />
-                </div>
-
-                <!-- Uraian -->
-                <div class="space-y-2">
-                  <div class="flex items-center justify-between">
-                    <label class="text-xs font-semibold text-indigo-600 dark:text-indigo-400">Uraian</label>
-                    <span class="text-[10px] text-slate-400 dark:text-gray-500">maks. 10 soal</span>
-                  </div>
-                  <input 
-                    v-model.number="config.uraianCount"
-                    type="number" 
-                    min="0"
-                    max="10"
-                    placeholder="0"
-                    class="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all"
-                  />
+                <div
+                  class="flex items-center gap-2.5 p-3 bg-teal-50 dark:bg-teal-500/10 rounded-xl border border-teal-200 dark:border-teal-500/20 transition-all hover:bg-teal-100/50 dark:hover:bg-teal-500/20">
+                  <input type="checkbox" id="gambarToggle" v-model="config.includeGambar"
+                    class="w-4 h-4 rounded text-teal-600 focus:ring-teal-500 bg-white dark:bg-slate-800 border-teal-300 dark:border-teal-500/30 cursor-pointer" />
+                  <label for="gambarToggle" class="flex items-center gap-1.5 cursor-pointer select-none flex-grow">
+                    <span class="text-xs font-bold text-teal-900 dark:text-teal-200">Soal Bergambar</span>
+                    <span class="text-[9px] font-medium text-teal-400/60 uppercase tracking-tighter">(Opsional)</span>
+                    <InputInfo title="Acuan Visual"
+                      content="AI akan menyertakan instruksi penempatan gambar [Sisipkan gambar: ...] yang relevan dengan pertanyaan secara otomatis." />
+                  </label>
                 </div>
               </div>
+
+              <!-- Jumlah Soal (2/3 ruang) -->
+              <div
+                class="lg:col-span-2 space-y-4 p-4 bg-slate-100 dark:bg-slate-900/50 rounded-2xl border border-slate-300 dark:border-white/5">
+                <div class="flex items-center justify-between mb-2">
+                  <label
+                    class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
+                    Komposisi Jumlah Soal
+                    <InputInfo title="Jumlah Soal"
+                      content="Tentukan berapa banyak soal yang ingin Anda hasilkan untuk setiap kategori (PG, Isian, atau Uraian)." />
+                  </label>
+                  <span v-if="totalQuestions > 0" class="text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                    Total: {{ totalQuestions }}
+                  </span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 sm:gap-6">
+                  <!-- Pilihan Ganda (50%) -->
+                  <div class="md:col-span-2 space-y-2">
+                    <div class="flex items-center justify-between">
+                      <label class="text-xs font-bold text-purple-600 dark:text-purple-400 uppercase tracking-wider">Pilihan Ganda</label>
+                      <span class="text-[10px] font-medium text-slate-400 dark:text-gray-500 uppercase">maks. 40</span>
+                    </div>
+                    <div class="flex gap-2">
+                      <input v-model.number="config.pilganCount" type="number" min="0" max="40" placeholder="0"
+                        class="w-1/3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none transition-all shadow-sm" />
+                      <SearchableSelect v-model="config.pilganOptions"
+                        :disabled="!config.pilganCount || config.pilganCount === 0" :options="[
+                          { value: 3, label: '3 Opsi (A,B,C)' },
+                          { value: 4, label: '4 Opsi (A,B,C,D)' }
+                        ]" placeholder="Opsi..." class="flex-1" />
+                    </div>
+                  </div>
+
+                  <!-- Isian Singkat (25%) -->
+                  <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                      <label class="text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">Isian</label>
+                      <span class="text-[10px] font-medium text-slate-400 dark:text-gray-500 uppercase">maks. 10</span>
+                    </div>
+                    <input v-model.number="config.isianCount" type="number" min="0" max="10" placeholder="0"
+                      class="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500/50 outline-none transition-all shadow-sm" />
+                  </div>
+
+                  <!-- Uraian (25%) -->
+                  <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                      <label class="text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">Uraian</label>
+                      <span class="text-[10px] font-medium text-slate-400 dark:text-gray-500 uppercase">maks. 10</span>
+                    </div>
+                    <input v-model.number="config.uraianCount" type="number" min="0" max="10" placeholder="0"
+                      class="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all shadow-sm" />
+                  </div>
+                </div>
+              </div>
+
             </div>
+
           </div>
 
           <div class="flex gap-3">
-            <button 
-              @click="resetConfig"
-              class="flex-1 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-gray-300 py-4 rounded-2xl font-bold flex items-center justify-center gap-2 transition-all border border-slate-300 dark:border-white/5 text-sm"
-            >
+            <button @click="resetConfig"
+              class="flex-1 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-gray-300 py-4 rounded-2xl font-bold flex items-center justify-center gap-2 transition-all border border-slate-300 dark:border-white/5 text-sm">
               <RotateCcw :size="16" />
               Reset
             </button>
-            <button 
-              @click="generateQuestions"
+            <button @click="generateQuestions"
               :disabled="loading || !config.subject || config.topics.every(t => !t) || !hasValidQuestionCount"
-              class="flex-[2] bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 disabled:opacity-50 text-white py-4 px-6 rounded-2xl font-bold flex items-center justify-center gap-3 transition-all shadow-xl shadow-indigo-600/20 group text-sm sm:text-base"
-            >
+              class="flex-[2] bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 disabled:opacity-50 text-white py-4 px-6 rounded-2xl font-bold flex items-center justify-center gap-3 transition-all shadow-xl shadow-indigo-600/20 group text-sm sm:text-base">
               <Loader2 v-if="loading" class="animate-spin" :size="20" />
               <Sparkles v-else class="group-hover:rotate-12 transition-transform" :size="20" />
               {{ loading ? 'Memproses...' : 'Buat Soal' }}
             </button>
           </div>
-          
+
         </div>
       </div>
 
       <!-- Result Panel -->
       <div class="w-full space-y-6">
-        <div v-if="!results && !loading" class="min-h-[400px] glass rounded-3xl border border-dashed border-slate-300 dark:border-white/10 flex flex-col items-center justify-center p-12 text-center">
+        <div v-if="!results && !loading"
+          class="min-h-[400px] glass rounded-3xl border border-dashed border-slate-300 dark:border-white/10 flex flex-col items-center justify-center p-12 text-center">
           <div class="w-20 h-20 bg-slate-200 dark:bg-white/5 rounded-full flex items-center justify-center mb-6">
             <Sparkles :size="32" class="text-slate-400 dark:text-gray-600" />
           </div>
           <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">Belum ada soal dihasilkan</h3>
-          <p class="text-slate-500 dark:text-gray-500 max-w-sm">Lengkapi data Kurikulum, Mapel, dan Materi di sebelah kiri untuk mulai membuat soal.</p>
+          <p class="text-slate-500 dark:text-gray-500 max-w-sm">Lengkapi data Kurikulum, Mapel, dan Materi di sebelah
+            kiri untuk mulai membuat soal.</p>
         </div>
 
-        <div v-if="loading" class="h-full min-h-[400px] glass rounded-3xl border border-slate-300 dark:border-white/10 flex flex-col items-center justify-center p-12 text-center">
+        <div v-if="loading"
+          class="h-full min-h-[400px] glass rounded-3xl border border-slate-300 dark:border-white/10 flex flex-col items-center justify-center p-12 text-center">
           <div class="relative w-24 h-24 mb-8">
             <div class="absolute inset-0 rounded-full border-4 border-indigo-500/20"></div>
-            <div class="absolute inset-0 rounded-full border-4 border-indigo-500 border-t-transparent animate-spin"></div>
+            <div class="absolute inset-0 rounded-full border-4 border-indigo-500 border-t-transparent animate-spin">
+            </div>
             <div class="absolute inset-4 rounded-full bg-indigo-500/10 flex items-center justify-center">
               <BrainCircuit :size="32" class="text-indigo-400" />
             </div>
@@ -782,12 +834,14 @@ const getFirstSectionHeader = () => {
               </p>
             </div>
             <div class="flex gap-2 w-full sm:w-auto">
-              <button @click="copyToClipboard" class="flex-1 sm:flex-initial flex items-center justify-center gap-2 p-3 glass rounded-xl text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white transition-colors relative">
+              <button @click="copyToClipboard"
+                class="flex-1 sm:flex-initial flex items-center justify-center gap-2 p-3 glass rounded-xl text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white transition-colors relative">
                 <Copy v-if="!copied" :size="20" />
                 <Check v-else :size="20" class="text-green-400" />
                 <span class="sm:hidden text-xs font-bold">Salin JSON</span>
               </button>
-              <button @click="downloadAsDocx" class="flex-1 sm:flex-initial flex items-center justify-center gap-2 p-3 glass rounded-xl text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white transition-colors">
+              <button @click="downloadAsDocx"
+                class="flex-1 sm:flex-initial flex items-center justify-center gap-2 p-3 glass rounded-xl text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white transition-colors">
                 <Download :size="20" />
                 <span class="sm:hidden text-xs font-bold">Unduh DOCX</span>
               </button>
@@ -796,31 +850,21 @@ const getFirstSectionHeader = () => {
 
           <!-- Pagination Controls Top -->
           <div v-if="totalPages > 1" class="flex items-center justify-center gap-2 px-4">
-            <button 
-              @click="goToPage(currentPage - 1)"
-              :disabled="currentPage === 1"
-              class="p-2 glass rounded-xl border border-slate-300 dark:border-white/5 disabled:opacity-30 hover:border-indigo-500/50 transition-colors"
-            >
+            <button @click="goToPage(currentPage - 1)" :disabled="currentPage === 1"
+              class="p-2 glass rounded-xl border border-slate-300 dark:border-white/5 disabled:opacity-30 hover:border-indigo-500/50 transition-colors">
               <ChevronLeft :size="20" class="text-slate-600 dark:text-gray-400" />
             </button>
-            
+
             <div class="flex gap-1">
-              <button
-                v-for="page in totalPages"
-                :key="page"
-                @click="goToPage(page)"
+              <button v-for="page in totalPages" :key="page" @click="goToPage(page)"
                 :class="currentPage === page ? 'bg-indigo-600 text-white' : 'glass text-slate-600 dark:text-gray-400 hover:border-indigo-500/50'"
-                class="w-10 h-10 rounded-xl border border-slate-300 dark:border-white/5 font-semibold text-sm transition-all"
-              >
+                class="w-10 h-10 rounded-xl border border-slate-300 dark:border-white/5 font-semibold text-sm transition-all">
                 {{ page }}
               </button>
             </div>
-            
-            <button 
-              @click="goToPage(currentPage + 1)"
-              :disabled="currentPage === totalPages"
-              class="p-2 glass rounded-xl border border-slate-300 dark:border-white/5 disabled:opacity-30 hover:border-indigo-500/50 transition-colors"
-            >
+
+            <button @click="goToPage(currentPage + 1)" :disabled="currentPage === totalPages"
+              class="p-2 glass rounded-xl border border-slate-300 dark:border-white/5 disabled:opacity-30 hover:border-indigo-500/50 transition-colors">
               <ChevronRight :size="20" class="text-slate-600 dark:text-gray-400" />
             </button>
           </div>
@@ -835,33 +879,36 @@ const getFirstSectionHeader = () => {
             <div v-for="(q, index) in paginatedResults" :key="'q-' + q.tipe + '-' + q.no">
               <!-- Section Headers ketika ganti tipe -->
               <div v-if="getSectionHeader((currentPage - 1) * itemsPerPage + index)" class="px-4 mt-8 mb-4">
-                <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-2">{{ getSectionHeader((currentPage - 1) * itemsPerPage + index) }}</h3>
+                <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-2">{{ getSectionHeader((currentPage - 1)
+                  * itemsPerPage + index) }}</h3>
                 <div class="h-1 w-20 bg-gradient-to-r from-indigo-600 to-violet-600 rounded-full"></div>
               </div>
 
-              <div class="glass p-6 rounded-3xl border border-slate-300 dark:border-white/10 hover:border-indigo-500/50 dark:hover:border-white/20 transition-all">
+              <div
+                class="glass p-6 rounded-3xl border border-slate-300 dark:border-white/10 hover:border-indigo-500/50 dark:hover:border-white/20 transition-all">
                 <div class="flex gap-4">
                   <div class="flex flex-col items-center gap-2 flex-shrink-0">
-                    <span class="w-10 h-10 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 rounded-xl flex items-center justify-center font-bold text-base">
+                    <span
+                      class="w-10 h-10 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 rounded-xl flex items-center justify-center font-bold text-base">
                       {{ q.no }}
                     </span>
-                    <span :class="getTypeBadge(q).class" class="text-[10px] font-bold px-2 py-1 rounded-md uppercase border">
+                    <span :class="getTypeBadge(q).class"
+                      class="text-[10px] font-bold px-2 py-1 rounded-md uppercase border">
                       {{ getTypeBadge(q).text }}
                     </span>
                   </div>
-                  
+
                   <div class="space-y-4 flex-1 min-w-0">
-                    <p class="text-slate-900 dark:text-white text-base sm:text-lg font-medium leading-relaxed">{{ q.pertanyaan }}</p>
-                    
+                    <p
+                      class="whitespace-pre-line text-slate-900 dark:text-white text-base sm:text-lg font-medium leading-relaxed">
+                      {{ q.pertanyaan }}</p>
+
                     <!-- Pilihan Ganda -->
                     <div v-if="q.pilihan" class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      <div 
-                        v-for="(opt, idx) in q.pilihan" 
-                        :key="idx"
+                      <div v-for="(opt, idx) in q.pilihan" :key="idx"
                         :class="String.fromCharCode(97 + idx) === q.kunci ? 'bg-green-500/10 border-green-500/30 text-green-600 dark:text-green-300' : 'bg-slate-100 dark:bg-white/5 border-slate-300 dark:border-white/5 text-slate-600 dark:text-gray-400'"
-                        class="p-4 rounded-2xl border text-sm transition-colors"
-                      >
-                        <span class="font-bold mr-2">{{ String.fromCharCode(97 + idx) }}.</span> 
+                        class="p-4 rounded-2xl border text-sm transition-colors">
+                        <span class="font-bold mr-2">{{ String.fromCharCode(97 + idx) }}.</span>
                         {{ typeof opt === 'string' ? opt.replace(/^[a-z]\.\s*/i, '') : opt }}
                       </div>
                     </div>
@@ -873,12 +920,15 @@ const getFirstSectionHeader = () => {
                     </div>
 
                     <!-- Uraian -->
-                    <div v-if="q.jawaban_referensi" class="p-4 bg-indigo-500/10 border border-indigo-500/30 rounded-2xl">
-                      <p class="text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase mb-2">Jawaban Referensi:</p>
+                    <div v-if="q.jawaban_referensi"
+                      class="p-4 bg-indigo-500/10 border border-indigo-500/30 rounded-2xl">
+                      <p class="text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase mb-2">Jawaban
+                        Referensi:</p>
                       <p class="text-sm text-slate-700 dark:text-gray-300 leading-relaxed">{{ q.jawaban_referensi }}</p>
                     </div>
 
-                    <div v-if="q.penjelasan" class="p-4 bg-slate-200 dark:bg-slate-900 rounded-2xl border border-slate-300 dark:border-white/5">
+                    <div v-if="q.penjelasan"
+                      class="p-4 bg-slate-200 dark:bg-slate-900 rounded-2xl border border-slate-300 dark:border-white/5">
                       <p class="text-xs font-bold text-slate-500 dark:text-gray-500 uppercase mb-2">Penjelasan:</p>
                       <p class="text-xs text-slate-500 dark:text-gray-400 italic leading-relaxed">{{ q.penjelasan }}</p>
                     </div>
@@ -890,23 +940,17 @@ const getFirstSectionHeader = () => {
 
           <!-- Pagination Controls Bottom -->
           <div v-if="totalPages > 1" class="flex items-center justify-center gap-2 px-4 pt-4">
-            <button 
-              @click="goToPage(currentPage - 1)"
-              :disabled="currentPage === 1"
-              class="p-2 glass rounded-xl border border-slate-300 dark:border-white/5 disabled:opacity-30 hover:border-indigo-500/50 transition-colors"
-            >
+            <button @click="goToPage(currentPage - 1)" :disabled="currentPage === 1"
+              class="p-2 glass rounded-xl border border-slate-300 dark:border-white/5 disabled:opacity-30 hover:border-indigo-500/50 transition-colors">
               <ChevronLeft :size="20" class="text-slate-600 dark:text-gray-400" />
             </button>
-            
+
             <span class="text-sm text-slate-600 dark:text-gray-400 font-medium px-4">
               Halaman {{ currentPage }} dari {{ totalPages }}
             </span>
-            
-            <button 
-              @click="goToPage(currentPage + 1)"
-              :disabled="currentPage === totalPages"
-              class="p-2 glass rounded-xl border border-slate-300 dark:border-white/5 disabled:opacity-30 hover:border-indigo-500/50 transition-colors"
-            >
+
+            <button @click="goToPage(currentPage + 1)" :disabled="currentPage === totalPages"
+              class="p-2 glass rounded-xl border border-slate-300 dark:border-white/5 disabled:opacity-30 hover:border-indigo-500/50 transition-colors">
               <ChevronRight :size="20" class="text-slate-600 dark:text-gray-400" />
             </button>
           </div>
