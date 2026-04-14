@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, onBeforeRouteLeave } from 'vue-router'
 import { Sparkles, Loader2, Copy, Check, Download, BrainCircuit, Plus, Trash2, ChevronLeft, ChevronRight, History, FileSpreadsheet, Info, RotateCcw } from 'lucide-vue-next'
 import { GoogleGenerativeAI } from '@google/generative-ai'
 import PizZip from 'pizzip'
@@ -8,10 +8,12 @@ import Docxtemplater from 'docxtemplater'
 import { saveAs } from 'file-saver'
 import SearchableSelect from '../components/SearchableSelect.vue'
 import ApiKeyModal from '../components/ApiKeyModal.vue'
+import ConfirmModal from '../components/ConfirmModal.vue'
 import InputInfo from '../components/InputInfo.vue'
 import { useCommonData } from '../composables/useCommonData'
 
 const route = useRoute()
+const confirmModal = ref(null)
 
 const activeTab = ref('manual') // 'manual' or 'kisi'
 const kisiHistory = ref([])
@@ -485,6 +487,33 @@ const getFirstSectionHeader = () => {
   if (firstType === 'uraian') return 'C. URAIAN'
   return null
 }
+
+onBeforeRouteLeave(async (to, from, next) => {
+  const c = config.value;
+  const isConfigModified = !!c.curriculum || 
+         !!c.examName || 
+         !!c.examNameCustom || 
+         !!c.subject || 
+         !!c.grade || 
+         c.topics.some(t => t.trim() !== '') || 
+         (c.pilganCount !== null && c.pilganCount > 0) || 
+         (c.isianCount !== null && c.isianCount > 0) || 
+         (c.uraianCount !== null && c.uraianCount > 0);
+         
+  if (isConfigModified) {
+    const answer = await confirmModal.value.show(
+      'Konfirmasi Navigasi',
+      'Data yang diisi di konfigurasi tidak tersimpan dan akan ke default. Yakin ingin pindah halaman?'
+    );
+    if (answer) {
+      next();
+    } else {
+      next(false);
+    }
+  } else {
+    next();
+  }
+});
 </script>
 
 <template>
@@ -575,8 +604,8 @@ const getFirstSectionHeader = () => {
                     class="text-[10px] font-bold text-slate-400 dark:text-gray-500 uppercase tracking-tight block mb-2">Jumlah
                     Opsi PG</label>
                   <SearchableSelect v-model="config.pilganOptions" :options="[
-                    { value: 3, label: '3 Opsi (A, B, C)' },
-                    { value: 4, label: '4 Opsi (A, B, C, D)' }
+                    { value: 3, label: '3 Opsi (a,b,c)' },
+                    { value: 4, label: '4 Opsi (a,b,c,d)' }
                   ]" placeholder="Opsi..." />
                 </div>
 
@@ -609,8 +638,8 @@ const getFirstSectionHeader = () => {
 
           <!-- Manual Configuration -->
           <div v-else class="space-y-6">
-            <!-- Wacana & Gambar Toggles -->
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- drop down -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
               <div class="grid grid-cols-1 gap-6">
                 <div class="space-y-2">
@@ -661,7 +690,7 @@ const getFirstSectionHeader = () => {
 
               <!-- Topics Dynamic Input -->
               <div
-                class="space-y-4 p-4 bg-slate-100 dark:bg-slate-900/50 rounded-2xl border border-slate-300 dark:border-white/5">
+                class="lg:col-span-2 space-y-4 p-4 bg-slate-100 dark:bg-slate-900/50 rounded-2xl border border-slate-300 dark:border-white/5">
                 <div class="flex items-center justify-between mb-1">
                   <label
                     class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
@@ -673,12 +702,16 @@ const getFirstSectionHeader = () => {
 
                 <div class="flex flex-wrap gap-2.5 items-center">
                   <div v-for="(topic, index) in config.topics" :key="index"
-                    class="flex-grow flex items-center gap-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 px-4 py-2 rounded-xl focus-within:ring-2 focus-within:ring-indigo-500/50 transition-all shadow-sm">
-                    <input v-model="config.topics[index]" type="text" :placeholder="'Materi ' + (index + 1)"
-                      class="flex-grow bg-transparent border-none outline-none text-sm text-slate-900 dark:text-white min-w-[120px]"
-                      :style="{ width: (config.topics[index]?.length || 10) + 'ch' }" />
+                    class="flex-grow flex items-start gap-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 px-4 py-2.5 rounded-xl focus-within:ring-2 focus-within:ring-indigo-500/50 transition-all shadow-sm min-w-0">
+                    <textarea v-model="config.topics[index]" :placeholder="'Materi ' + (index + 1)"
+                      class="flex-grow bg-transparent border-none outline-none text-sm text-slate-900 dark:text-white min-w-0 resize-none overflow-hidden"
+                      rows="1"
+                      @input="(e) => { e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 'px' }"
+                      @vue:mounted="(vnode) => { if(vnode.el) { vnode.el.style.height = 'auto'; vnode.el.style.height = vnode.el.scrollHeight + 'px'; } }"
+                      @vue:updated="(vnode) => { if(vnode.el) { vnode.el.style.height = 'auto'; vnode.el.style.height = vnode.el.scrollHeight + 'px'; } }"
+                    ></textarea>
                     <button v-if="config.topics.length > 1" @click="removeTopic(index)"
-                      class="text-slate-400 hover:text-red-500 dark:hover:text-red-400 transition-colors shrink-0">
+                      class="text-slate-400 hover:text-red-500 dark:hover:text-red-400 transition-colors shrink-0 mt-0.5">
                       <Trash2 :size="14" />
                     </button>
                   </div>
@@ -748,8 +781,8 @@ const getFirstSectionHeader = () => {
                         class="w-1/3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none transition-all shadow-sm" />
                       <SearchableSelect v-model="config.pilganOptions"
                         :disabled="!config.pilganCount || config.pilganCount === 0" :options="[
-                          { value: 3, label: '3 Opsi (A,B,C)' },
-                          { value: 4, label: '4 Opsi (A,B,C,D)' }
+                          { value: 3, label: '3 Opsi (a,b,c)' },
+                          { value: 4, label: '4 Opsi (a,b,c,d)' }
                         ]" placeholder="Opsi..." class="flex-1" />
                     </div>
                   </div>
@@ -784,7 +817,7 @@ const getFirstSectionHeader = () => {
             <button @click="resetConfig"
               class="flex-1 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-gray-300 py-4 rounded-2xl font-bold flex items-center justify-center gap-2 transition-all border border-slate-300 dark:border-white/5 text-sm">
               <RotateCcw :size="16" />
-              Reset
+              <span class="hidden md:inline">Reset</span>
             </button>
             <button @click="generateQuestions"
               :disabled="loading || !config.subject || config.topics.every(t => !t) || !hasValidQuestionCount"
@@ -958,5 +991,6 @@ const getFirstSectionHeader = () => {
       </div>
     </div>
     <ApiKeyModal :show="showApiKeyModal" @close="showApiKeyModal = false" />
+    <ConfirmModal ref="confirmModal" />
   </div>
 </template>

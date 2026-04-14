@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted, computed, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, onBeforeRouteLeave } from 'vue-router'
 import { 
   Sparkles, 
   Loader2, 
@@ -18,6 +18,7 @@ import {
 import { GoogleGenerativeAI } from '@google/generative-ai'
 import SearchableSelect from '../components/SearchableSelect.vue'
 import ApiKeyModal from '../components/ApiKeyModal.vue'
+import ConfirmModal from '../components/ConfirmModal.vue'
 import InputInfo from '../components/InputInfo.vue'
 import { useCommonData } from '../composables/useCommonData'
 import PizZip from 'pizzip'
@@ -25,6 +26,7 @@ import Docxtemplater from 'docxtemplater'
 import { saveAs } from 'file-saver'
 
 const route = useRoute()
+const confirmModal = ref(null)
 const activeTab = ref('manual') // 'manual' or 'auto'
 const loading = ref(false)
 const loadingMessage = ref('')
@@ -379,6 +381,33 @@ const formatDate = (dateString) => {
     minute: '2-digit'
   })
 }
+
+onBeforeRouteLeave(async (to, from, next) => {
+  const c = config.value;
+  const isConfigModified = !!c.curriculum || 
+         !!c.examName || 
+         !!c.examNameCustom || 
+         !!c.subject || 
+         !!c.grade || 
+         c.topics.some(t => t.trim() !== '') || 
+         (c.mcqCount !== null && c.mcqCount > 0) || 
+         (c.fillCount !== null && c.fillCount > 0) || 
+         (c.essayCount !== null && c.essayCount > 0);
+         
+  if (isConfigModified) {
+    const answer = await confirmModal.value.show(
+      'Konfirmasi Navigasi',
+      'Data yang diisi di konfigurasi tidak tersimpan dan akan ke default. Yakin ingin pindah halaman?'
+    );
+    if (answer) {
+      next();
+    } else {
+      next(false);
+    }
+  } else {
+    next();
+  }
+});
 </script>
 
 <template>
@@ -444,7 +473,7 @@ const formatDate = (dateString) => {
 
           <!-- Manual Input Section -->
           <div v-else class="space-y-6">
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
               <div class="grid grid-cols-1 gap-6">
                 <div class="space-y-2">
@@ -501,7 +530,7 @@ const formatDate = (dateString) => {
               </div>
 
               <!-- Topics Dynamic Input Section -->
-              <div class="space-y-4 p-4 bg-slate-100 dark:bg-slate-900/50 rounded-2xl border border-slate-300 dark:border-white/10">
+              <div class="lg:col-span-2 space-y-4 p-4 bg-slate-100 dark:bg-slate-900/50 rounded-2xl border border-slate-300 dark:border-white/10">
                 <div class="flex items-center justify-between mb-1">
                   <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
                     Daftar Materi Pokok
@@ -511,19 +540,21 @@ const formatDate = (dateString) => {
 
                 <div class="flex flex-wrap gap-2.5 items-center">
                   <div v-for="(topic, index) in config.topics" :key="index" 
-                    class="flex items-center gap-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 px-4 py-2 rounded-xl focus-within:ring-2 focus-within:ring-indigo-500/50 transition-all shadow-sm"
+                    class="flex-grow flex items-start gap-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 px-4 py-2.5 rounded-xl focus-within:ring-2 focus-within:ring-indigo-500/50 transition-all shadow-sm min-w-0"
                   >
-                    <input 
+                    <textarea 
                       v-model="config.topics[index]"
-                      type="text" 
                       :placeholder="'Materi ' + (index + 1)"
-                      class="bg-transparent border-none outline-none text-sm text-slate-900 dark:text-white min-w-[120px]"
-                      :style="{ width: (config.topics[index]?.length || 10) + 'ch' }"
-                    />
+                      class="flex-grow bg-transparent border-none outline-none text-sm text-slate-900 dark:text-white min-w-0 resize-none overflow-hidden"
+                      rows="1"
+                      @input="(e) => { e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 'px' }"
+                      @vue:mounted="(vnode) => { if(vnode.el) { vnode.el.style.height = 'auto'; vnode.el.style.height = vnode.el.scrollHeight + 'px'; } }"
+                      @vue:updated="(vnode) => { if(vnode.el) { vnode.el.style.height = 'auto'; vnode.el.style.height = vnode.el.scrollHeight + 'px'; } }"
+                    ></textarea>
                     <button 
                       v-if="config.topics.length > 1"
                       @click="removeTopic(index)" 
-                      class="text-slate-400 hover:text-red-500 dark:hover:text-red-400 transition-colors shrink-0"
+                      class="text-slate-400 hover:text-red-500 dark:hover:text-red-400 transition-colors shrink-0 mt-0.5"
                     >
                       <Trash2 :size="14" />
                     </button>
@@ -594,7 +625,7 @@ const formatDate = (dateString) => {
               class="flex-1 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-gray-300 py-4 px-6 rounded-2xl font-bold flex items-center justify-center gap-2 transition-all border border-slate-300 dark:border-white/5 text-sm"
             >
               <RotateCcw :size="16" />
-              Reset
+              <span class="hidden md:inline">Reset</span>
             </button>
             <button 
               @click="generateKisiKisi"
@@ -770,6 +801,7 @@ const formatDate = (dateString) => {
       </div>
     </div>
     <ApiKeyModal :show="showApiKeyModal" @close="showApiKeyModal = false" />
+    <ConfirmModal ref="confirmModal" />
   </div>
 </template>
 

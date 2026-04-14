@@ -1,13 +1,16 @@
 <script setup>
 import { ref, onMounted } from 'vue'
+import { onBeforeRouteLeave } from 'vue-router'
 import { Camera, Upload, Loader2, Sparkles, CheckCircle2, XCircle, FileSearch, Trash2, ClipboardList, User, School, BookOpen, Download, FileSpreadsheet } from 'lucide-vue-next'
 import { GoogleGenerativeAI } from '@google/generative-ai'
 import * as XLSX from 'xlsx'
 import SearchableSelect from '../components/SearchableSelect.vue'
 import ApiKeyModal from '../components/ApiKeyModal.vue'
+import ConfirmModal from '../components/ConfirmModal.vue'
 import { useCommonData } from '../composables/useCommonData'
 
 const { geminiModels } = useCommonData()
+const confirmModal = ref(null)
 
 const apiKey = ref(localStorage.getItem('gemini_api_key') || '')
 const loading = ref(false)
@@ -199,6 +202,24 @@ const deleteHistory = (id) => {
     scanHistory.value = scanHistory.value.filter(h => h.id !== id)
     localStorage.setItem('scan_history', JSON.stringify(scanHistory.value))
 }
+
+onBeforeRouteLeave(async (to, from, next) => {
+  const isConfigModified = !!answerKey.value || !!selectedFile.value;
+         
+  if (isConfigModified) {
+    const answer = await confirmModal.value.show(
+      'Konfirmasi Navigasi',
+      'Data yang diisi di konfigurasi tidak tersimpan dan akan ke default. Yakin ingin pindah halaman?'
+    );
+    if (answer) {
+      next();
+    } else {
+      next(false);
+    }
+  } else {
+    next();
+  }
+});
 
 </script>
 
@@ -423,5 +444,6 @@ const deleteHistory = (id) => {
       </div>
     </div>
     <ApiKeyModal :show="showApiKeyModal" @close="showApiKeyModal = false" />
+    <ConfirmModal ref="confirmModal" />
   </div>
 </template>

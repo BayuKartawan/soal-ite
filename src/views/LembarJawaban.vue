@@ -388,35 +388,19 @@ const syncScroll = (source, target) => {
         </div>
       </div>
 
-      <!-- Sticky Button Mobile -->
+      <!-- Action Buttons (Responsive) -->
       <div
-        class="fixed bottom-0 left-0 right-0 p-4 bg-white/90 dark:bg-slate-900/90 opacity-95 border-t border-slate-200 dark:border-white/10 lg:static lg:bg-transparent lg:p-0 lg:border-none z-50 lg:hidden print:hidden">
-        <div class="flex flex-col gap-2">
+        class="fixed bottom-0 left-0 right-0 p-4 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-white/10 lg:static lg:block lg:px-6 lg:pb-6 lg:mt-4 lg:bg-transparent lg:border-none z-50 print:hidden">
+        <div class="flex gap-2 lg:gap-3">
           <button @click="printAnswerSheet"
-            class="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-3.5 rounded-xl font-bold flex items-center justify-center gap-2 transition-all shadow-lg shadow-indigo-600/20 active:scale-[0.98]">
-            <Printer :size="18" />
-            Cetak Lembar Jawaban
-          </button>
-          <button @click="resetConfig"
-            class="w-full bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-600 dark:text-gray-400 py-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 border border-slate-200 dark:border-white/5">
-            <RotateCcw :size="14" />
-            Reset Pengaturan
-          </button>
-        </div>
-      </div>
-
-      <!-- Desktop Button (Inside flow) -->
-      <div class="hidden lg:block px-6 pb-6 mt-4">
-        <div class="flex flex-col gap-3">
-          <button @click="printAnswerSheet"
-            class="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-4 rounded-2xl font-bold flex items-center justify-center gap-3 transition-all shadow-lg shadow-indigo-600/20 active:scale-[0.98] text-base">
-            <Printer :size="24" />
+            class="flex-[2] bg-indigo-600 hover:bg-indigo-500 text-white py-3.5 lg:py-4 rounded-xl lg:rounded-2xl font-bold flex items-center justify-center gap-2 lg:gap-3 transition-all shadow-lg shadow-indigo-600/20 active:scale-[0.98] text-sm lg:text-base">
+            <Printer class="w-[18px] h-[18px] lg:w-6 lg:h-6" />
             <span>Cetak Lembar Jawaban</span>
           </button>
           <button @click="resetConfig"
-            class="w-full bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-600 dark:text-gray-400 py-3 rounded-2xl text-sm font-bold transition-all flex items-center justify-center gap-2 border border-slate-200 dark:border-white/5">
-            <RotateCcw :size="18" />
-            Reset Pengaturan
+            class="flex-1 bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-600 dark:text-gray-400 py-3 lg:py-3.5 rounded-xl lg:rounded-2xl text-[10px] lg:text-sm font-bold transition-all flex items-center justify-center gap-2 border border-slate-200 dark:border-white/5">
+            <RotateCcw class="w-[14px] h-[14px] lg:w-[18px] lg:h-[18px]" />
+            <span class="hidden md:inline">Reset</span>
           </button>
         </div>
       </div>
