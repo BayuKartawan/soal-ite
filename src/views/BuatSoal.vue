@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, nextTick } from 'vue'
 import { useRoute, onBeforeRouteLeave } from 'vue-router'
 import { Sparkles, Loader2, Copy, Check, Download, BrainCircuit, Plus, Trash2, ChevronLeft, ChevronRight, History, FileSpreadsheet, Info, RotateCcw } from 'lucide-vue-next'
 import { GoogleGenerativeAI } from '@google/generative-ai'
@@ -176,8 +176,16 @@ onMounted(() => {
   }
 })
 
-const addTopic = () => {
+const topicTextareas = ref([])
+
+const addTopic = async () => {
   config.value.topics.push('')
+  await nextTick()
+  const lastIndex = config.value.topics.length - 1
+  if (topicTextareas.value[lastIndex]) {
+    topicTextareas.value[lastIndex].focus()
+    topicTextareas.value[lastIndex].scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
 }
 
 const removeTopic = (index) => {
@@ -641,10 +649,10 @@ onBeforeRouteLeave(async (to, from, next) => {
 
           <!-- Manual Configuration -->
           <div v-else class="space-y-6">
-            <!-- drop down -->
+            
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-
-              <div class="grid grid-cols-1 gap-6">
+              <!-- drop down -->
+              <div class="grid grid-cols-1 gap-6 self-start">
                 <div class="space-y-2">
                   <label
                     class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
@@ -703,28 +711,34 @@ onBeforeRouteLeave(async (to, from, next) => {
                   </label>
                 </div>
 
-                <div class="flex flex-wrap gap-2.5 items-center">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start lg:max-h-[400px] overflow-y-auto p-1 custom-scrollbar">
                   <div v-for="(topic, index) in config.topics" :key="index"
-                    class="flex-grow flex items-start gap-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 px-4 py-2.5 rounded-xl focus-within:ring-2 focus-within:ring-indigo-500/50 transition-all shadow-sm min-w-0">
-                    <textarea v-model="config.topics[index]" :placeholder="'Materi ' + (index + 1)"
-                      class="flex-grow bg-transparent border-none outline-none text-sm text-slate-900 dark:text-white min-w-0 resize-none overflow-hidden"
+                    class="flex flex-col gap-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 p-4 rounded-xl focus-within:ring-2 focus-within:ring-indigo-500/50 transition-all shadow-sm min-w-0">
+                    <div class="flex justify-between items-center border-b border-slate-100 dark:border-white/5 pb-2 mb-1">
+                      <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Materi {{ index + 1 }}</span>
+                      <button v-if="config.topics.length > 1" @click="removeTopic(index)"
+                        class="text-slate-400 hover:text-red-500 dark:hover:text-red-400 transition-colors shrink-0">
+                        <Trash2 :size="14" />
+                      </button>
+                    </div>
+                    <textarea 
+                      ref="topicTextareas"
+                      v-model="config.topics[index]" 
+                      placeholder="Tulis rincian materi di sini..."
+                      class="w-full bg-transparent border-none outline-none text-sm text-slate-900 dark:text-white min-w-0 resize-none overflow-y-auto max-h-32 custom-scrollbar"
                       rows="1"
                       @input="(e) => { e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 'px' }"
                       @vue:mounted="(vnode) => { if(vnode.el) { vnode.el.style.height = 'auto'; vnode.el.style.height = vnode.el.scrollHeight + 'px'; } }"
                       @vue:updated="(vnode) => { if(vnode.el) { vnode.el.style.height = 'auto'; vnode.el.style.height = vnode.el.scrollHeight + 'px'; } }"
                     ></textarea>
-                    <button v-if="config.topics.length > 1" @click="removeTopic(index)"
-                      class="text-slate-400 hover:text-red-500 dark:hover:text-red-400 transition-colors shrink-0 mt-0.5">
-                      <Trash2 :size="14" />
-                    </button>
                   </div>
-
-                  <button @click="addTopic"
-                    class="flex items-center gap-1.5 px-4 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 rounded-xl transition-all shadow-sm text-xs font-bold uppercase tracking-wider">
-                    <Plus :size="16" />
-                    Tambah Materi
-                  </button>
                 </div>
+
+                <button @click="addTopic"
+                  class="flex items-center gap-1.5 px-4 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 rounded-xl transition-all shadow-sm text-xs font-bold uppercase tracking-wider w-fit">
+                  <Plus :size="16" />
+                  Tambah Materi
+                </button>
               </div>
 
             </div>

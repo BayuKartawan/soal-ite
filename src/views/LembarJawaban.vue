@@ -564,7 +564,7 @@ const syncScroll = (source, target) => {
       leave-from-class="opacity-100 scale-100"
       leave-to-class="opacity-0 scale-95"
     >
-      <div v-if="showKopModal" class="fixed inset-0 z-[100] flex items-center justify-center p-4 lg:p-6 bg-slate-900/60 opacity-95 print:hidden">
+      <div v-if="showKopModal" class="fixed inset-0 z-[100] flex items-center justify-center p-4 lg:p-6 bg-slate-900/60 print:hidden">
         <div class="bg-white dark:bg-slate-900 w-full max-w-2xl rounded-3xl shadow-2xl border border-slate-200 dark:border-white/10 overflow-hidden flex flex-col max-h-[90vh]">
           <!-- Modal Header -->
           <div class="px-6 py-4 border-b border-slate-100 dark:border-white/5 flex justify-between items-center">
