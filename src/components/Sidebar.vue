@@ -9,7 +9,9 @@ import {
   ChevronLeft,
   ChevronRight,
   FileSpreadsheet,
-  PenLine
+  PenLine,
+  IdCard,
+  Contact
 } from 'lucide-vue-next'
 import { useRouter, useRoute } from 'vue-router'
 import { ref, onMounted, onUnmounted } from 'vue'
@@ -24,6 +26,7 @@ const navItems = [
   { name: 'Input Manual Soal', path: '/input-manual', icon: PenLine },
   { name: 'Lembar Jawaban', path: '/lembar-jawaban', icon: ClipboardList },
   { name: 'Rekap Jawaban', path: '/rekap-jawaban', icon: ListChecks },
+  { name: 'Kartu Ujian', path: '/kartu-ujian', icon: Contact },
   { name: 'Pengaturan', path: '/pengaturan', icon: Settings },
 ]
 

@@ -793,14 +793,14 @@ onBeforeRouteLeave(async (to, from, next) => {
                       <label class="text-xs font-bold text-purple-600 dark:text-purple-400 uppercase tracking-wider">Pilihan Ganda</label>
                       <span class="text-[10px] font-medium text-slate-400 dark:text-gray-500 uppercase">maks. 40</span>
                     </div>
-                    <div class="flex gap-2">
+                    <div class="flex flex-col sm:flex-row gap-2">
                       <input v-model.number="config.pilganCount" type="number" min="0" max="40" placeholder="0"
-                        class="w-1/3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none transition-all shadow-sm" />
+                        class="w-full sm:w-1/3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none transition-all shadow-sm" />
                       <SearchableSelect v-model="config.pilganOptions"
                         :disabled="!config.pilganCount || config.pilganCount === 0" :options="[
                           { value: 3, label: '3 Opsi (a,b,c)' },
                           { value: 4, label: '4 Opsi (a,b,c,d)' }
-                        ]" placeholder="Opsi..." class="flex-1" />
+                        ]" placeholder="Opsi..." class="w-full sm:flex-1" />
                     </div>
                   </div>
 
