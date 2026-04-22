@@ -13,13 +13,15 @@ import {
   ClipboardList,
   History,
   Info,
-  RotateCcw
+  RotateCcw,
+  AlertCircle
 } from 'lucide-vue-next'
-import { GoogleGenerativeAI } from '@google/generative-ai'
+import { GoogleGenAI } from '@google/genai'
 import SearchableSelect from '../components/SearchableSelect.vue'
 import ApiKeyModal from '../components/ApiKeyModal.vue'
 import ConfirmModal from '../components/ConfirmModal.vue'
 import InputInfo from '../components/InputInfo.vue'
+import PercentageModal from '../components/PercentageModal.vue'
 import { useCommonData } from '../composables/useCommonData'
 import PizZip from 'pizzip'
 import Docxtemplater from 'docxtemplater'
@@ -42,11 +44,47 @@ const config = ref({
   examNameCustom: '',
   subject: '',
   grade: '',
-  topics: [''],
+  topics: [{ text: '', grade: '4' }],
   mcqCount: null,
   fillCount: null,
   essayCount: null,
-  model: geminiModels[0].value
+  model: geminiModels[0].value,
+  gradePercentages: { '4': 20, '5': 30, '6': 50 }
+})
+
+const showPercentageModal = ref(false)
+
+const isUjianMadrasah = computed(() => {
+  const name = config.value.examName?.toLowerCase() || ''
+  const custom = config.value.examNameCustom?.toLowerCase() || ''
+  return name === 'ujian madrasah' || (config.value.examName === 'Input Manual' && custom === 'ujian madrasah')
+})
+
+const activeGrades = computed(() => {
+  if (!isUjianMadrasah.value) return ['4', '5', '6']
+  const grades = config.value.topics
+    .filter(t => t.text?.trim() !== '')
+    .map(t => t.grade)
+  return [...new Set(grades)].sort()
+})
+
+const isPercentageValid = computed(() => {
+  if (!isUjianMadrasah.value) return true
+  if (activeGrades.value.length === 0) return false
+  const total = activeGrades.value.reduce((acc, grade) => {
+    return acc + (parseInt(config.value.gradePercentages[grade]) || 0)
+  }, 0)
+  return total === 100
+})
+
+watch(isUjianMadrasah, (newVal) => {
+  if (newVal) {
+    config.value.grade = '6'
+  }
+})
+
+const hasValidQuestionCount = computed(() => {
+  return config.value.mcqCount > 0 || config.value.fillCount > 0 || config.value.essayCount > 0
 })
 
 const resetConfig = () => {
@@ -56,7 +94,7 @@ const resetConfig = () => {
     examNameCustom: '',
     subject: '',
     grade: '',
-    topics: [''],
+    topics: [{ text: '', grade: '4' }],
     mcqCount: null,
     fillCount: null,
     essayCount: null,
@@ -98,7 +136,7 @@ onMounted(() => {
       config.value.subject = item.subject
       config.value.grade = item.grade
       config.value.curriculum = item.curriculum
-      config.value.topics = item.topics || ['']
+      config.value.topics = Array.isArray(item.topics) ? item.topics.map(t => typeof t === 'string' ? { text: t, grade: '4' } : { ...t }) : [{ text: item.subject, grade: '4' }]
       config.value.model = item.model
       
       // Auto switch tab if needed or stay on manual
@@ -126,7 +164,7 @@ onMounted(() => {
 const topicTextareas = ref([])
 
 const addTopic = async () => {
-  config.value.topics.push('')
+  config.value.topics.push({ text: '', grade: '4' })
   await nextTick()
   const lastIndex = config.value.topics.length - 1
   if (topicTextareas.value[lastIndex]) {
@@ -222,11 +260,22 @@ Format JSON array:
 
 PENTING: Berikan HANYA JSON array tanpa penjelasan tambahan, tanpa markdown code block.`
     } else {
-      const topicsString = config.value.topics.filter(t => t.trim() !== '').join(', ')
+      const topicsString = config.value.topics
+        .filter(t => t.text?.trim() !== '')
+        .map(t => isUjianMadrasah.value ? `Kelas ${t.grade}: ${t.text.trim()}` : t.text.trim())
+        .join(', ')
+
+      const percentageText = isUjianMadrasah.value && activeGrades.value.length > 0 
+        ? `\nPENTING UNTUK UJIAN MADRASAH:
+Komposisi persentase jumlah soal berdasarkan kelas harus SESUAI ATAU MENDEKATI persentase berikut: ${activeGrades.value.map(g => `Kelas ${g} (${config.value.gradePercentages[g] || 0}%)`).join(', ')}.
+Distribusikan indikator soal ini dengan perbandingan persentase tersebut secara proporsional.\n` 
+        : ''
+
       prompt = `Buatkan kisi-kisi (specification grid) assessment UNTUK JENJANG MI (Madrasah Ibtidaiyah) Kelas ${config.value.grade}.
 Kurikulum yang digunakan adalah Kurikulum Merdeka yang secara khusus DIINTEGRASIKAN dengan:
 1. KBC (Kurikulum Berbasis Cinta): Menekankan pada aspek karakter, kasih sayang, dan spiritualitas.
 2. Deep Learning: Menekankan pada pemahaman konsep yang mendalam (meaningful learning) melalui pendekatan Mindfull, Meaningfull, dan Joyfull.
+${percentageText}
 
 Data Assessment:
 - Mata Pelajaran: ${config.value.subject}
@@ -259,7 +308,7 @@ Format JSON:
 PENTING: Berikan HANYA JSON array tanpa penjelasan tambahan, tanpa markdown code block.`
     }
 
-    const genAI = new GoogleGenerativeAI(apiKey)
+    const genAI = new GoogleGenAI({ apiKey })
     let success = false;
     let lastError = null;
 
@@ -269,10 +318,11 @@ PENTING: Berikan HANYA JSON array tanpa penjelasan tambahan, tanpa markdown code
       try {
         console.log(`Mencoba model ${modelInfo.label} (${modelInfo.value})...`);
         loadingMessage.value = `Menyusun kisi-kisi dengan ${modelInfo.label}...`;
-        const model = genAI.getGenerativeModel({ model: modelInfo.value })
-        const result = await model.generateContent(prompt)
-        const response = await result.response
-        const text = response.text()
+        const response = await genAI.models.generateContent({ 
+          model: modelInfo.value,
+          contents: prompt
+        })
+        const text = response.text
         
         const jsonMatch = text.match(/\[[\s\S]*\]/)
         if (jsonMatch) {
@@ -373,7 +423,8 @@ const downloadDocx = async () => {
       mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     })
     
-    saveAs(out, `Kisi-kisi_${subject}_Kelas_${grade}_MI.docx`)
+    const safeAcademicYear = getAcademicYear().replace(/\//g, '-')
+    saveAs(out, `kisi-kisi_${subject}_${grade}_${displayExamName.value}_${safeAcademicYear}.docx`)
   } catch (error) {
     console.error(error)
     alert('Gagal mendownload DOCX: ' + error.message)
@@ -397,7 +448,7 @@ onBeforeRouteLeave(async (to, from, next) => {
          !!c.examNameCustom || 
          !!c.subject || 
          !!c.grade || 
-         c.topics.some(t => t.trim() !== '') || 
+         c.topics.some(t => t.text?.trim() !== '') || 
          (c.mcqCount !== null && c.mcqCount > 0) || 
          (c.fillCount !== null && c.fillCount > 0) || 
          (c.essayCount !== null && c.essayCount > 0);
@@ -524,7 +575,7 @@ onBeforeRouteLeave(async (to, from, next) => {
                   />
                 </div>
 
-                <div class="space-y-2">
+                <div v-if="!isUjianMadrasah" class="space-y-2">
                   <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest flex items-center">
                     Kelas (MI)
                     <InputInfo title="Kelas" content="Tingkat kelas Madrasah Ibtida'iyah (1-6) untuk penyesuaian materi." />
@@ -551,7 +602,14 @@ onBeforeRouteLeave(async (to, from, next) => {
                     class="flex flex-col gap-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 p-4 rounded-xl focus-within:ring-2 focus-within:ring-indigo-500/50 transition-all shadow-sm min-w-0"
                   >
                     <div class="flex justify-between items-center border-b border-slate-100 dark:border-white/5 pb-2 mb-1">
-                      <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Materi {{ index + 1 }}</span>
+                      <div class="flex items-center gap-2">
+                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Materi {{ index + 1 }}</span>
+                        <select v-if="isUjianMadrasah" v-model="config.topics[index].grade" class="text-[10px] bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-white/10 rounded-lg px-2 py-0.5 text-slate-600 dark:text-gray-300 font-bold outline-none cursor-pointer">
+                          <option value="4">Kelas 4</option>
+                          <option value="5">Kelas 5</option>
+                          <option value="6">Kelas 6</option>
+                        </select>
+                      </div>
                       <button 
                         v-if="config.topics.length > 1"
                         @click="removeTopic(index)" 
@@ -562,7 +620,7 @@ onBeforeRouteLeave(async (to, from, next) => {
                     </div>
                     <textarea 
                       ref="topicTextareas"
-                      v-model="config.topics[index]"
+                      v-model="config.topics[index].text"
                       placeholder="Tulis rincian materi di sini..."
                       class="w-full bg-transparent border-none outline-none text-sm text-slate-900 dark:text-white min-w-0 resize-none overflow-y-auto max-h-32 custom-scrollbar"
                       rows="1"
@@ -573,13 +631,21 @@ onBeforeRouteLeave(async (to, from, next) => {
                   </div>
                 </div>
 
-                <button 
-                  @click="addTopic" 
-                  class="flex items-center gap-1.5 px-4 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 rounded-xl transition-all shadow-sm text-xs font-bold uppercase tracking-wider w-fit"
-                >
-                  <Plus :size="16" />
-                  Tambah Materi
-                </button>
+                <div class="flex flex-wrap items-center gap-3">
+                  <button 
+                    @click="addTopic" 
+                    class="flex items-center gap-1.5 px-4 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 rounded-xl transition-all shadow-sm text-xs font-bold uppercase tracking-wider w-fit"
+                  >
+                    <Plus :size="16" />
+                    Tambah Materi
+                  </button>
+                  <button v-if="isUjianMadrasah" @click="showPercentageModal = true"
+                    :class="!isPercentageValid ? 'border-red-500/50 text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20' : 'border-purple-200 dark:border-purple-500/30 text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-900/20 hover:bg-purple-100 dark:hover:bg-purple-900/40'"
+                    class="flex items-center gap-1.5 px-4 py-2 border rounded-xl transition-all shadow-sm text-xs font-bold uppercase tracking-wider w-fit">
+                    <AlertCircle v-if="!isPercentageValid" :size="16" />
+                    Atur Persentase
+                  </button>
+                </div>
               </div>
 
             </div>
@@ -597,10 +663,15 @@ onBeforeRouteLeave(async (to, from, next) => {
               <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <!-- Pilihan Ganda -->
                 <div class="space-y-2">
-                  <label class="text-xs font-semibold text-purple-600 dark:text-purple-400 uppercase tracking-tight">Pilihan Ganda</label>
+                  <div class="flex items-center justify-between">
+                    <label class="text-xs font-semibold text-purple-600 dark:text-purple-400 uppercase tracking-tight">Pilihan Ganda</label>
+                    <span class="text-[10px] font-medium text-slate-400 dark:text-gray-500 uppercase">maks. 40</span>
+                  </div>
                   <input 
                     v-model.number="config.mcqCount"
                     type="number" 
+                    min="0"
+                    max="40"
                     placeholder="0"
                     class="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none transition-all"
                   />
@@ -608,10 +679,15 @@ onBeforeRouteLeave(async (to, from, next) => {
 
                 <!-- Isian Singkat -->
                 <div class="space-y-2">
-                  <label class="text-xs font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-tight">Isian Singkat</label>
+                  <div class="flex items-center justify-between">
+                    <label class="text-xs font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-tight">Isian Singkat</label>
+                    <span class="text-[10px] font-medium text-slate-400 dark:text-gray-500 uppercase">maks. 10</span>
+                  </div>
                   <input 
                     v-model.number="config.fillCount"
                     type="number" 
+                    min="0"
+                    max="10"
                     placeholder="0"
                     class="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500/50 outline-none transition-all"
                   />
@@ -619,10 +695,15 @@ onBeforeRouteLeave(async (to, from, next) => {
 
                 <!-- Uraian -->
                 <div class="space-y-2">
-                  <label class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 uppercase tracking-tight">Uraian</label>
+                  <div class="flex items-center justify-between">
+                    <label class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 uppercase tracking-tight">Uraian</label>
+                    <span class="text-[10px] font-medium text-slate-400 dark:text-gray-500 uppercase">maks. 10</span>
+                  </div>
                   <input 
                     v-model.number="config.essayCount"
                     type="number" 
+                    min="0"
+                    max="10"
                     placeholder="0"
                     class="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/5 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all"
                   />
@@ -641,12 +722,12 @@ onBeforeRouteLeave(async (to, from, next) => {
             </button>
             <button 
               @click="generateKisiKisi"
-              :disabled="loading || (activeTab === 'auto' && selectedQuizIndex === -1) || (activeTab === 'manual' && (!config.subject || config.topics.every(t => !t)))"
+              :disabled="loading || (activeTab === 'auto' && selectedQuizIndex === -1) || (activeTab === 'manual' && (!config.subject || config.topics.every(t => !t.text) || (isUjianMadrasah && !isPercentageValid) || !hasValidQuestionCount))"
               class="flex-[2] bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 disabled:opacity-50 text-white py-4 px-6 rounded-2xl font-bold flex items-center justify-center gap-3 transition-all shadow-xl shadow-indigo-600/20 group text-sm sm:text-base"
             >
               <Loader2 v-if="loading" class="animate-spin" :size="20" />
               <Sparkles v-else class="group-hover:rotate-12 transition-transform" :size="20" />
-              {{ loading ? 'Menganalisis...' : 'Buat Kisi-kisi' }}
+              {{ loading ? 'Menganalisis...' : (activeTab === 'manual' && isUjianMadrasah && !isPercentageValid ? 'Cek Persentase' : 'Buat Kisi-kisi') }}
             </button>
           </div>
         </div>
@@ -813,6 +894,7 @@ onBeforeRouteLeave(async (to, from, next) => {
       </div>
     </div>
     <ApiKeyModal :show="showApiKeyModal" @close="showApiKeyModal = false" />
+    <PercentageModal :show="showPercentageModal" :activeGrades="activeGrades" v-model="config.gradePercentages" @update:show="val => showPercentageModal = val" />
     <ConfirmModal ref="confirmModal" />
   </div>
 </template>

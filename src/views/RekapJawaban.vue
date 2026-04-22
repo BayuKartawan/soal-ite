@@ -2,7 +2,7 @@
 import { ref, onMounted } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { Camera, Upload, Loader2, Sparkles, CheckCircle2, XCircle, FileSearch, Trash2, ClipboardList, User, School, BookOpen, Download, FileSpreadsheet } from 'lucide-vue-next'
-import { GoogleGenerativeAI } from '@google/generative-ai'
+import { GoogleGenAI } from '@google/genai'
 import * as XLSX from 'xlsx'
 import SearchableSelect from '../components/SearchableSelect.vue'
 import ApiKeyModal from '../components/ApiKeyModal.vue'
@@ -139,7 +139,7 @@ const analyzeImage = async () => {
             }
         `
 
-        const genAI = new GoogleGenerativeAI(key)
+        const genAI = new GoogleGenAI({ apiKey: key })
         let success = false;
         let lastError = null;
 
@@ -149,16 +149,22 @@ const analyzeImage = async () => {
             try {
                 console.log(`Mencoba model ${modelInfo.label} (${modelInfo.value})...`);
                 loadingMessage.value = `Memproses gambar dengan ${modelInfo.label}...`;
-                const model = genAI.getGenerativeModel({ 
+                const response = await genAI.models.generateContent({ 
                     model: modelInfo.value,
-                    generationConfig: {
+                    contents: [
+                        {
+                            role: 'user',
+                            parts: [
+                                { text: prompt },
+                                imagePart
+                            ]
+                        }
+                    ],
+                    config: {
                         responseMimeType: "application/json",
                     }
                 })
-
-                const result = await model.generateContent([prompt, imagePart])
-                const response = await result.response
-                const text = response.text()
+                const text = response.text
                 
                 results.value = JSON.parse(text)
                 saveToHistory(results.value)

@@ -20,6 +20,7 @@ export function useCommonData() {
         "Bahasa Arab",
         "Pendidikan Pancasila",
         "Bahasa Indonesia",
+        "Bahasa Inggris",
         "Matematika",
         "Ilmu Pengetahuan Alam dan Sosial (IPAS)",
         "Seni dan Budaya",
@@ -38,14 +39,15 @@ export function useCommonData() {
 
     const geminiModels = [
         { value: 'gemini-3-flash-preview', label: 'Gemini 3 Flash' },
+        { value: 'gemini-3.1-flash-lite-preview', label: 'Gemini 3.1 Flash Lite' },
         { value: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' },
         { value: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash Lite' }
     ]
 
     const examTypes = [
+        'Ujian Madrasah',
         'Asesmen Sumatif Akhir Semester Ganjil',
         'Asesmen Sumatif Akhir Semester Genap',
-        'Ujian Madrasah',
         'Input Manual'
     ]
 
