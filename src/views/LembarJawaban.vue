@@ -68,7 +68,7 @@ const selectQuiz = (index) => {
   selectedQuizIndex.value = index
   const quiz = quizHistory.value[index]
   if (quiz) {
-    madrasahInfo.value.examName = quiz.examName || 'Asesmen Sumatif Akhir Semester Ganjil'
+    madrasahInfo.value.examName = quiz.examName || 'Ujian Madrasah'
     madrasahInfo.value.examNameCustom = quiz.examNameCustom || ''
     config.value.mcCount = quiz.pilganCount || 0
     config.value.isianCount = quiz.isianCount || 0
@@ -91,7 +91,7 @@ const automaticAcademicYear = getAcademicYear()
 
 const madrasahInfo = ref({
   name: madrasahData.name,
-  examName: 'Asesmen Sumatif Akhir Semester Ganjil',
+  examName: 'Ujian Madrasah',
   examNameCustom: '',
   semester: 'GANJIL'
 })
@@ -99,7 +99,7 @@ const madrasahInfo = ref({
 const resetConfig = () => {
   madrasahInfo.value = {
     name: madrasahData.name,
-    examName: 'Asesmen Sumatif Akhir Semester Ganjil',
+    examName: 'Ujian Madrasah',
     examNameCustom: '',
     semester: 'GANJIL'
   }

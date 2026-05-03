@@ -5,11 +5,15 @@ import { ref } from 'vue'
 const isVisible = ref(false)
 const title = ref('')
 const message = ref('')
+const confirmText = ref('Lanjutkan')
+const cancelText = ref('Batal')
 let resolvePromise = null
 
-const show = (t, m) => {
+const show = (t, m, cText = 'Lanjutkan', caText = 'Batal') => {
   title.value = t
   message.value = m
+  confirmText.value = cText
+  cancelText.value = caText
   isVisible.value = true
   return new Promise((resolve) => {
     resolvePromise = resolve
@@ -62,14 +66,14 @@ defineExpose({ show })
                   @click="confirm"
                   class="w-full bg-rose-600 hover:bg-rose-500 text-white py-4 px-6 rounded-2xl font-bold flex items-center justify-center gap-2 transition-all shadow-lg shadow-rose-600/20"
                 >
-                  Ya, Pindah Halaman
+                  {{ confirmText }}
                   <ArrowRight :size="18" />
                 </button>
                 <button 
                   @click="cancel"
                   class="w-full bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-600 dark:text-gray-300 py-4 px-6 rounded-2xl font-bold transition-all"
                 >
-                  Batal
+                  {{ cancelText }}
                 </button>
               </div>
             </div>
