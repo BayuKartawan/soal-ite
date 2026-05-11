@@ -23,6 +23,9 @@ importers:
       docxtemplater:
         specifier: ^3.67.6
         version: 3.68.5
+      docxtemplater-image-module-free:
+        specifier: ^1.1.1
+        version: 1.1.1
       file-saver:
         specifier: ^2.0.5
         version: 2.0.5
@@ -830,6 +833,9 @@ packages:
     resolution: {integrity: sha512-ZJja9/KBUuFC109sCMzovoq2GR2wCG/AuxivjA+OHj/q0TEgJIm3S7yrlUxIy3B+bV8YDj/BiHfWyrRFmyWpDQ==}
     engines: {node: '>=10'}
 
+  docxtemplater-image-module-free@1.1.1:
+    resolution: {integrity: sha512-aWOzVQN7ggDYjfoy3pTTNrcrZ7/CJrQcI9cT+hmyHE6nRLR67nt5yPFPe9hm9VWbfYIED2fi+3itOnF0TE/RWQ==}
+
   docxtemplater@3.68.5:
     resolution: {integrity: sha512-2xcHvTXjMA0jdX6PRh1BUTLrcRQ86Re/QJKWCUCX/vv5RKzntjNNkpR/O4AUoJY1TdoqxA+d04L4xgoAUNf/kw==}
     engines: {node: '>=0.10'}
@@ -1354,6 +1360,11 @@ packages:
 
   xml@1.0.1:
     resolution: {integrity: sha512-huCv9IH9Tcf95zuYCsQraZtWnJvBtLVE0QHMOs8bWyZAFZNDcYjsPq1nEx8jKA9y+Beo9v+7OBPRisQTjinQMw==}
+
+  xmldom@0.1.31:
+    resolution: {integrity: sha512-yS2uJflVQs6n+CyjHoaBmVSqIDevTAWrzMmjG1Gc7h1qQ7uVozNhEPJAwZXWyGQ/Gafo3fCwrcaokezLPupVyQ==}
+    engines: {node: '>=0.1'}
+    deprecated: Deprecated due to CVE-2021-21366 resolved in 0.5.0
 
   yallist@3.1.1:
     resolution: {integrity: sha512-a4UGQaWPH59mOXUYnAG2ewncQS4i4F43Tv3JoAM+s2VDAmS9NsK8GpDMLrCHPksFT7h3K6TOoUNn2pb7RoXx4g==}
@@ -2018,6 +2029,10 @@ snapshots:
       xml: 1.0.1
       xml-js: 1.6.11
 
+  docxtemplater-image-module-free@1.1.1:
+    dependencies:
+      xmldom: 0.1.31
+
   docxtemplater@3.68.5:
     dependencies:
       '@xmldom/xmldom': 0.9.10
@@ -2534,5 +2549,7 @@ snapshots:
       sax: 1.6.0
 
   xml@1.0.1: {}
+
+  xmldom@0.1.31: {}
 
   yallist@3.1.1: {}

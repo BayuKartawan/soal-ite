@@ -1,5 +1,32 @@
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@100..900&family=Inter:wght@100..900&display=swap');
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
+
+@font-face {
+    font-family: 'UthmanicHafs';
+    src: url('/fonts/hafs/KFGQPC Uthmanic Script HAFS Regular.woff2') format('woff2'),
+        url('/fonts/hafs/KFGQPC Uthmanic Script HAFS Regular.woff') format('woff');
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+    /* Scale the font globally to match Latin sizes */
+    size-adjust: 135%;
+    /* Only use this font for Arabic characters */
+    unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
+
+@font-face {
+    font-family: 'UthmanTaha';
+    src: url('/fonts/taha/KFGQPC Uthman Taha Naskh Regular.woff2') format('woff2'),
+        url('/fonts/taha/KFGQPC Uthman Taha Naskh Regular.woff') format('woff');
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+    /* Scale the font globally to match Latin sizes */
+    size-adjust: 135%;
+    /* Only use this font for Arabic characters */
+    unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
 
 :root {
     --primary: #4f46e5;
@@ -25,12 +52,37 @@
 
 body {
     margin: 0;
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    font-family: 'Inter', 'Arial', 'Noto Sans Arabic', system-ui, -apple-system, sans-serif;
     background-color: var(--bg-dark);
     color: var(--text-main);
     min-height: 100vh;
     overflow-x: hidden;
     transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+/* Arabic Text Support */
+.arabic {
+    font-family: 'UthmanTaha', 'Arial', serif;
+    direction: rtl;
+    line-height: 2.5;
+    /* Increased for better visibility of harakat */
+    font-size: 1.4em;
+    padding: 0.5rem 0;
+    /* Add vertical breathing room */
+}
+
+.font-arabic-ui {
+    font-family: 'UthmanTaha', 'Arial', sans-serif;
+    font-size: 1.15em;
+    line-height: 2.1;
+    /* Increased for UI elements */
+    padding-top: 0.25rem;
+    padding-bottom: 0.25rem;
+}
+
+/* For mixed inputs where we want Arabic to be even larger if detected */
+[dir="rtl"].font-arabic-ui {
+    font-size: 1.2em;
 }
 
 * {
