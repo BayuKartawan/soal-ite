@@ -83,7 +83,7 @@ const appVersion = import.meta.env.VITE_APP_VERSION || '1.0'
 
  <h1 
  v-show="!isCollapsed"
- class="text-xl font-bold bg-gradient-to-r from-slate-900 to-slate-500 dark:from-white dark:to-gray-400 bg-clip-text text-transparent transition-opacity duration-300"
+ class="text-xl font-bold text-slate-900 dark:text-white transition-opacity duration-300"
  >
  {{ appName }} {{ appVersion }}
  </h1>

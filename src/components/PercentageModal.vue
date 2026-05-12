@@ -59,9 +59,9 @@ const saveAndClose = () => {
  <p class="text-sm text-slate-500 dark:text-gray-400">Total persentase soal untuk kelas yang dipilih harus 100%.</p>
  </div>
 
- <div v-if="activeGrades.length === 0" class="p-4 bg-amber-500/10 border border-amber-500/20 rounded-xl flex items-start gap-3">
- <AlertCircle :size="18" class="text-amber-500 shrink-0 mt-0.5" />
- <p class="text-xs text-amber-600 dark:text-amber-400 leading-relaxed font-medium">Belum ada kelas yang dipilih di materi pokok. Tambahkan materi dan pilih kelas terlebih dahulu.</p>
+ <div v-if="activeGrades.length === 0" class="p-4 bg-amber-500 rounded-xl flex items-start gap-3">
+ <AlertCircle :size="18" class="text-white shrink-0 mt-0.5" />
+ <p class="text-xs text-white leading-relaxed font-medium">Belum ada kelas yang dipilih di materi pokok. Tambahkan materi dan pilih kelas terlebih dahulu.</p>
  </div>
 
  <div v-else class="space-y-4">

@@ -165,17 +165,4 @@ const appVersion = import.meta.env.VITE_APP_VERSION || '1.0'
  animation: pulse-slow 10s ease-in-out infinite;
 }
 
-. {
- background: rgba(255, 255, 255, 0.7);
- backdrop-filter: blur(20px);
- -webkit-backdrop-filter: blur(20px);
- border: 1px solid rgba(255, 255, 255, 0.3);
-}
-
-.dark . {
- background: rgba(15, 23, 42, 0.7);
- backdrop-filter: blur(20px);
- -webkit-backdrop-filter: blur(20px);
- border: 1px solid rgba(255, 255, 255, 0.05);
-}
 </style>

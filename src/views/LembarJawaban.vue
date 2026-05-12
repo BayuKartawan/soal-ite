@@ -711,12 +711,6 @@ const syncScroll = (source, target) => {
  height: 20px !important;
 }
 
-/* Fix z-index and overflow for dropdowns */
-. {
- position: relative;
- z-index: 20;
-}
-
 :deep(.relative.w-full) {
  z-index: 30;
 }

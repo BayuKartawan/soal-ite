@@ -36,8 +36,8 @@ const goToSettings = () => {
  <div class="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-[32px] border border-slate-300 dark:border-white/10 shadow-sm overflow-hidden animate-in zoom-in duration-300">
  <div class="p-8">
  <div class="flex flex-col items-center text-center">
- <div class="w-20 h-20 bg-amber-500/10 rounded-full flex items-center justify-center mb-6 border border-amber-500/20">
- <AlertCircle :size="40" class="text-amber-500" />
+ <div class="w-20 h-20 bg-amber-500 rounded-full flex items-center justify-center mb-6 shadow-lg shadow-amber-500/20">
+ <AlertCircle :size="40" class="text-white" />
  </div>
  
  <h3 class="text-2xl font-bold text-slate-900 dark:text-white mb-3 tracking-tight">API Key Belum Terhubung</h3>
@@ -75,8 +75,5 @@ const goToSettings = () => {
  </Teleport>
 </template>
 
-<style scoped>
-. {
- backdrop-filter: blur(20px);
-}
-</style>
+
+

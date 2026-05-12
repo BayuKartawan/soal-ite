@@ -105,11 +105,11 @@ onMounted(() => {
  <!-- Global Toast Notifications -->
  <transition name="toast">
  <div v-if="toast.show"
- class="fixed top-6 right-6 z-[200] flex items-center gap-3 px-6 py-4 rounded-2xl shadow-sm border border-slate-300 dark:border-white/10 max-w-sm">
+ class="fixed top-6 right-6 z-[200] flex items-center gap-3 px-6 py-4 rounded-2xl shadow-sm border border-slate-300 dark:border-white/10 max-w-sm bg-white dark:bg-slate-900">
  <div class="p-2 rounded-xl" :class="{
- 'bg-green-500/10 text-green-600 dark:text-green-400': toast.type === 'success',
- 'bg-red-500/10 text-red-600 dark:text-red-400': toast.type === 'error',
- 'bg-blue-500/10 text-blue-600 dark:text-blue-400': toast.type === 'info',
+ 'bg-green-600 text-white': toast.type === 'success',
+ 'bg-red-600 text-white': toast.type === 'error',
+ 'bg-blue-600 text-white': toast.type === 'info',
  }">
  <CheckCircle v-if="toast.type === 'success'" :size="20" />
  <AlertCircle v-else-if="toast.type === 'error'" :size="20" />

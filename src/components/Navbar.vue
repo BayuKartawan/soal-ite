@@ -62,11 +62,11 @@ const pageTitle = computed(() => {
  @click="showLogoutConfirm = false"
  ></div>
  <div 
- class=" bg-white/80 dark:bg-slate-900/80 border border-slate-300 dark:border-white/10 rounded-3xl p-8 max-w-sm w-full relative z-[110] shadow-sm animate-in fade-in zoom-in duration-300"
+ class=" bg-white dark:bg-slate-900 border border-slate-300 dark:border-white/10 rounded-3xl p-8 max-w-sm w-full relative z-[110] shadow-sm animate-in fade-in zoom-in duration-300"
  >
  <div class="flex flex-col items-center text-center">
- <div class="p-4 bg-red-500/10 rounded-2xl mb-6">
- <LogOut class="text-red-600 dark:text-red-400" :size="32" />
+ <div class="p-4 bg-red-600 rounded-2xl mb-6">
+ <LogOut class="text-white" :size="32" />
  </div>
  <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">Konfirmasi Keluar</h3>
  <p class="text-slate-500 dark:text-gray-400 mb-8">

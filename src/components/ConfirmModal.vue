@@ -52,8 +52,8 @@ defineExpose({ show })
  <div class="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-[32px] border border-slate-300 dark:border-white/10 shadow-sm overflow-hidden animate-in zoom-in duration-300">
  <div class="p-8">
  <div class="flex flex-col items-center text-center">
- <div class="w-20 h-20 bg-rose-500/10 rounded-full flex items-center justify-center mb-6 border border-rose-500/20">
- <AlertTriangle :size="40" class="text-rose-500" />
+ <div class="w-20 h-20 bg-rose-600 rounded-full flex items-center justify-center mb-6 shadow-lg shadow-rose-500/20">
+ <AlertTriangle :size="40" class="text-white" />
  </div>
  
  <h3 class="text-2xl font-bold text-slate-900 dark:text-white mb-3 tracking-tight">{{ title }}</h3>
@@ -91,8 +91,5 @@ defineExpose({ show })
  </Teleport>
 </template>
 
-<style scoped>
-. {
- backdrop-filter: blur(20px);
-}
-</style>
+
+

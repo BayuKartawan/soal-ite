@@ -72,14 +72,12 @@ const handleAction = () => {
  
  <!-- Modal Card -->
  <div class="relative w-full max-w-sm bg-white dark:bg-slate-900 rounded-[2.5rem] border border-slate-300 dark:border-white/10 shadow-sm overflow-hidden animate-in zoom-in duration-300">
- <!-- Decorative Glow Background -->
- <div class="absolute -top-12 -right-12 w-32 h-32 bg-indigo-500/10 rounded-full opacity-50"></div>
- <div class="absolute -bottom-12 -left-12 w-32 h-32 bg-violet-500/10 rounded-full opacity-50"></div>
+ <!-- No decorative glow for solid design -->
 
  <div class="p-8 relative z-10">
  <div class="flex flex-col items-center text-center">
  <!-- Icon Container -->
- <div class="w-16 h-16 bg-gradient-to-br from-indigo-500/20 to-violet-500/20 rounded-2xl flex items-center justify-center mb-6 shadow-inner border border-white/20">
+ <div class="w-16 h-16 bg-indigo-600 rounded-2xl flex items-center justify-center mb-6 shadow-sm border border-indigo-500">
  <div class="w-10 h-10 bg-white dark:bg-slate-800 rounded-xl flex items-center justify-center shadow-sm">
  <Info :size="20" class="text-indigo-600 dark:text-indigo-400" />
  </div>
@@ -121,16 +119,6 @@ const handleAction = () => {
 </template>
 
 <style scoped>
-. {
- background: rgba(255, 255, 255, 0.9);
- backdrop-filter: blur(20px);
- -webkit-backdrop-filter: blur(20px);
-}
-
-.dark . {
- background: rgba(15, 23, 42, 0.85);
-}
-
 @keyframes zoom-in {
  from { opacity: 0; transform: scale(0.95); }
  to { opacity: 1; transform: scale(1); }
