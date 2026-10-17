@@ -9,9 +9,7 @@ import {
  ChevronLeft,
  ChevronRight,
  FileSpreadsheet,
- PenLine,
- IdCard,
- Contact
+ PenLine
 } from 'lucide-vue-next'
 import { useRouter, useRoute } from 'vue-router'
 import { ref, onMounted, onUnmounted } from 'vue'
@@ -26,7 +24,6 @@ const navItems = [
   { name: 'Soal Manual', path: '/input-manual', icon: PenLine },
   { name: 'Lembar Jawaban', path: '/lembar-jawaban', icon: ClipboardList },
   { name: 'Rekap Jawaban', path: '/rekap-jawaban', icon: ListChecks, isAi: true },
-  { name: 'Kartu Ujian', path: '/kartu-ujian', icon: Contact },
   { name: 'Pengaturan', path: '/pengaturan', icon: Settings },
 ]
 
@@ -72,7 +69,7 @@ const appVersion = import.meta.env.VITE_APP_VERSION || '1.0'
 
 <template>
   <aside 
-  class="h-screen bg-white dark:bg-slate-900 border-r border-slate-300 dark:border-slate-800 flex flex-col fixed left-0 top-0 z-[60] transition-all duration-300 ease-in-out print:hidden"
+  class="h-screen bg-white dark:bg-slate-900 border-r border-slate-300 dark:border-slate-800 flex flex-col fixed left-0 top-0 z-60 transition-all duration-300 ease-in-out print:hidden"
   :class="[
   isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
   isCollapsed ? 'w-20' : 'w-64'

@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, watch } from 'vue'
+import { ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import Sidebar from './components/Sidebar.vue'
 import Navbar from './components/Navbar.vue'
@@ -9,7 +9,6 @@ import { CheckCircle, AlertCircle, Info } from 'lucide-vue-next'
 const { isAuthenticated, toast } = useAuth()
 const isSidebarOpen = ref(false)
 const isSidebarCollapsed = ref(localStorage.getItem('sidebar_collapsed') === 'true')
-const theme = ref(localStorage.getItem('theme') || 'system')
 
 const toggleSidebar = () => {
  isSidebarOpen.value = !isSidebarOpen.value
@@ -20,27 +19,6 @@ const toggleCollapse = () => {
  localStorage.setItem('sidebar_collapsed', isSidebarCollapsed.value)
 }
 
-const changeTheme = (newTheme) => {
- theme.value = newTheme
- localStorage.setItem('theme', newTheme)
- applyTheme()
-}
-
-const applyTheme = () => {
- const root = document.documentElement
- let effectiveTheme = theme.value
-
- if (theme.value === 'system') {
- effectiveTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
- }
-
- if (effectiveTheme === 'dark') {
- root.classList.add('dark')
- } else {
- root.classList.remove('dark')
- }
-}
-
 const route = useRoute()
 const mainContent = ref(null)
 
@@ -48,19 +26,6 @@ watch(() => route.path, () => {
  if (mainContent.value) {
  mainContent.value.scrollTo({ top: 0, behavior: 'instant' })
  }
-})
-
-onMounted(() => {
- applyTheme()
- window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
- if (theme.value === 'system') applyTheme()
- })
- window.addEventListener('storage', (e) => {
- if (e.key === 'theme') {
- theme.value = e.newValue || 'system'
- applyTheme()
- }
- })
 })
 </script>
 
@@ -73,7 +38,7 @@ onMounted(() => {
 
  <!-- Overlay for mobile -->
  <div v-if="isSidebarOpen && isAuthenticated" @click="isSidebarOpen = false"
- class="lg:hidden fixed inset-0 bg-slate-950/60 opacity-95 z-[55] transition-opacity print:hidden"></div>
+ class="lg:hidden fixed inset-0 bg-slate-950/60 opacity-95 z-55 transition-opacity print:hidden"></div>
 
  <!-- Main Content Area -->
  <div
@@ -105,7 +70,7 @@ onMounted(() => {
  <!-- Global Toast Notifications -->
  <transition name="toast">
  <div v-if="toast.show"
- class="fixed top-6 right-6 z-[200] flex items-center gap-3 px-6 py-4 rounded-2xl shadow-sm border border-slate-300 dark:border-white/10 max-w-sm bg-white dark:bg-slate-900">
+ class="fixed top-6 right-6 z-200 flex items-center gap-3 px-6 py-4 rounded-2xl shadow-sm border border-slate-300 dark:border-white/10 max-w-sm bg-white dark:bg-slate-900">
  <div class="p-2 rounded-xl" :class="{
  'bg-green-600 text-white': toast.type === 'success',
  'bg-red-600 text-white': toast.type === 'error',

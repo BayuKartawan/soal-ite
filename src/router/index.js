@@ -16,7 +16,6 @@ const routes = [
     { path: '/lembar-jawaban', name: 'Lembar Jawaban', component: LembarJawaban },
     { path: '/rekap-jawaban', name: 'Rekap Jawaban', component: RekapJawaban },
     { path: '/kisi-kisi', name: 'Kisi-kisi (AI)', component: () => import('../views/KisiKisi.vue') },
-    { path: '/kartu-ujian', name: 'Kartu Ujian', component: () => import('../views/KartuUjian.vue') },
     { path: '/pengaturan', name: 'Pengaturan', component: Pengaturan },
     { path: '/print-soal', name: 'Cetak Soal', component: () => import('../views/PrintSoal.vue') },
 ]

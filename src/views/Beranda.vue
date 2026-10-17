@@ -1,7 +1,7 @@
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { History, Calendar, PlayCircle, Trash2, AlertTriangle, FilePlus, School, ListChecks, FileSpreadsheet } from 'lucide-vue-next'
+import { History, Calendar, Trash2, AlertTriangle, FilePlus, School, ListChecks, FileSpreadsheet } from 'lucide-vue-next'
 
 const router = useRouter()
 const historyList = ref([])
@@ -18,11 +18,6 @@ onMounted(() => {
  // Merge and sort by date descending
  historyList.value = [...quizH, ...kisiH].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 10)
 })
-
-
-const isVideoPlaying = ref(false)
-const videoThumbnail = 'https://img.youtube.com/vi/HZGtnhqeL04/maxresdefault.jpg'
-
 
 const viewHistory = (item) => {
  if (item.activityType === 'Kisi-kisi' || item.type === 'Kisi-kisi') {
@@ -113,7 +108,7 @@ const clearAllHistory = () => {
  v-for="(item, index) in historyList" 
  :key="item.id" 
  @click="viewHistory(item)"
- class="group relative flex flex-col md:flex-row md:items-center gap-4 p-5 rounded-[24px] bg-white dark:bg-slate-900/40 hover:bg-slate-50 dark:hover:bg-indigo-500/5 border border-slate-200 dark:border-white/5 hover:border-indigo-500/30 dark:hover:border-indigo-500/30 transition-all cursor-pointer shadow-sm hover:shadow-sm hover:-translate-y-1"
+ class="group relative flex flex-col md:flex-row md:items-center gap-4 p-5 rounded-3xl bg-white dark:bg-slate-900/40 hover:bg-slate-50 dark:hover:bg-indigo-500/5 border border-slate-200 dark:border-white/5 hover:border-indigo-500/30 dark:hover:border-indigo-500/30 transition-all cursor-pointer shadow-sm hover:shadow-sm hover:-translate-y-1"
  >
  <!-- Type Indicator Strip -->
  <div 
@@ -122,7 +117,7 @@ const clearAllHistory = () => {
  ></div>
 
  <!-- Icon/Number -->
- <div class="flex-shrink-0 flex items-center gap-4">
+ <div class="shrink-0 flex items-center gap-4">
  <div 
  class="w-12 h-12 rounded-2xl flex items-center justify-center font-bold text-lg transition-transform group-hover:scale-110"
  :class="item.activityType === 'Kisi-kisi' || item.type === 'Kisi-kisi' ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400' : 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400'"
@@ -193,43 +188,5 @@ const clearAllHistory = () => {
  </div>
  </div>
 
- <div class=" p-8 rounded-3xl border border-slate-300 dark:border-white/10 shadow-sm dark:shadow-none">
- <div class="flex items-center gap-3 mb-6">
- <div class="p-2 bg-red-500/10 text-red-500 rounded-xl">
- <PlayCircle :size="24" />
- </div>
- <h2 class="text-xl font-bold text-slate-900 dark:text-white">Tutorial Pemakaian</h2>
- </div>
- <div class="aspect-video rounded-2xl overflow-hidden border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-slate-900/50 relative group cursor-pointer" @click="isVideoPlaying = true">
- <template v-if="!isVideoPlaying">
- <img 
- :src="videoThumbnail" 
- alt="Video Tutorial Thumbnail" 
- class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
- />
- <div class="absolute inset-0 bg-slate-900/80 flex items-center justify-center transition-colors group-hover:bg-slate-900/40">
- <div class="w-20 h-20 bg-white/20 opacity-95 rounded-full flex items-center justify-center border border-white/30 transform transition-all duration-300 group-hover:scale-110 group-hover:bg-white/40">
- <PlayCircle :size="48" class="text-white fill-white/20" />
- </div>
- </div>
- <div class="absolute bottom-4 left-6 right-6">
- <p class="text-white font-medium text-lg drop-shadow-sm">Tonton Tutorial Penggunaan</p>
- <p class="text-white/80 text-sm">Pelajari cara lengkap membuat kisi-kisi dan soal otomatis</p>
- </div>
- </template>
- <iframe 
- v-else
- width="100%" 
- height="100%" 
- src="https://www.youtube.com/embed/HZGtnhqeL04?si=X6hvzbUfLT2kmaR1&autoplay=1" 
- title="YouTube video player" 
- frameborder="0" 
- allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
- referrerpolicy="strict-origin-when-cross-origin"
- allowfullscreen
- class="w-full h-full"
- ></iframe>
- </div>
- </div>
  </div>
 </template>

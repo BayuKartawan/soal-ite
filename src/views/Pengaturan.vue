@@ -1,8 +1,8 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { 
- Save, Key, ShieldCheck, Eye, EyeOff, Sun, Moon, 
- Laptop, Palette, Info, User, Github, Globe, ExternalLink 
+ Save, Key, ShieldCheck, Eye, EyeOff,
+ Info, User, Github, Globe, ExternalLink 
 } from 'lucide-vue-next'
 
 const appName = import.meta.env.VITE_APP_NAME || 'Pisiki'
@@ -12,34 +12,10 @@ const apiKey = ref('')
 const showKey = ref(false)
 const saved = ref(false)
 const loading = ref(false)
-const currentTheme = ref(localStorage.getItem('theme') || 'system')
 
 onMounted(() => {
  apiKey.value = localStorage.getItem('gemini_api_key') || ''
 })
-
-const themes = [
- { id: 'light', name: 'Terang', icon: Sun },
- { id: 'dark', name: 'Gelap', icon: Moon },
- { id: 'system', name: 'Sistem', icon: Laptop }
-]
-
-const updateTheme = (themeId) => {
- currentTheme.value = themeId
- localStorage.setItem('theme', themeId)
- 
- const root = document.documentElement
- let effectiveTheme = themeId
- if (themeId === 'system') {
- effectiveTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
- }
- 
- if (effectiveTheme === 'dark') {
- root.classList.add('dark')
- } else {
- root.classList.remove('dark')
- }
-}
 
 const saveApiKey = async () => {
  if (!apiKey.value) return
@@ -76,7 +52,7 @@ const saveApiKey = async () => {
  <div class="animate-in slide-in-from-bottom-4 duration-500">
  <div class="mb-8">
  <h1 class="text-3xl font-bold text-slate-900 dark:text-white mb-2">Pengaturan</h1>
- <p class="text-slate-500 dark:text-gray-400">Konfigurasi API Key, preferensi aplikasi, dan informasi sistem.</p>
+ <p class="text-slate-500 dark:text-gray-400">Konfigurasi API Key dan informasi sistem.</p>
  </div>
 
  <!-- Masonry-like Grid Layout -->
@@ -134,39 +110,6 @@ const saveApiKey = async () => {
  </div>
  </div>
 
- <!-- Theme Section -->
- <div class="break-inside-avoid p-6 md:p-8 rounded-3xl border border-slate-300 dark:border-white/10 mb-6">
- <div class="mb-6 flex items-center gap-3 border-b border-slate-300 dark:border-white/10 pb-4">
- <div class="p-2 bg-purple-500/10 rounded-lg">
- <Palette class="text-purple-600 dark:text-purple-400" :size="24" />
- </div>
- <div>
- <h2 class="text-lg font-bold text-slate-900 dark:text-white">Tampilan Aplikasi</h2>
- <p class="text-sm text-slate-500 dark:text-gray-400">Sesuaikan tema sesuai preferensi Anda</p>
- </div>
- </div>
-
- <div class="space-y-4">
- <label class="block text-sm font-bold text-slate-700 dark:text-gray-300">
- Pilih Tema
- </label>
- <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
- <button 
- v-for="t in themes" 
- :key="t.id"
- @click="updateTheme(t.id)"
- class="flex items-center gap-3 px-4 py-3 rounded-2xl border transition-all"
- :class="currentTheme === t.id 
- ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm ' 
- : 'bg-slate-200 dark:bg-white/5 border-slate-300 dark:border-white/10 text-slate-600 dark:text-gray-400 hover:border-indigo-400'"
- >
- <component :is="t.icon" :size="18" />
- <span class="font-bold text-sm">{{ t.name }}</span>
- </button>
- </div>
- </div>
- </div>
-
  <!-- About App Section -->
  <div class="break-inside-avoid p-6 md:p-8 rounded-3xl border border-slate-300 dark:border-white/10 mb-6">
  <div class="mb-6 flex items-center gap-3 border-b border-slate-300 dark:border-white/10 pb-4">
@@ -210,7 +153,7 @@ const saveApiKey = async () => {
  </div>
 
  <div class="flex items-center gap-4 mb-6">
- <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white text-2xl font-bold shadow-sm">
+ <div class="w-16 h-16 rounded-2xl bg-linear-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white text-2xl font-bold shadow-sm">
  BK
  </div>
  <div>
