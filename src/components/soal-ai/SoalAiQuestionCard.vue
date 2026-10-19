@@ -1,0 +1,94 @@
+<script setup lang="ts">
+import type { QuestionItem } from '../../types/soalAi'
+
+interface Props {
+  question: QuestionItem
+}
+
+defineProps<Props>()
+
+const getTypeBadge = (question: QuestionItem): { text: string; class: string } => {
+  if (question.tipe === 'pilgan' || question.pilihan) {
+    return { text: 'PG', class: 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border-indigo-200/80 dark:border-indigo-800/40' }
+  } else if (question.tipe === 'isian' || question.jawaban_singkat) {
+    return { text: 'Isian', class: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-gray-300 border-slate-200 dark:border-white/10' }
+  } else if (question.tipe === 'uraian' || question.jawaban_referensi) {
+    return { text: 'Uraian', class: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-gray-300 border-slate-200 dark:border-white/10' }
+  }
+  return { text: '?', class: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-white/10' }
+}
+</script>
+
+<template>
+  <div
+    class="p-3.5 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-300 dark:border-white/10 hover:border-indigo-500/50 dark:hover:border-white/20 transition-all bg-white dark:bg-slate-900/40 shadow-sm">
+    <div class="flex flex-col sm:flex-row gap-3 sm:gap-4">
+      <!-- Header Nomor & Tipe -->
+      <div
+        class="flex items-center justify-between sm:flex-col sm:items-center sm:justify-start gap-2 shrink-0 pb-2 sm:pb-0 border-b sm:border-b-0 border-slate-100 dark:border-white/5">
+        <div class="flex items-center sm:flex-col gap-2">
+          <span
+            class="w-7 h-7 sm:w-10 sm:h-10 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 rounded-lg sm:rounded-xl flex items-center justify-center font-bold text-xs sm:text-base">
+            {{ question.no }}
+          </span>
+          <span :class="getTypeBadge(question).class"
+            class="text-[9px] sm:text-[10px] font-bold px-2 py-0.5 sm:py-1 rounded sm:rounded-md uppercase border">
+            {{ getTypeBadge(question).text }}
+          </span>
+        </div>
+
+        <span v-if="question.kunci"
+          class="sm:hidden text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/30 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">
+          Kunci: {{ question.kunci.toUpperCase() }}
+        </span>
+      </div>
+
+      <!-- Konten Pertanyaan & Jawaban -->
+      <div class="space-y-2.5 sm:space-y-4 flex-1 min-w-0">
+        <p
+          class="whitespace-pre-line text-slate-900 dark:text-white text-xs sm:text-base font-normal sm:font-medium leading-relaxed font-arabic-ui text-left">
+          {{ question.pertanyaan }}
+        </p>
+
+        <!-- Pilihan Ganda -->
+        <div v-if="question.pilihan" class="grid grid-cols-1 md:grid-cols-2 gap-2 sm:gap-3">
+          <div v-for="(opt, idx) in question.pilihan" :key="idx"
+            :class="String.fromCharCode(97 + idx) === question.kunci ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 font-semibold' : 'bg-slate-100 dark:bg-white/5 border-slate-300 dark:border-white/5 text-slate-600 dark:text-gray-400'"
+            class="p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border text-xs sm:text-sm transition-colors font-arabic-ui text-left">
+            <span class="font-bold mr-1.5 sm:mr-2">{{ String.fromCharCode(97 + idx) }}.</span>
+            {{ typeof opt === 'string' ? opt.replace(/^[a-z]\.\s*/i, '') : opt }}
+          </div>
+        </div>
+
+        <!-- Isian Singkat -->
+        <div v-if="question.jawaban_singkat"
+          class="p-2.5 sm:p-4 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-white/10 rounded-xl sm:rounded-2xl">
+          <p class="text-[10px] sm:text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase mb-1 sm:mb-2">
+            Jawaban Singkat:</p>
+          <p class="text-xs sm:text-sm font-semibold text-slate-700 dark:text-gray-300 font-arabic-ui text-left">
+            {{ question.jawaban_singkat }}
+          </p>
+        </div>
+
+        <!-- Uraian -->
+        <div v-if="question.jawaban_referensi"
+          class="p-2.5 sm:p-4 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-white/10 rounded-xl sm:rounded-2xl">
+          <p class="text-[10px] sm:text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase mb-1 sm:mb-2">
+            Jawaban Referensi:</p>
+          <p class="text-xs sm:text-sm text-slate-700 dark:text-gray-300 leading-relaxed font-arabic-ui text-left">
+            {{ question.jawaban_referensi }}
+          </p>
+        </div>
+
+        <div v-if="question.penjelasan"
+          class="p-2.5 sm:p-4 bg-slate-100/70 dark:bg-slate-900/40 rounded-xl sm:rounded-2xl border border-slate-200 dark:border-white/5">
+          <p class="text-[10px] sm:text-xs font-bold text-slate-500 dark:text-gray-500 uppercase mb-1 sm:mb-2">
+            Penjelasan:</p>
+          <p class="text-[11px] sm:text-xs text-slate-500 dark:text-gray-400 italic leading-relaxed font-arabic-ui text-left">
+            {{ question.penjelasan }}
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>

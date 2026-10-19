@@ -1,11 +1,63 @@
-<script setup>
+<script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { Printer, ChevronLeft } from 'lucide-vue-next'
 
+interface QuestionItem {
+  id?: string | number
+  no?: number
+  tipe: 'pilgan' | 'isian' | 'uraian' | string
+  pertanyaan: string
+  pilihan?: string[]
+  kunci?: string
+  jawaban_singkat?: string
+  jawaban_referensi?: string
+  penjelasan?: string
+  gambar?: string | null
+  gambarName?: string
+  [key: string]: any
+}
+
+interface PrintConfig {
+  curriculum?: string
+  examName?: string
+  examNameCustom?: string
+  subject?: string
+  grade?: string
+  examDate?: string
+  examStartTime?: string
+  examEndTime?: string
+  [key: string]: any
+}
+
+interface PrintData {
+  config: PrintConfig
+  questions: QuestionItem[]
+}
+
+interface CustomKop {
+  logo: string
+  name: string
+  nsm: string
+  npsn: string
+  akreditasi: string
+  address: string
+}
+
+interface PageItem {
+  type: 'header' | 'footer' | 'q' | 'kunci'
+  text?: string
+  data?: QuestionItem
+  num?: number
+}
+
+interface PageData {
+  items: PageItem[]
+}
+
 const router = useRouter()
 
-const printData = ref(null)
+const printData = ref<PrintData | null>(null)
 const madrasahData = {
  name: 'MADRASAH IBTIDAIYAH NW PENYENGGIR',
  nsm: '111252030083',
@@ -13,7 +65,7 @@ const madrasahData = {
  akreditasi: 'B',
 }
 
-const customKop = ref({
+const customKop = ref<CustomKop>({
  logo: '',
  name: madrasahData.name,
  nsm: madrasahData.nsm,
@@ -34,28 +86,28 @@ onMounted(() => {
  }
 })
 
-const handlePrint = () => {
+const handlePrint = (): void => {
  window.print()
 }
 
-const handleBack = () => {
+const handleBack = (): void => {
  router.back()
 }
 
-const getFullExamName = computed(() => {
+const getFullExamName = computed<string>(() => {
  if (!printData.value) return ''
  const c = printData.value.config
- return c.examName === 'Input Manual' ? (c.examNameCustom || 'Ujian Madrasah') : c.examName
+ return c.examName === 'Input Manual' ? (c.examNameCustom || 'Ujian Madrasah') : (c.examName || '')
 })
 
-const getAcademicYear = () => {
+const getAcademicYear = (): string => {
  const currentYear = new Date().getFullYear()
  const currentMonth = new Date().getMonth() + 1
  const startYear = currentMonth >= 7 ? currentYear : currentYear - 1
  return `${startYear}/${startYear + 1}`
 }
 
-const formatText = (text) => {
+const formatText = (text?: string): string => {
  if (!text) return ''
  // Deteksi karakter Arab dan wrap dengan font khusus Arab
  const arabicRegex = /([\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF\s\d,،؛؟]+)/g;
@@ -68,10 +120,10 @@ const formatText = (text) => {
  }).join('')
 }
 
-const questionPages = computed(() => {
+const questionPages = computed<PageData[]>(() => {
  if (!printData.value) return []
  
- const items = []
+ const items: PageItem[] = []
  
  const pilgan = printData.value.questions.filter(q => q.tipe === 'pilgan')
  if (pilgan.length) {
@@ -93,9 +145,10 @@ const questionPages = computed(() => {
 
  items.push({ type: 'footer', text: '--- Selamat Mengerjakan ---' })
 
- const getWeight = (item) => {
+ const getWeight = (item: PageItem): number => {
  if (item.type === 'header') return 40
  if (item.type === 'footer') return 40
+ if (!item.data) return 0
  
  let h = 25 // Base height for question number and margins
  
@@ -117,12 +170,12 @@ const questionPages = computed(() => {
  return h
  }
 
- const pagesResult = []
- let currentPage = { items: [] }
+ const pagesResult: PageData[] = []
+ let currentPage: PageData = { items: [] }
  
  const PAGE_1_MAX_HEIGHT = 1840
  const NORMAL_PAGE_MAX_HEIGHT = 2160
- const GET_MAX_H = (isPage1) => (isPage1 ? PAGE_1_MAX_HEIGHT : NORMAL_PAGE_MAX_HEIGHT)
+ const GET_MAX_H = (isPage1: boolean): number => (isPage1 ? PAGE_1_MAX_HEIGHT : NORMAL_PAGE_MAX_HEIGHT)
  
  for (let i = 0; i < items.length; i++) {
  const item = items[i]
@@ -147,10 +200,10 @@ const questionPages = computed(() => {
  return pagesResult
 })
 
-const answerKeyPages = computed(() => {
+const answerKeyPages = computed<PageData[]>(() => {
  if (!printData.value) return []
  
- const items = []
+ const items: PageItem[] = []
  
  const pilgan = printData.value.questions.filter(q => q.tipe === 'pilgan')
  if (pilgan.length) {
@@ -170,15 +223,16 @@ const answerKeyPages = computed(() => {
  uraian.forEach((q, i) => items.push({ type: 'kunci', data: q, num: i + 1 }))
  }
 
- const getWeight = (item) => {
+ const getWeight = (item: PageItem): number => {
  if (item.type === 'header') return 40
+ if (!item.data) return 0
  
  let h = 30 // Base height for margins
  
  let ansText = ''
- if (item.data.tipe === 'pilgan') ansText = item.data.kunci
- else if (item.data.tipe === 'isian') ansText = item.data.jawaban_singkat
- else if (item.data.tipe === 'uraian') ansText = item.data.jawaban_referensi
+ if (item.data.tipe === 'pilgan') ansText = item.data.kunci || ''
+ else if (item.data.tipe === 'isian') ansText = item.data.jawaban_singkat || ''
+ else if (item.data.tipe === 'uraian') ansText = item.data.jawaban_referensi || ''
  
  const textLen = (ansText || '').length
  const lines = Math.max(1, Math.ceil(textLen / 45))
@@ -193,12 +247,12 @@ const answerKeyPages = computed(() => {
  return h
  }
 
- const pagesResult = []
- let currentPage = { items: [] }
+ const pagesResult: PageData[] = []
+ let currentPage: PageData = { items: [] }
  
  const PAGE_1_MAX_HEIGHT = 1840
  const NORMAL_PAGE_MAX_HEIGHT = 2160
- const GET_MAX_H = (isPage1) => (isPage1 ? PAGE_1_MAX_HEIGHT : NORMAL_PAGE_MAX_HEIGHT)
+ const GET_MAX_H = (isPage1: boolean): number => (isPage1 ? PAGE_1_MAX_HEIGHT : NORMAL_PAGE_MAX_HEIGHT)
  
  for (let i = 0; i < items.length; i++) {
  const item = items[i]
@@ -230,10 +284,14 @@ const answerKeyPages = computed(() => {
 
  <!-- Toolbar -->
  <div class="sticky top-0 z-50 bg-white/90 dark:bg-slate-900/90 border-b border-slate-200 dark:border-slate-800 p-4 flex flex-col sm:flex-row justify-between items-center gap-4 print:hidden">
- <button @click="handleBack" class="flex items-center gap-2 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 font-bold px-4 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-all">
- <ChevronLeft :size="20" />
- Kembali
- </button>
+ <div class="flex items-center gap-3">
+   <button @click="handleBack" class="flex items-center gap-2 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 font-bold px-4 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-all">
+     <ChevronLeft :size="20" />
+     Kembali
+   </button>
+   <div class="h-4 w-px bg-slate-200 dark:bg-white/10 hidden sm:block"></div>
+   <Breadcrumb class="hidden sm:flex" />
+ </div>
  <div class="flex items-center gap-4">
  <span class="text-sm font-medium text-slate-500 dark:text-slate-400 hidden sm:inline">Preview Cetak Soal (F4)</span>
  <button @click="handlePrint" class="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white px-6 py-2.5 rounded-xl font-bold transition-all shadow-sm">
@@ -295,7 +353,7 @@ const answerKeyPages = computed(() => {
  
  <!-- QUESTION -->
  <div v-else-if="item.type === 'q'" class="flex gap-2 text-[11pt]">
- <span class="min-w-[18px]">{{ item.num }}.</span>
+ <span class="min-w-4.5">{{ item.num }}.</span>
  <div class="flex-1 overflow-hidden">
  <p class="leading-snug whitespace-pre-wrap" v-html="formatText(item.data.pertanyaan)"></p>
  
@@ -364,11 +422,11 @@ const answerKeyPages = computed(() => {
             
             <!-- QUESTION -->
             <div v-else-if="item.type === 'kunci'" class="flex gap-2 text-[11pt] mb-3 border-b border-slate-100 pb-2">
-              <span class="min-w-[20px]">{{ item.num }}.</span>
+              <span class="min-w-5">{{ item.num }}.</span>
               <div class="flex-1 overflow-hidden">
                 <!-- Answer Row -->
                 <div class="flex gap-2 items-start">
-                  <span class="text-slate-500 font-bold min-w-[65px]">Jawaban:</span>
+                  <span class="text-slate-500 font-bold min-w-16.25">Jawaban:</span>
                   <div class="flex-1">
                     <p v-if="item.data.tipe === 'pilgan'" class="font-bold uppercase">{{ item.data.kunci }}</p>
                     <p v-else-if="item.data.tipe === 'isian'" class="font-bold leading-snug whitespace-pre-wrap" v-html="formatText(item.data.jawaban_singkat)"></p>
@@ -378,7 +436,7 @@ const answerKeyPages = computed(() => {
 
                 <!-- Explanation Row -->
                 <div v-if="item.data.penjelasan" class="flex gap-2 items-start mt-1.5 text-[10pt]">
-                  <span class="text-slate-400 font-bold italic min-w-[65px]">Penjelasan:</span>
+                  <span class="text-slate-400 font-bold italic min-w-16.25">Penjelasan:</span>
                   <p class="flex-1 italic text-slate-600 leading-snug" v-html="formatText(item.data.penjelasan)"></p>
                 </div>
               </div>

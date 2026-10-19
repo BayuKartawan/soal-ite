@@ -1,79 +1,94 @@
-<script setup>
+<script setup lang="ts">
 import { 
- LayoutDashboard, 
- FilePlus, 
- ClipboardList, 
- Settings, 
- LogOut, 
- ListChecks,
- ChevronLeft,
- ChevronRight,
- FileSpreadsheet,
- PenLine
+  Home, 
+  FilePlus, 
+  ClipboardList, 
+  Settings, 
+  LogOut, 
+  ListChecks,
+  ChevronLeft,
+  ChevronRight,
+  FileSpreadsheet,
+  PenLine,
+  FolderOpen
 } from 'lucide-vue-next'
 import { useRouter, useRoute } from 'vue-router'
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted, type Component } from 'vue'
+
+interface NavItem {
+  name: string
+  path: string
+  icon: Component
+  isAi?: boolean
+}
 
 const router = useRouter()
 const route = useRoute()
 
-const navItems = [
-  { name: 'Beranda', path: '/', icon: LayoutDashboard },
-  { name: 'Kisi-kisi', path: '/kisi-kisi', icon: FileSpreadsheet, isAi: true },
-  { name: 'Buat Soal', path: '/buat-soal', icon: FilePlus, isAi: true },
-  { name: 'Soal Manual', path: '/input-manual', icon: PenLine },
-  { name: 'Lembar Jawaban', path: '/lembar-jawaban', icon: ClipboardList },
-  { name: 'Rekap Jawaban', path: '/rekap-jawaban', icon: ListChecks, isAi: true },
+const navItems: NavItem[] = [
+  { name: 'Beranda', path: '/', icon: Home },
+  { name: 'Direktori', path: '/direktori', icon: FolderOpen },
   { name: 'Pengaturan', path: '/pengaturan', icon: Settings },
 ]
 
-const isActive = (path) => route.path === path
-
-const props = defineProps({
- isOpen: {
- type: Boolean,
- default: false
- },
- isCollapsed: {
- type: Boolean,
- default: false
- }
-})
-
-const emit = defineEmits(['close', 'toggle-collapse'])
-
-const handleNavClick = () => {
- if (window.innerWidth < 1024) {
- emit('close')
- }
+const isActive = (path: string): boolean => {
+  if (path === '/direktori') {
+    return route.path.startsWith('/direktori') || 
+           route.path === '/soal-ai' || 
+           route.path === '/soal-manual' ||
+           route.path === '/buat-soal' || 
+           route.path === '/input-manual' ||
+           route.path === '/kisi-kisi' ||
+           route.path === '/lembar-jawaban' ||
+           route.path === '/print-soal' ||
+           route.path === '/rekap-jawaban'
+  }
+  return route.path === path
 }
 
-const hasApiKey = ref(false)
+interface Props {
+  isOpen?: boolean
+  isCollapsed?: boolean
+}
 
-const checkApiKey = () => {
- hasApiKey.value = !!localStorage.getItem('gemini_api_key')
+const props = withDefaults(defineProps<Props>(), {
+  isOpen: false,
+  isCollapsed: false
+})
+
+const emit = defineEmits<{
+  (e: 'close'): void
+  (e: 'toggle-collapse'): void
+}>()
+
+const handleNavClick = (): void => {
+  if (window.innerWidth < 1024) {
+    emit('close')
+  }
+}
+
+const hasApiKey = ref<boolean>(false)
+
+const checkApiKey = (): void => {
+  hasApiKey.value = !!localStorage.getItem('gemini_api_key')
 }
 
 onMounted(() => {
- checkApiKey()
- window.addEventListener('storage', checkApiKey)
+  checkApiKey()
+  window.addEventListener('storage', checkApiKey)
 })
 
 onUnmounted(() => {
- window.removeEventListener('storage', checkApiKey)
+  window.removeEventListener('storage', checkApiKey)
 })
 
-const appName = import.meta.env.VITE_APP_NAME || 'Pisiki'
-const appVersion = import.meta.env.VITE_APP_VERSION || '1.0'
+const appName = 'sopoqtes'
 </script>
 
 <template>
   <aside 
-  class="h-screen bg-white dark:bg-slate-900 border-r border-slate-300 dark:border-slate-800 flex flex-col fixed left-0 top-0 z-60 transition-all duration-300 ease-in-out print:hidden"
-  :class="[
-  isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
-  isCollapsed ? 'w-20' : 'w-64'
-  ]"
+  class="hidden lg:flex h-screen bg-white dark:bg-slate-900 border-r border-slate-300 dark:border-slate-800 flex-col fixed left-0 top-0 z-60 transition-all duration-300 ease-in-out print:hidden"
+  :class="isCollapsed ? 'w-20' : 'w-64'"
   >
  <div class="p-6 flex items-center justify-between overflow-hidden">
  <div class="flex items-center gap-3 min-w-max">
@@ -82,7 +97,7 @@ const appVersion = import.meta.env.VITE_APP_VERSION || '1.0'
  v-show="!isCollapsed"
  class="text-xl font-bold text-slate-900 dark:text-white transition-opacity duration-300"
  >
- {{ appName }} {{ appVersion }}
+ {{ appName }}
  </h1>
  </div>
  

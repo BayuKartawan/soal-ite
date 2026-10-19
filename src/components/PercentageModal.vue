@@ -1,48 +1,59 @@
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue'
 import { X, AlertCircle } from 'lucide-vue-next'
 
-const props = defineProps({
- show: Boolean,
- activeGrades: {
- type: Array,
- default: () => []
- },
- modelValue: {
- type: Object,
- default: () => ({ '4': 20, '5': 30, '6': 50 })
- }
-})
-
-const emit = defineEmits(['update:show', 'update:modelValue', 'save'])
-
-const close = () => {
- emit('update:show', false)
+interface Props {
+  show?: boolean
+  activeGrades?: (string | number)[]
+  modelValue?: Record<string | number, number>
 }
 
-const updatePercentage = (grade, value) => {
- const numValue = parseInt(value) || 0
- emit('update:modelValue', {
- ...props.modelValue,
- [grade]: numValue
- })
+const props = withDefaults(defineProps<Props>(), {
+  show: false,
+  activeGrades: () => [],
+  modelValue: () => ({ '4': 20, '5': 30, '6': 50 })
+})
+
+const emit = defineEmits<{
+  (e: 'update:show', value: boolean): void
+  (e: 'update:modelValue', value: Record<string | number, number>): void
+  (e: 'save'): void
+}>()
+
+const close = (): void => {
+  emit('update:show', false)
 }
 
-const totalPercentage = computed(() => {
- return props.activeGrades.reduce((acc, grade) => {
- return acc + (parseInt(props.modelValue[grade]) || 0)
- }, 0)
+const updatePercentage = (grade: string | number, value: string | number): void => {
+  const numValue = parseInt(String(value)) || 0
+  emit('update:modelValue', {
+    ...props.modelValue,
+    [grade]: numValue
+  })
+}
+
+const handleInput = (grade: string | number, event: Event): void => {
+  const target = event.target as HTMLInputElement | null
+  if (target) {
+    updatePercentage(grade, target.value)
+  }
+}
+
+const totalPercentage = computed<number>(() => {
+  return props.activeGrades.reduce<number>((acc, grade) => {
+    return acc + (parseInt(String(props.modelValue[grade])) || 0)
+  }, 0)
 })
 
-const isTotalValid = computed(() => {
- return totalPercentage.value === 100
+const isTotalValid = computed<boolean>(() => {
+  return totalPercentage.value === 100
 })
 
-const saveAndClose = () => {
- if (isTotalValid.value) {
- emit('save')
- close()
- }
+const saveAndClose = (): void => {
+  if (isTotalValid.value) {
+    emit('save')
+    close()
+  }
 }
 </script>
 
@@ -70,7 +81,7 @@ const saveAndClose = () => {
  <div class="flex-1 flex items-center relative">
  <input 
  :value="modelValue[grade]" 
- @input="updatePercentage(grade, $event.target.value)"
+ @input="handleInput(grade, $event)"
  type="number" 
  min="0" 
  max="100" 

@@ -1,0 +1,791 @@
+<script setup lang="ts">
+import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { useRouter } from 'vue-router'
+import { 
+  FolderOpen, FileText, FileSpreadsheet, Sparkles, Trash2, Search, 
+  Filter, Plus, Clock, ChevronRight, MoreVertical, 
+  PenLine, Download, AlertCircle, CheckCircle, FilePlus,
+  ClipboardList, ChevronDown, ListChecks
+} from 'lucide-vue-next'
+import ConfirmModal from '../../components/ConfirmModal.vue'
+import ApiKeyModal from '../../components/ApiKeyModal.vue'
+
+interface HistoryItem {
+  id: string | number
+  subject?: string
+  examName?: string
+  examNameCustom?: string
+  grade?: string
+  curriculum?: string
+  count?: number
+  results?: any[]
+  date: string
+  model?: string
+  [key: string]: any
+}
+
+interface DirectoryFile {
+  id: string | number
+  type: 'manual' | 'ai' | 'kisi'
+  icon: any
+  title: string
+  subtitle: string
+  grade?: string
+  curriculum?: string
+  academicYear?: string
+  count: number
+  date: string
+  model?: string
+  storageKey: 'quiz_history' | 'kisi_history'
+  badge: string
+  badgeClass: string
+  iconClass: string
+  hasKisiKisi?: boolean
+}
+
+interface ToastState {
+  show: boolean
+  message: string
+  type: 'success' | 'error' | 'info'
+}
+
+const router = useRouter()
+const confirmModal = ref<any>(null)
+const showApiKeyModal = ref<boolean>(false)
+
+const checkApiKey = (): boolean => {
+  const key = localStorage.getItem('gemini_api_key')
+  return !!(key && key.trim())
+}
+
+const handleCreateSoalAi = (): void => {
+  showCreateDropdown.value = false
+  if (!checkApiKey()) {
+    showApiKeyModal.value = true
+    return
+  }
+  router.push('/direktori/soal-ai')
+}
+
+const searchQuery = ref<string>('')
+const sortBy = ref<'newest' | 'oldest' | 'name'>('newest') // 'newest', 'oldest', 'name'
+const showCreateDropdown = ref<boolean>(false)
+const activeMenu = ref<{ file: DirectoryFile; top: number; right: number } | null>(null)
+
+const quizHistory = ref<HistoryItem[]>([])
+const kisiHistory = ref<HistoryItem[]>([])
+
+const toast = ref<ToastState>({
+  show: false,
+  message: '',
+  type: 'success'
+})
+
+const showToast = (message: string, type: 'success' | 'error' | 'info' = 'success'): void => {
+  toast.value = { show: true, message, type }
+  setTimeout(() => {
+    toast.value.show = false
+  }, 3000)
+}
+
+const loadData = (): void => {
+  quizHistory.value = JSON.parse(localStorage.getItem('quiz_history') || '[]')
+  kisiHistory.value = JSON.parse(localStorage.getItem('kisi_history') || '[]')
+}
+
+const toggleMenu = (file: DirectoryFile, event: MouseEvent): void => {
+  event.stopPropagation()
+  if (activeMenu.value?.file.id === file.id) {
+    activeMenu.value = null
+    return
+  }
+  const button = (event.currentTarget as HTMLElement) || (event.target as HTMLElement).closest('button')
+  if (!button) return
+  const rect = button.getBoundingClientRect()
+  
+  const menuHeight = 240
+  const spaceBelow = window.innerHeight - rect.bottom
+  const openUpward = spaceBelow < menuHeight && rect.top > menuHeight
+
+  activeMenu.value = {
+    file,
+    top: Math.round(openUpward ? Math.max(10, rect.top - menuHeight) : rect.bottom + 6),
+    right: Math.round(Math.max(16, window.innerWidth - rect.right))
+  }
+}
+
+const closeMenu = (): void => {
+  activeMenu.value = null
+}
+
+const handleOpenFile = (file: DirectoryFile): void => {
+  closeMenu()
+  openFile(file)
+}
+
+const openKisiKisi = (file: DirectoryFile): void => {
+  closeMenu()
+  router.push({ path: '/direktori/kisi-kisi', query: { quizId: file.id } })
+}
+
+const openLembarJawaban = (file: DirectoryFile): void => {
+  closeMenu()
+  router.push({ path: '/direktori/lembar-jawaban', query: { id: file.id } })
+}
+
+const openRekapJawaban = (file: DirectoryFile): void => {
+  closeMenu()
+  router.push({ path: '/direktori/rekap-jawaban', query: { quizId: file.id } })
+}
+
+const handleDelete = (file: DirectoryFile): void => {
+  closeMenu()
+  deleteFile(file)
+}
+
+const handleOutsideClick = (e: MouseEvent): void => {
+  const target = e.target as HTMLElement | null
+  if (target && !target.closest('#create-dropdown-container')) {
+    showCreateDropdown.value = false
+  }
+}
+
+const handleKeydown = (e: KeyboardEvent): void => {
+  if (e.key === 'Escape') {
+    closeMenu()
+    showCreateDropdown.value = false
+  }
+}
+
+onMounted(() => {
+  loadData()
+  window.addEventListener('storage', loadData)
+  document.addEventListener('click', handleOutsideClick)
+  document.addEventListener('keydown', handleKeydown)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('storage', loadData)
+  document.removeEventListener('click', handleOutsideClick)
+  document.removeEventListener('keydown', handleKeydown)
+})
+
+const getAcademicYear = (dateStr?: string, storedYear?: string): string => {
+  if (storedYear) return storedYear
+  if (!dateStr) return '-'
+  const d = new Date(dateStr)
+  if (isNaN(d.getTime())) return '-'
+  const year = d.getFullYear()
+  const month = d.getMonth() + 1
+  const startYear = month >= 7 ? year : year - 1
+  return `${startYear}/${startYear + 1}`
+}
+
+// Combine all files into a unified list
+const allFiles = computed<DirectoryFile[]>(() => {
+  const files: DirectoryFile[] = []
+
+  const checkHasKisiKisi = (item: HistoryItem): boolean => {
+    if (item.kisiKisi && Array.isArray(item.kisiKisi.results) && item.kisiKisi.results.length > 0) {
+      return true
+    }
+    return kisiHistory.value.some(k => 
+      (k.quizId && k.quizId.toString() === item.id.toString()) ||
+      (k.id && k.id.toString() === item.id.toString()) ||
+      (k.subject === item.subject && k.grade === item.grade && (k.examName === item.examName || !k.examName))
+    )
+  }
+
+  // Add quiz history (AI + manual)
+  quizHistory.value.forEach(item => {
+    const isManual = item.model === 'manual'
+    files.push({
+      id: item.id,
+      type: isManual ? 'manual' : 'ai',
+      icon: isManual ? PenLine : Sparkles,
+      title: item.subject || 'Tanpa Judul',
+      subtitle: item.examName === 'Input Manual' ? (item.examNameCustom || 'Input Manual') : (item.examName || ''),
+      grade: item.grade,
+      curriculum: item.curriculum,
+      academicYear: getAcademicYear(item.date, item.academicYear || item.thn_ajaran),
+      count: item.count || (item.results ? item.results.length : 0),
+      date: item.date,
+      model: item.model,
+      storageKey: 'quiz_history',
+      badge: isManual ? 'Manual' : 'AI',
+      badgeClass: isManual 
+        ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20' 
+        : 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20',
+      iconClass: isManual
+        ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+        : 'bg-purple-500/10 text-purple-600 dark:text-purple-400',
+      hasKisiKisi: checkHasKisiKisi(item)
+    })
+  })
+
+  return files
+})
+
+const filteredFiles = computed<DirectoryFile[]>(() => {
+  let result = [...allFiles.value]
+
+  // Search
+  if (searchQuery.value.trim()) {
+    const q = searchQuery.value.toLowerCase()
+    result = result.filter(f => 
+      f.title.toLowerCase().includes(q) || 
+      f.subtitle.toLowerCase().includes(q) ||
+      f.curriculum?.toLowerCase().includes(q) ||
+      f.academicYear?.toLowerCase().includes(q)
+    )
+  }
+
+  // Sort
+  if (sortBy.value === 'newest') {
+    result.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+  } else if (sortBy.value === 'oldest') {
+    result.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+  } else if (sortBy.value === 'name') {
+    result.sort((a, b) => a.title.localeCompare(b.title))
+  }
+
+  return result
+})
+
+const formatDate = (dateStr?: string): string => {
+  if (!dateStr) return '-'
+  const d = new Date(dateStr)
+  if (isNaN(d.getTime())) return '-'
+  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+const formatTime = (dateStr?: string): string => {
+  if (!dateStr) return '-'
+  const d = new Date(dateStr)
+  if (isNaN(d.getTime())) return '-'
+  const hours = String(d.getHours()).padStart(2, '0')
+  const minutes = String(d.getMinutes()).padStart(2, '0')
+  return `${hours}:${minutes}`
+}
+
+const openFile = (file: DirectoryFile): void => {
+  if (file.type === 'kisi') {
+    // Navigate to kisi-kisi view with the history id
+    router.push({ path: '/direktori/kisi-kisi', query: { id: file.id } })
+  } else if (file.type === 'manual') {
+    // Navigate to soal-manual view with the history id
+    router.push({ path: '/direktori/soal-manual', query: { id: file.id } })
+  } else {
+    // Navigate to soal-ai view with the history id (konfigurasi lengkap dengan materi)
+    if (!checkApiKey()) {
+      showApiKeyModal.value = true
+      return
+    }
+    router.push({ path: '/direktori/soal-ai', query: { id: file.id } })
+  }
+}
+
+const deleteFile = async (file: DirectoryFile): Promise<void> => {
+  const result = await confirmModal.value.show(
+    'Hapus File',
+    `Apakah Anda yakin ingin menghapus "${file.title}" (${file.badge})? Data yang dihapus tidak dapat dikembalikan.`,
+    'Ya, Hapus',
+    'Batal'
+  )
+  if (!result) return
+
+  if (file.storageKey === 'quiz_history') {
+    const history: HistoryItem[] = JSON.parse(localStorage.getItem('quiz_history') || '[]')
+    const updated = history.filter(h => h.id !== file.id)
+    localStorage.setItem('quiz_history', JSON.stringify(updated))
+  } else if (file.storageKey === 'kisi_history') {
+    const history: HistoryItem[] = JSON.parse(localStorage.getItem('kisi_history') || '[]')
+    const updated = history.filter(h => h.id !== file.id)
+    localStorage.setItem('kisi_history', JSON.stringify(updated))
+  }
+  loadData()
+  showToast('File berhasil dihapus!', 'success')
+}
+
+const navigateToBuatSoal = (): void => {
+  router.push('/direktori/soal-ai')
+}
+</script>
+
+<template>
+  <div class="space-y-8 animate-in fade-in duration-500 pb-20">
+
+    <!-- Action & Search Toolbar -->
+    <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+      <!-- Search & Sort Integrated Group -->
+      <div class="flex items-center flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-2xl shadow-xs overflow-hidden focus-within:ring-2 focus-within:ring-indigo-500/50 focus-within:border-indigo-500/50 transition-all">
+        <!-- Search Input -->
+        <div class="relative flex-1 flex items-center">
+          <Search :size="18" class="absolute left-4 text-slate-400 pointer-events-none" />
+          <input
+            v-model="searchQuery"
+            type="text"
+            placeholder="Cari soal atau kisi-kisi..."
+            class="w-full bg-transparent py-3 pl-11 pr-4 text-sm text-slate-900 dark:text-white outline-none placeholder:text-slate-400"
+          />
+        </div>
+
+        <!-- Vertical Divider -->
+        <div class="w-px h-6 bg-slate-200 dark:border-white/10 shrink-0"></div>
+
+        <!-- Filter / Sort Dropdown -->
+        <div class="flex items-center px-2 shrink-0">
+          <Filter :size="15" class="text-slate-400 ml-2 pointer-events-none" />
+          <select
+            v-model="sortBy"
+            class="bg-transparent py-3 pl-1.5 pr-3 text-sm text-slate-700 dark:text-gray-300 outline-none cursor-pointer font-medium"
+          >
+            <option value="newest" class="dark:bg-slate-900">Terbaru</option>
+            <option value="oldest" class="dark:bg-slate-900">Terlama</option>
+            <option value="name" class="dark:bg-slate-900">Nama A-Z</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Buat Dokumen Button (Dropdown) -->
+      <div id="create-dropdown-container" class="relative shrink-0">
+        <button
+          @click.stop="showCreateDropdown = !showCreateDropdown"
+          class="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-3 bg-linear-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white rounded-2xl font-bold transition-all shadow-lg shadow-indigo-500/20 hover:shadow-indigo-500/40 active:scale-[0.97] text-sm cursor-pointer whitespace-nowrap"
+        >
+          <Plus :size="18" />
+          <span>Buat Dokumen</span>
+          <ChevronDown :size="16" class="transition-transform duration-200" :class="showCreateDropdown ? 'rotate-180' : ''" />
+        </button>
+
+        <!-- Dropdown Menu -->
+        <Transition
+          enter-active-class="transition duration-200 ease-out"
+          enter-from-class="opacity-0 scale-95 -translate-y-2"
+          enter-to-class="opacity-100 scale-100 translate-y-0"
+          leave-active-class="transition duration-150 ease-in"
+          leave-from-class="opacity-100 scale-100 translate-y-0"
+          leave-to-class="opacity-0 scale-95 -translate-y-2"
+        >
+          <div
+            v-if="showCreateDropdown"
+            class="absolute right-0 mt-2 w-64 bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-white/10 p-2 z-50 space-y-1"
+          >
+            <button
+              type="button"
+              @click="handleCreateSoalAi"
+              class="w-full text-left flex items-center gap-3 p-2.5 rounded-xl hover:bg-violet-50 dark:hover:bg-violet-500/10 transition-colors group cursor-pointer"
+            >
+              <div class="p-2 bg-violet-500/10 text-violet-600 dark:text-violet-400 rounded-lg group-hover:scale-110 transition-transform">
+                <Sparkles :size="16" />
+              </div>
+              <div>
+                <div class="text-xs font-bold text-slate-900 dark:text-white">Soal (AI)</div>
+                <div class="text-[10px] text-slate-500 dark:text-gray-400">Generate soal otomatis</div>
+              </div>
+            </button>
+
+            <router-link
+              to="/direktori/soal-manual"
+              @click="showCreateDropdown = false"
+              class="flex items-center gap-3 p-2.5 rounded-xl hover:bg-emerald-50 dark:hover:bg-emerald-500/10 transition-colors group"
+            >
+              <div class="p-2 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-lg group-hover:scale-110 transition-transform">
+                <PenLine :size="16" />
+              </div>
+              <div>
+                <div class="text-xs font-bold text-slate-900 dark:text-white">Soal Manual</div>
+                <div class="text-[10px] text-slate-500 dark:text-gray-400">Tulis soal secara manual</div>
+              </div>
+            </router-link>
+
+            <router-link
+              to="/direktori/lembar-jawaban"
+              @click="showCreateDropdown = false"
+              class="flex items-center gap-3 p-2.5 rounded-xl hover:bg-blue-50 dark:hover:bg-blue-500/10 transition-colors group"
+            >
+              <div class="p-2 bg-blue-500/10 text-blue-600 dark:text-blue-400 rounded-lg group-hover:scale-110 transition-transform">
+                <ClipboardList :size="16" />
+              </div>
+              <div>
+                <div class="text-xs font-bold text-slate-900 dark:text-white">Lembar Jawaban</div>
+                <div class="text-[10px] text-slate-500 dark:text-gray-400">Format LJK cetak F4/A4</div>
+              </div>
+            </router-link>
+          </div>
+        </Transition>
+      </div>
+    </div>
+
+    <!-- File List -->
+    <div v-if="filteredFiles.length > 0" class="space-y-4">
+      <!-- Desktop Table View (Wide Screen) -->
+      <div class="hidden md:block bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-3xl overflow-hidden shadow-xs">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm border-collapse">
+            <thead>
+              <tr class="bg-slate-50/80 dark:bg-white/5 border-b border-slate-200 dark:border-white/10 text-xs font-bold uppercase text-slate-500 dark:text-gray-400 tracking-wider">
+                <th class="py-4 px-4 text-center w-12">No</th>
+                <th class="py-4 px-5">Mata Pelajaran</th>
+                <th class="py-4 px-4 text-center w-24">Kelas</th>
+                <th class="py-4 px-4 text-center w-32">Tahun Ajaran</th>
+                <th class="py-4 px-5">Ujian</th>
+                <th class="py-4 px-5 w-40">Tanggal Dibuat</th>
+                <th class="py-4 px-4 text-center w-28">Aksi</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-white/5">
+              <tr v-for="(file, idx) in filteredFiles" :key="file.type + '-' + file.id"
+                @click="openFile(file)"
+                class="hover:bg-slate-50/80 dark:hover:bg-white/5 transition-colors cursor-pointer group">
+                <!-- No -->
+                <td class="py-3.5 px-4 text-center font-bold text-slate-400 dark:text-gray-500 text-xs">
+                  {{ idx + 1 }}
+                </td>
+
+                <!-- Mapel -->
+                <td class="py-3.5 px-5">
+                  <span class="font-bold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors block truncate">
+                    {{ file.title }}
+                  </span>
+                </td>
+
+                <!-- Kelas -->
+                <td class="py-3.5 px-4 text-center">
+                  <span class="inline-flex px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-gray-300">
+                    {{ file.grade ? 'Kelas ' + file.grade : '-' }}
+                  </span>
+                </td>
+
+                <!-- Tahun Ajaran -->
+                <td class="py-3.5 px-4 text-center">
+                  <span class="inline-flex px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-gray-300 whitespace-nowrap">
+                    {{ file.academicYear }}
+                  </span>
+                </td>
+
+                <!-- Ujian -->
+                <td class="py-3.5 px-5">
+                  <span class="font-medium text-slate-700 dark:text-gray-300 truncate max-w-xs block text-xs">
+                    {{ file.subtitle || '-' }}
+                  </span>
+                </td>
+
+                <!-- Tanggal Dibuat -->
+                <td class="py-3.5 px-5">
+                  <div class="flex flex-col whitespace-nowrap">
+                    <span class="text-xs font-semibold text-slate-700 dark:text-gray-300">
+                      {{ formatDate(file.date) }}
+                    </span>
+                    <span class="text-[11px] text-slate-400 dark:text-gray-500 flex items-center gap-1 mt-0.5">
+                      <Clock :size="11" class="text-slate-400 shrink-0" />
+                      <span>{{ formatTime(file.date) }}</span>
+                    </span>
+                  </div>
+                </td>
+
+                <!-- Aksi Button -->
+                <td class="py-3.5 px-4 text-center" @click.stop>
+                  <button
+                    @click.stop="toggleMenu(file, $event)"
+                    class="action-menu-trigger inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-indigo-50 dark:bg-white/10 dark:hover:bg-indigo-500/20 text-slate-700 dark:text-gray-200 hover:text-indigo-600 dark:hover:text-indigo-300 border border-slate-200 dark:border-white/10 hover:border-indigo-300 dark:hover:border-indigo-500/40 transition-all cursor-pointer shadow-2xs active:scale-95 group-hover:border-slate-300 dark:group-hover:border-white/20"
+                    :class="activeMenu?.file.id === file.id ? 'bg-indigo-600! text-white! border-indigo-600! shadow-md shadow-indigo-500/20' : ''"
+                    title="Menu Opsi Dokumen"
+                  >
+                    <MoreVertical :size="14" :class="activeMenu?.file.id === file.id ? 'text-white' : 'text-slate-500 dark:text-gray-400'" />
+                    <span>Opsi</span>
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Mobile Card View (Minimalist & Space-saving) -->
+      <div class="md:hidden space-y-2.5">
+        <div
+          v-for="(file, idx) in filteredFiles"
+          :key="file.type + '-' + file.id"
+          @click="openFile(file)"
+          class="p-3.5 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900/60 hover:border-indigo-500/30 transition-all cursor-pointer shadow-xs active:scale-[0.99] space-y-2.5"
+        >
+          <!-- Card Header -->
+          <div class="flex items-start justify-between gap-2.5">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2">
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white truncate">
+                  {{ file.title }}
+                </h3>
+                <span v-if="file.grade" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-gray-300 shrink-0">
+                  Kelas {{ file.grade }}
+                </span>
+              </div>
+              <p v-if="file.subtitle" class="text-xs text-slate-500 dark:text-gray-400 truncate mt-0.5">
+                {{ file.subtitle }}
+              </p>
+            </div>
+
+            <!-- Trigger Button -->
+            <button
+              @click.stop="toggleMenu(file, $event)"
+              class="action-menu-trigger inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-indigo-50 dark:bg-white/10 dark:hover:bg-indigo-500/20 text-slate-700 dark:text-gray-200 hover:text-indigo-600 dark:hover:text-indigo-300 border border-slate-200 dark:border-white/10 hover:border-indigo-300 transition-all shrink-0 cursor-pointer active:scale-95 shadow-2xs"
+              :class="activeMenu?.file.id === file.id ? 'bg-indigo-600! text-white! border-indigo-600!' : ''"
+              aria-label="Menu Opsi"
+            >
+              <MoreVertical :size="14" :class="activeMenu?.file.id === file.id ? 'text-white' : 'text-slate-500 dark:text-gray-400'" />
+              <span>Opsi</span>
+            </button>
+          </div>
+
+          <!-- Card Footer -->
+          <div class="pt-2 border-t border-slate-100 dark:border-white/5 flex items-center justify-between text-[11px] text-slate-400 dark:text-gray-500">
+            <div class="flex items-center gap-1.5">
+              <Clock :size="12" class="text-slate-400 shrink-0" />
+              <span>{{ formatDate(file.date) }}, {{ formatTime(file.date) }}</span>
+            </div>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-gray-300 shrink-0">
+              TA {{ file.academicYear }}
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Empty State -->
+    <div v-else class="min-h-100 rounded-3xl border border-dashed border-slate-300 dark:border-white/10 flex flex-col items-center justify-center p-12 text-center">
+      <div class="w-20 h-20 bg-slate-100 dark:bg-white/5 rounded-full flex items-center justify-center mb-6">
+        <FolderOpen :size="32" class="text-slate-300 dark:text-gray-600" />
+      </div>
+      <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">
+        {{ searchQuery ? 'Tidak ada hasil ditemukan' : 'Belum ada file' }}
+      </h3>
+      <p class="text-slate-500 dark:text-gray-500 max-w-sm mb-6">
+        {{ searchQuery ? 'Coba ubah kata kunci pencarian Anda.' : 'Mulai buat soal dengan AI atau manual untuk melihat daftar file di sini.' }}
+      </p>
+      <div v-if="!searchQuery" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 max-w-3xl w-full">
+        <button
+          type="button"
+          @click="handleCreateSoalAi"
+          class="flex items-center gap-2.5 p-3.5 bg-violet-50 dark:bg-violet-950/30 hover:bg-violet-100 dark:hover:bg-violet-900/40 text-violet-700 dark:text-violet-300 rounded-2xl font-bold transition-all text-xs border border-violet-200 dark:border-violet-800/40 active:scale-[0.98] cursor-pointer text-left"
+        >
+          <Sparkles :size="16" class="shrink-0" />
+          <span>Soal (AI)</span>
+        </button>
+        <router-link to="/direktori/soal-manual"
+          class="flex items-center gap-2.5 p-3.5 bg-emerald-50 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 rounded-2xl font-bold transition-all text-xs border border-emerald-200 dark:border-emerald-800/40 active:scale-[0.98]">
+          <PenLine :size="16" class="shrink-0" />
+          <span>Soal Manual</span>
+        </router-link>
+        <router-link to="/direktori/lembar-jawaban"
+          class="flex items-center gap-2.5 p-3.5 bg-blue-50 dark:bg-blue-950/30 hover:bg-blue-100 dark:hover:bg-blue-900/40 text-blue-700 dark:text-blue-300 rounded-2xl font-bold transition-all text-xs border border-blue-200 dark:border-blue-800/40 active:scale-[0.98]">
+          <ClipboardList :size="16" class="shrink-0" />
+          <span>Lembar Jawaban</span>
+        </router-link>
+        <router-link to="/direktori/rekap-jawaban"
+          class="flex items-center gap-2.5 p-3.5 bg-teal-50 dark:bg-teal-950/30 hover:bg-teal-100 dark:hover:bg-teal-900/40 text-teal-700 dark:text-teal-300 rounded-2xl font-bold transition-all text-xs border border-teal-200 dark:border-teal-800/40 active:scale-[0.98]">
+          <ListChecks :size="16" class="shrink-0" />
+          <span>Rekap Jawaban</span>
+        </router-link>
+      </div>
+    </div>
+
+    <ConfirmModal ref="confirmModal" />
+    <ApiKeyModal :show="showApiKeyModal" @close="showApiKeyModal = false" />
+
+    <!-- Toast Notification -->
+    <Transition enter-active-class="transition duration-300 ease-out" enter-from-class="-translate-y-4 opacity-0"
+      enter-to-class="translate-y-0 opacity-100" leave-active-class="transition duration-200 ease-in"
+      leave-from-class="opacity-100" leave-to-class="opacity-0">
+      <div v-if="toast.show" class="fixed top-6 left-1/2 -translate-x-1/2 z-100 w-full max-w-sm px-4">
+        <div :class="toast.type === 'success' ? 'bg-emerald-500 ' : 'bg-red-500 '"
+          class="flex items-center gap-3 p-4 rounded-2xl shadow-sm text-white">
+          <CheckCircle v-if="toast.type === 'success'" :size="20" />
+          <AlertCircle v-else :size="20" />
+          <span class="text-sm font-bold">{{ toast.message }}</span>
+        </div>
+      </div>
+    </Transition>
+
+    <!-- Teleported Action Menu & Bottom Sheet -->
+    <Teleport to="body">
+      <!-- Desktop Outside Click Backdrop -->
+      <div
+        v-if="activeMenu"
+        class="hidden md:block fixed inset-0 z-95 bg-transparent"
+        @click="closeMenu"
+      ></div>
+
+      <!-- 1. Desktop Floating Dropdown -->
+      <Transition
+        enter-active-class="transition duration-150 ease-out"
+        enter-from-class="opacity-0 scale-95 -translate-y-1"
+        enter-to-class="opacity-100 scale-100 translate-y-0"
+        leave-active-class="transition duration-100 ease-in"
+        leave-from-class="opacity-100 scale-100 translate-y-0"
+        leave-to-class="opacity-0 scale-95 -translate-y-1"
+      >
+        <div
+          v-if="activeMenu"
+          id="action-menu-dropdown"
+          class="hidden md:block fixed z-100 w-60 bg-white dark:bg-slate-900 rounded-2xl shadow-2xl shadow-slate-900/20 dark:shadow-black/70 border border-slate-200 dark:border-white/10 p-1.5 space-y-0.5"
+          :style="{ top: activeMenu.top + 'px', right: activeMenu.right + 'px' }"
+          @click.stop
+        >
+          <!-- Kisi-kisi -->
+          <button
+            v-if="activeMenu.file.type === 'ai' || activeMenu.file.type === 'manual'"
+            @click="openKisiKisi(activeMenu.file)"
+            class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-gray-200 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors text-left cursor-pointer"
+          >
+            <FileSpreadsheet :size="15" class="text-amber-500 shrink-0" />
+            <span class="flex-1">{{ activeMenu.file.hasKisiKisi ? 'Lihat Kisi-kisi' : 'Buat Kisi-kisi' }}</span>
+            <span v-if="activeMenu.file.hasKisiKisi" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400">
+              Ada
+            </span>
+          </button>
+
+          <!-- Lembar Jawaban (LJK) -->
+          <button
+            v-if="activeMenu.file.type === 'ai' || activeMenu.file.type === 'manual'"
+            @click="openLembarJawaban(activeMenu.file)"
+            class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-gray-200 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors text-left cursor-pointer"
+          >
+            <ClipboardList :size="15" class="text-blue-500 shrink-0" />
+            <span class="flex-1">Cetak Lembar Jawaban</span>
+          </button>
+
+          <!-- Rekap Jawaban -->
+          <button
+            v-if="activeMenu.file.type === 'ai' || activeMenu.file.type === 'manual'"
+            @click="openRekapJawaban(activeMenu.file)"
+            class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-gray-200 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors text-left cursor-pointer"
+          >
+            <ListChecks :size="15" class="text-emerald-500 shrink-0" />
+            <span class="flex-1">Rekap Jawaban Siswa</span>
+          </button>
+
+          <!-- Divider -->
+          <div class="h-px bg-slate-100 dark:bg-white/10 my-1"></div>
+
+          <!-- Hapus -->
+          <button
+            @click="handleDelete(activeMenu.file)"
+            class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors text-left cursor-pointer"
+          >
+            <Trash2 :size="15" class="shrink-0" />
+            <span class="flex-1">Hapus Dokumen</span>
+          </button>
+        </div>
+      </Transition>
+
+      <!-- 2. Mobile Bottom Sheet Modal -->
+      <Transition
+        enter-active-class="transition duration-200 ease-out"
+        enter-from-class="opacity-0"
+        enter-to-class="opacity-100"
+        leave-active-class="transition duration-150 ease-in"
+        leave-from-class="opacity-100"
+        leave-to-class="opacity-0"
+      >
+        <div
+          v-if="activeMenu"
+          class="md:hidden fixed inset-0 bg-black/60 backdrop-blur-xs z-100 flex items-end justify-center"
+          @click="closeMenu"
+        >
+          <div
+            id="action-sheet-modal"
+            class="w-full max-w-lg bg-white dark:bg-slate-900 rounded-t-3xl border-t border-slate-200 dark:border-white/10 p-4 pb-6 shadow-2xl space-y-3 max-h-[85vh] overflow-y-auto animate-in slide-in-from-bottom duration-250"
+            @click.stop
+          >
+            <!-- Grabber -->
+            <div class="w-10 h-1 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto -mt-0.5 mb-2"></div>
+
+            <!-- Header Ringkas (Rata Tengah) -->
+            <div class="text-center pb-2.5 border-b border-slate-100 dark:border-white/5 px-2">
+              <h3 class="text-sm font-bold text-slate-900 dark:text-white truncate">
+                {{ activeMenu.file.title }}
+              </h3>
+              <div class="flex items-center justify-center gap-1.5 text-xs text-slate-500 dark:text-gray-400 truncate mt-0.5">
+                <span v-if="activeMenu.file.subtitle">{{ activeMenu.file.subtitle }}</span>
+                <span v-if="activeMenu.file.subtitle && activeMenu.file.grade">•</span>
+                <span v-if="activeMenu.file.grade">Kelas {{ activeMenu.file.grade }}</span>
+                <span>• TA {{ activeMenu.file.academicYear }}</span>
+              </div>
+            </div>
+
+            <!-- Action Items (Ringkas & Hemat Ruang) -->
+            <div class="space-y-1">
+              <!-- Kisi-kisi -->
+              <button
+                v-if="activeMenu.file.type === 'ai' || activeMenu.file.type === 'manual'"
+                @click="openKisiKisi(activeMenu.file)"
+                class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-gray-200 hover:bg-slate-50 dark:hover:bg-white/5 active:bg-slate-100 transition-colors text-left cursor-pointer"
+              >
+                <div class="p-1.5 rounded-lg bg-amber-500/10 text-amber-500 shrink-0">
+                  <FileSpreadsheet :size="16" />
+                </div>
+                <span class="flex-1">{{ activeMenu.file.hasKisiKisi ? 'Lihat Kisi-kisi' : 'Buat Kisi-kisi' }}</span>
+                <span v-if="activeMenu.file.hasKisiKisi" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                  Ada
+                </span>
+                <ChevronRight :size="14" class="text-slate-400" />
+              </button>
+
+              <!-- Cetak LJK -->
+              <button
+                v-if="activeMenu.file.type === 'ai' || activeMenu.file.type === 'manual'"
+                @click="openLembarJawaban(activeMenu.file)"
+                class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-gray-200 hover:bg-slate-50 dark:hover:bg-white/5 active:bg-slate-100 transition-colors text-left cursor-pointer"
+              >
+                <div class="p-1.5 rounded-lg bg-blue-500/10 text-blue-500 shrink-0">
+                  <ClipboardList :size="16" />
+                </div>
+                <span class="flex-1">Cetak Lembar Jawaban</span>
+                <ChevronRight :size="14" class="text-slate-400" />
+              </button>
+
+              <!-- Rekap Jawaban -->
+              <button
+                v-if="activeMenu.file.type === 'ai' || activeMenu.file.type === 'manual'"
+                @click="openRekapJawaban(activeMenu.file)"
+                class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-gray-200 hover:bg-slate-50 dark:hover:bg-white/5 active:bg-slate-100 transition-colors text-left cursor-pointer"
+              >
+                <div class="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-500 shrink-0">
+                  <ListChecks :size="16" />
+                </div>
+                <span class="flex-1">Rekap Jawaban Siswa</span>
+                <ChevronRight :size="14" class="text-slate-400" />
+              </button>
+
+              <!-- Divider -->
+              <div class="h-px bg-slate-100 dark:bg-white/10 my-1"></div>
+
+              <!-- Hapus -->
+              <button
+                @click="handleDelete(activeMenu.file)"
+                class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 active:bg-rose-100/50 transition-colors text-left cursor-pointer"
+              >
+                <div class="p-1.5 rounded-lg bg-rose-500/10 text-rose-500 shrink-0">
+                  <Trash2 :size="16" />
+                </div>
+                <span class="flex-1">Hapus Dokumen</span>
+                <ChevronRight :size="14" class="text-rose-400/60" />
+              </button>
+            </div>
+
+            <!-- Tombol Tutup Paling Bawah -->
+            <div class="pt-1">
+              <button
+                @click="closeMenu"
+                class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-700 dark:text-gray-200 font-semibold text-xs transition-colors cursor-pointer active:scale-[0.98]"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
+  </div>
+</template>

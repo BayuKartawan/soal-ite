@@ -1,192 +1,69 @@
-<script setup>
-import { ref, onMounted } from 'vue'
+<script setup lang="ts">
+import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { History, Calendar, Trash2, AlertTriangle, FilePlus, School, ListChecks, FileSpreadsheet } from 'lucide-vue-next'
+import { FileText } from 'lucide-vue-next'
+import ApiKeyModal from '../components/ApiKeyModal.vue'
 
 const router = useRouter()
-const historyList = ref([])
-const appName = import.meta.env.VITE_APP_NAME || 'Pisiki'
+const appName = 'sopoqtes'
+const showApiKeyModal = ref<boolean>(false)
 
-onMounted(() => {
- const savedQuizHistory = JSON.parse(localStorage.getItem('quiz_history') || '[]')
- const savedKisiHistory = JSON.parse(localStorage.getItem('kisi_history') || '[]')
- 
- // Tag each with its type if not already tagged
- const quizH = savedQuizHistory.map(item => ({ ...item, activityType: 'Soal' }))
- const kisiH = savedKisiHistory.map(item => ({ ...item, activityType: 'Kisi-kisi' }))
- 
- // Merge and sort by date descending
- historyList.value = [...quizH, ...kisiH].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 10)
-})
-
-const viewHistory = (item) => {
- if (item.activityType === 'Kisi-kisi' || item.type === 'Kisi-kisi') {
- router.push({ path: '/kisi-kisi', query: { id: item.id } })
- } else if (item.model === 'manual') {
- router.push({ path: '/input-manual', query: { id: item.id } })
- } else {
- router.push({ path: '/buat-soal', query: { id: item.id } })
- }
+const checkApiKey = (): boolean => {
+  const key = localStorage.getItem('gemini_api_key')
+  return !!(key && key.trim())
 }
 
-
-
-const formatDate = (dateString) => {
- const date = new Date(dateString)
- return new Intl.DateTimeFormat('id-ID', {
- day: 'numeric',
- month: 'short',
- hour: '2-digit',
- minute: '2-digit'
- }).format(date)
-}
-
-const getExamDisplayName = (item) => {
- if (item.examName === 'Input Manual') {
- return item.examNameCustom || 'Ujian Manual'
- }
- return item.examName || 'Latihan/Assessment'
-}
-
-const deleteItem = (e, item) => {
- e.stopPropagation()
- const storageKey = (item.activityType === 'Kisi-kisi' || item.type === 'Kisi-kisi') ? 'kisi_history' : 'quiz_history'
- 
- // Filter local historyList
- historyList.value = historyList.value.filter(h => h.id !== item.id)
- 
- // Filter localStorage
- const history = JSON.parse(localStorage.getItem(storageKey) || '[]')
- const updated = history.filter(h => h.id !== item.id)
- localStorage.setItem(storageKey, JSON.stringify(updated))
-}
-
-const clearAllHistory = () => {
- if (confirm('Apakah Anda yakin ingin menghapus semua riwayat (Soal & Kisi-kisi)? Tindakan ini tidak dapat dibatalkan.')) {
- historyList.value = []
- localStorage.removeItem('quiz_history')
- localStorage.removeItem('kisi_history')
- }
+const navigateToBuatSoal = (): void => {
+  if (!checkApiKey()) {
+    showApiKeyModal.value = true
+    return
+  }
+  router.push('/direktori/soal-ai')
 }
 </script>
 
 <template>
- <div class="space-y-8 animate-in fade-in duration-700">
- <div>
- <h1 class="text-3xl font-bold text-slate-900 dark:text-white mb-2">Selamat Datang di {{ appName }}</h1>
- <p class="text-slate-500 dark:text-gray-400">Solusi cerdas pembuatan kisi-kisi dan soal ujian otomatis ({{ appName }}).</p>
- </div>
+  <div class="relative isolate flex-1 w-full flex flex-col items-center justify-center text-center px-4 py-6 max-w-xl mx-auto my-auto select-none">
+    <!-- Gemini Ambient Blurred Glow Shapes (Soft Contrast Aura) -->
+    <div class="absolute inset-0 -z-10 pointer-events-none flex items-center justify-center overflow-visible">
+      <div class="relative w-80 h-72 sm:w-lg sm:h-80">
+        <!-- Sky / Blue / Indigo Glow (Cool Accent) -->
+        <div class="absolute -top-12 -left-12 w-72 h-72 sm:w-96 sm:h-96 bg-linear-to-tr from-sky-400/25 via-blue-500/20 to-indigo-600/15 dark:from-sky-500/15 dark:via-blue-600/15 dark:to-indigo-600/10 rounded-full blur-3xl"></div>
+        <!-- Violet / Pink / Rose Glow (Warm Accent) -->
+        <div class="absolute -bottom-10 -right-10 w-72 h-72 sm:w-96 sm:h-96 bg-linear-to-bl from-purple-500/25 via-pink-400/20 to-rose-300/15 dark:from-purple-600/15 dark:via-pink-500/15 dark:to-rose-400/10 rounded-full blur-3xl"></div>
+        <!-- Center Diffused Light Aura -->
+        <div class="absolute inset-6 bg-linear-to-r from-blue-300/15 via-indigo-300/15 to-purple-300/15 dark:from-blue-500/10 dark:via-indigo-500/10 dark:to-purple-500/10 rounded-full blur-2xl"></div>
+      </div>
+    </div>
 
+    <!-- Content (Heading & Button) -->
+    <div class="relative z-10 flex flex-col items-center">
+      <!-- Welcome Heading (High-Contrast Dual Tone) -->
+      <div class="space-y-1.5 mb-8">
+        <h1 class="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight leading-tight">
+          <span class="text-slate-900 dark:text-slate-50">Selamat Datang di </span>
+          <span class="bg-linear-to-r from-indigo-600 via-purple-600 to-rose-500 dark:from-indigo-400 dark:via-purple-300 dark:to-pink-400 bg-clip-text text-transparent font-black">
+            {{ appName }}
+          </span>
+        </h1>
+        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium tracking-wide">
+          oleh bayu kartawan
+        </p>
+      </div>
 
+      <!-- Action Button: Buat Soal (Distinct Solid Contrast) -->
+      <div>
+        <button
+          @click="navigateToBuatSoal"
+          class="group inline-flex items-center gap-2.5 px-8 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold text-sm sm:text-base shadow-lg shadow-indigo-600/25 hover:shadow-indigo-600/35 border border-indigo-500/50 hover:border-indigo-400 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 cursor-pointer"
+        >
+          <FileText :size="18" class="text-indigo-200 group-hover:scale-110 transition-transform duration-200" />
+          <span>Buat Soal</span>
+        </button>
+      </div>
+    </div>
 
- <div class=" p-8 rounded-3xl border border-slate-300 dark:border-white/10 shadow-sm dark:shadow-none">
- <div class="flex items-center justify-between mb-6">
- <div class="flex items-center gap-4">
- <h2 class="text-xl font-bold text-slate-900 dark:text-white">Aktivitas Terakhir</h2>
- <span v-if="historyList.length > 0" class="text-xs text-slate-400 dark:text-gray-500 uppercase tracking-widest font-bold">Limit 10 Terakhir</span>
- </div>
- <button 
- v-if="historyList.length > 0"
- @click="clearAllHistory"
- class="flex items-center gap-2 px-4 py-2 text-xs font-bold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-xl transition-all border border-red-200 dark:border-red-500/20"
- >
- <AlertTriangle :size="14" />
- Hapus Semua
- </button>
- </div>
-
- <div v-if="historyList.length === 0" class="py-12 text-center">
- <div class="w-16 h-16 bg-slate-100 dark:bg-white/5 rounded-full flex items-center justify-center mx-auto mb-4">
- <History :size="24" class="text-slate-400 dark:text-gray-600" />
- </div>
- <p class="text-slate-500 dark:text-gray-500">Belum ada riwayat pembuatan soal.</p>
- <router-link to="/buat-soal" class="text-indigo-600 dark:text-indigo-400 hover:underline text-sm mt-2 inline-block">Mulai buat soal sekarang &rarr;</router-link>
- </div>
-
- <div v-else class="grid grid-cols-1 gap-4">
- <div 
- v-for="(item, index) in historyList" 
- :key="item.id" 
- @click="viewHistory(item)"
- class="group relative flex flex-col md:flex-row md:items-center gap-4 p-5 rounded-3xl bg-white dark:bg-slate-900/40 hover:bg-slate-50 dark:hover:bg-indigo-500/5 border border-slate-200 dark:border-white/5 hover:border-indigo-500/30 dark:hover:border-indigo-500/30 transition-all cursor-pointer shadow-sm hover:shadow-sm hover:-translate-y-1"
- >
- <!-- Type Indicator Strip -->
- <div 
- class="absolute left-0 top-6 bottom-6 w-1 rounded-r-full"
- :class="item.activityType === 'Kisi-kisi' || item.type === 'Kisi-kisi' ? 'bg-amber-500' : 'bg-indigo-500'"
- ></div>
-
- <!-- Icon/Number -->
- <div class="shrink-0 flex items-center gap-4">
- <div 
- class="w-12 h-12 rounded-2xl flex items-center justify-center font-bold text-lg transition-transform group-hover:scale-110"
- :class="item.activityType === 'Kisi-kisi' || item.type === 'Kisi-kisi' ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400' : 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400'"
- >
- <FileSpreadsheet v-if="item.activityType === 'Kisi-kisi' || item.type === 'Kisi-kisi'" :size="20" />
- <FilePlus v-else :size="20" />
- </div>
- 
- <div class="md:hidden flex-1">
- <span 
- :class="item.activityType === 'Kisi-kisi' || item.type === 'Kisi-kisi' ? 'bg-amber-500/10 text-amber-600 border-amber-500/20' : 'bg-indigo-500/10 text-indigo-600 border-indigo-500/20'" 
- class="text-[10px] uppercase font-black px-2 py-0.5 rounded-lg border tracking-wider mb-1 inline-block"
- >
- {{ item.activityType || item.type }}
- </span>
- <h3 class="text-slate-900 dark:text-slate-100 font-bold truncate leading-tight">{{ item.subject }}</h3>
- <p class="text-[10px] text-slate-500 dark:text-gray-400 mt-0.5 truncate">{{ getExamDisplayName(item) }}</p>
- </div>
- </div>
-
- <!-- Desktop Content -->
- <div class="flex-1 min-w-0">
- <div class="hidden md:flex items-center gap-3 mb-1.5">
- <span 
- :class="item.activityType === 'Kisi-kisi' || item.type === 'Kisi-kisi' ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20' : 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20'" 
- class="text-[10px] uppercase font-bold px-2.5 py-1 rounded-full border tracking-wide"
- >
- {{ item.activityType || item.type }}
- </span>
- <h3 class="text-lg font-bold text-slate-900 dark:text-white truncate">
- {{ item.subject }}
- </h3>
- <p class="text-xs text-slate-500 dark:text-indigo-400 font-medium -mt-1 mb-1 truncate">
- {{ getExamDisplayName(item) }}
- </p>
- </div>
- 
- <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
- <div class="flex items-center gap-1.5 px-2 py-1 bg-slate-100 dark:bg-white/5 rounded-lg border border-slate-200 dark:border-white/5">
- <School :size="12" class="text-slate-400" />
- <span class="text-xs font-bold text-slate-600 dark:text-slate-400">Kelas {{ item.grade }}</span>
- </div>
- <div class="flex items-center gap-1.5 px-2 py-1 bg-slate-100 dark:bg-white/5 rounded-lg border border-slate-200 dark:border-white/5">
- <ListChecks :size="12" class="text-slate-400" />
- <span class="text-xs font-bold text-slate-600 dark:text-slate-400">{{ item.count }} Item</span>
- </div>
- <div class="flex items-center gap-1.5 text-slate-400 dark:text-slate-500">
- <Calendar :size="12" />
- <span class="text-xs font-medium">{{ formatDate(item.date) }}</span>
- </div>
- </div>
- </div>
-
- <!-- Actions -->
- <div class="flex items-center justify-between md:justify-end gap-3 pt-3 md:pt-0 border-t md:border-t-0 border-slate-100 dark:border-white/5">
- <div class="px-3 py-1 bg-slate-100 dark:bg-white/5 rounded-full border border-slate-200 dark:border-white/10 text-[10px] font-bold text-slate-500 dark:text-slate-400">
- {{ item.model }}
- </div>
- <button 
- @click.stop="deleteItem($event, item)"
- title="Hapus riwayat"
- class="p-2.5 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-xl transition-all"
- >
- <Trash2 :size="18" />
- </button>
- </div>
- </div>
- </div>
- </div>
-
- </div>
+    <!-- ApiKeyModal -->
+    <ApiKeyModal :show="showApiKeyModal" @close="showApiKeyModal = false" />
+  </div>
 </template>

@@ -1,43 +1,36 @@
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { HelpCircle, Info, ArrowRight } from 'lucide-vue-next'
 import { useRouter } from 'vue-router'
 
-const props = defineProps({
- title: {
- type: String,
- required: true
- },
- content: {
- type: String,
- required: true
- },
- actionText: {
- type: String,
- default: ''
- },
- actionPath: {
- type: String,
- default: ''
- }
+interface Props {
+  title: string
+  content: string
+  actionText?: string
+  actionPath?: string
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  actionText: '',
+  actionPath: ''
 })
 
-const isOpen = ref(false)
+const isOpen = ref<boolean>(false)
 const router = useRouter()
 
-const openModal = () => {
- isOpen.value = true
+const openModal = (): void => {
+  isOpen.value = true
 }
 
-const closeModal = () => {
- isOpen.value = false
+const closeModal = (): void => {
+  isOpen.value = false
 }
 
-const handleAction = () => {
- if (props.actionPath) {
- router.push(props.actionPath)
- closeModal()
- }
+const handleAction = (): void => {
+  if (props.actionPath) {
+    router.push(props.actionPath)
+    closeModal()
+  }
 }
 </script>
 

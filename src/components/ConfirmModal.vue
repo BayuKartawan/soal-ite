@@ -1,33 +1,33 @@
-<script setup>
+<script setup lang="ts">
 import { X, AlertTriangle, ArrowRight } from 'lucide-vue-next'
 import { ref } from 'vue'
 
-const isVisible = ref(false)
-const title = ref('')
-const message = ref('')
-const confirmText = ref('Lanjutkan')
-const cancelText = ref('Batal')
-let resolvePromise = null
+const isVisible = ref<boolean>(false)
+const title = ref<string>('')
+const message = ref<string>('')
+const confirmText = ref<string>('Lanjutkan')
+const cancelText = ref<string>('Batal')
+let resolvePromise: ((value: boolean) => void) | null = null
 
-const show = (t, m, cText = 'Lanjutkan', caText = 'Batal') => {
- title.value = t
- message.value = m
- confirmText.value = cText
- cancelText.value = caText
- isVisible.value = true
- return new Promise((resolve) => {
- resolvePromise = resolve
- })
+const show = (t: string, m: string, cText: string = 'Lanjutkan', caText: string = 'Batal'): Promise<boolean> => {
+  title.value = t
+  message.value = m
+  confirmText.value = cText
+  cancelText.value = caText
+  isVisible.value = true
+  return new Promise<boolean>((resolve) => {
+    resolvePromise = resolve
+  })
 }
 
-const confirm = () => {
- isVisible.value = false
- if (resolvePromise) resolvePromise(true)
+const confirm = (): void => {
+  isVisible.value = false
+  if (resolvePromise) resolvePromise(true)
 }
 
-const cancel = () => {
- isVisible.value = false
- if (resolvePromise) resolvePromise(false)
+const cancel = (): void => {
+  isVisible.value = false
+  if (resolvePromise) resolvePromise(false)
 }
 
 // Expose the show method so parent components can call it via ref
