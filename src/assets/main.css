@@ -1,5 +1,10 @@
-@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@100..900&family=Inter:wght@100..900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300..800&family=Inter:wght@300..900&family=Noto+Sans+Arabic:wght@400..700&display=swap');
 @import "tailwindcss";
+
+@theme {
+    --font-sans: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-arabic: 'UthmanTaha', 'Noto Sans Arabic', 'Arial', sans-serif;
+}
 
 @font-face {
     font-family: 'UthmanicHafs';
@@ -8,10 +13,6 @@
     font-weight: normal;
     font-style: normal;
     font-display: swap;
-    /* Scale the font globally to match Latin sizes */
-    size-adjust: 135%;
-    /* Only use this font for Arabic characters */
-    unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
 }
 
 @font-face {
@@ -21,13 +22,11 @@
     font-weight: normal;
     font-style: normal;
     font-display: swap;
-    /* Scale the font globally to match Latin sizes */
-    size-adjust: 135%;
-    /* Only use this font for Arabic characters */
-    unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
 }
 
 :root {
+    --font-sans: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-arabic: 'UthmanTaha', 'Noto Sans Arabic', 'Arial', sans-serif;
     --primary: #4f46e5;
     --primary-hover: #4338ca;
     --bg-dark: #f1f5f9;
@@ -53,7 +52,7 @@
 
 body {
     margin: 0;
-    font-family: 'Inter', 'Arial', 'Noto Sans Arabic', system-ui, -apple-system, sans-serif;
+    font-family: var(--font-sans);
     background-color: var(--bg-dark);
     color: var(--text-main);
     min-height: 100vh;
@@ -63,22 +62,23 @@ body {
 
 /* Arabic Text Support */
 .arabic {
-    font-family: 'UthmanTaha', 'Arial', serif;
+    font-family: 'UthmanTaha', 'Noto Sans Arabic', 'Arial', serif;
     direction: rtl;
-    line-height: 2.5;
-    /* Increased for better visibility of harakat */
-    font-size: 1.4em;
-    padding: 0.5rem 0;
-    /* Add vertical breathing room */
+    line-height: 2.2;
+    font-size: 1.25em;
+    padding: 0.25rem 0;
 }
 
 .font-arabic-ui {
-    font-family: 'UthmanTaha', 'Arial', sans-serif;
-    font-size: 1.15em;
-    line-height: 2.1;
-    /* Increased for UI elements */
-    padding-top: 0.25rem;
-    padding-bottom: 0.25rem;
+    font-family: 'UthmanTaha', 'Noto Sans Arabic', 'Arial', sans-serif;
+    line-height: 1.85;
+    padding-top: 0.125rem;
+    padding-bottom: 0.125rem;
+}
+
+textarea.font-arabic-ui,
+input.font-arabic-ui {
+    line-height: 1.9;
 }
 
 /* For mixed inputs where we want Arabic to be even larger if detected */

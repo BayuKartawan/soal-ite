@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, type Component } from 'vue'
 import { ChevronLeft } from 'lucide-vue-next'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import type { BreadcrumbItem } from './Breadcrumb.vue'
 
 interface Props {
@@ -12,6 +12,7 @@ interface Props {
   iconGradient?: string
   backTo?: string
   backLabel?: string
+  showBackButton?: boolean
   badge?: string
   badgeColor?: string
   breadcrumbs?: BreadcrumbItem[]
@@ -24,12 +25,20 @@ const props = withDefaults(defineProps<Props>(), {
   iconGradient: 'indigo',
   backTo: '',
   backLabel: 'Kembali',
+  showBackButton: undefined,
   badge: '',
   badgeColor: 'indigo',
   breadcrumbs: () => []
 })
 
 const route = useRoute()
+const router = useRouter()
+
+const shouldShowBackButton = computed<boolean>(() => {
+  if (props.showBackButton !== undefined) return props.showBackButton
+  return !!props.backTo
+})
+
 const hasBreadcrumbs = computed<boolean>(() => {
   if (props.breadcrumbs && props.breadcrumbs.length > 0) return true
   if (route && route.meta && Array.isArray(route.meta.breadcrumbs) && route.meta.breadcrumbs.length > 0) return true
@@ -67,25 +76,44 @@ const badgeClass = computed<string>(() => {
   }
   return map[props.badgeColor] || map.indigo
 })
+
+const handleBack = (): void => {
+  if (window.history.state && window.history.state.back) {
+    router.back()
+  } else if (props.backTo) {
+    router.push(props.backTo)
+  } else {
+    router.push('/direktori')
+  }
+}
 </script>
 
 <template>
   <div class="page-header bg-white dark:bg-slate-900/60 border border-slate-300 dark:border-white/10 rounded-2xl sm:rounded-3xl p-3.5 sm:p-6 shadow-xs transition-all">
-    <!-- Navigation (Breadcrumb or Back Button) -->
+    <!-- Navigation (Breadcrumb and/or Back Button) -->
     <div
-      v-if="hasBreadcrumbs || backTo || $slots.navigation"
-      class="pb-2.5 sm:pb-3.5 mb-2.5 sm:mb-3.5 border-b border-slate-100 dark:border-white/5 flex items-center justify-center sm:justify-between w-full"
+      v-if="hasBreadcrumbs || shouldShowBackButton || $slots.navigation"
+      class="pb-2.5 sm:pb-3.5 mb-2.5 sm:mb-3.5 border-b border-slate-100 dark:border-white/5 flex items-center justify-between w-full"
     >
       <slot name="navigation">
-        <Breadcrumb v-if="hasBreadcrumbs" :items="breadcrumbs" />
-        <div v-else-if="backTo" class="w-full flex items-center justify-between sm:justify-start">
-          <router-link
-            :to="backTo"
-            class="btn btn-secondary btn-xs group text-slate-600 dark:text-gray-300 hover:text-indigo-600 dark:hover:text-indigo-400"
+        <div class="flex items-center gap-2 sm:gap-3 w-full overflow-hidden">
+          <!-- Back button navigating to previous page -->
+          <button
+            v-if="shouldShowBackButton"
+            type="button"
+            @click="handleBack"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-medium text-slate-600 dark:text-gray-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50/70 dark:hover:bg-indigo-500/10 border border-slate-200/80 dark:border-white/10 hover:border-indigo-200 dark:hover:border-indigo-500/30 transition-all shrink-0 cursor-pointer group"
+            :title="backLabel || 'Kembali ke halaman sebelumnya'"
           >
             <ChevronLeft :size="14" class="transition-transform group-hover:-translate-x-0.5" />
-            <span>{{ backLabel }}</span>
-          </router-link>
+            <span>{{ backLabel || 'Kembali' }}</span>
+          </button>
+
+          <!-- Divider between back button and breadcrumb -->
+          <div v-if="shouldShowBackButton && hasBreadcrumbs" class="h-3.5 w-px bg-slate-200 dark:bg-white/10 shrink-0"></div>
+
+          <!-- Breadcrumb component -->
+          <Breadcrumb v-if="hasBreadcrumbs" :items="breadcrumbs" class="flex-1 min-w-0 justify-start!" />
         </div>
       </slot>
     </div>

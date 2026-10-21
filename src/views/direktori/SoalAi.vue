@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, computed, watch, nextTick } from 'vue'
+import { ref, onMounted, onUnmounted, computed, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Sparkles,
@@ -10,7 +10,8 @@ import {
   PenLine,
   SlidersHorizontal,
   ChevronDown,
-  ClipboardList
+  ClipboardList,
+  Plus
 } from 'lucide-vue-next'
 
 import ApiKeyModal from '../../components/ApiKeyModal.vue'
@@ -60,6 +61,7 @@ const {
   currentHistoryId,
   loadQuizFromHistory,
   generateQuestions,
+  saveToHistory,
   editInSoalManual,
   goToKisiKisi
 } = useSoalAiGenerator(config, isUjianMadrasah, activeGrades, hasValidQuestionCount, totalQuestions)
@@ -126,6 +128,19 @@ const initNewQuiz = (): void => {
   }
 }
 
+// Synchronize exam date & time between config and download modal
+const syncDateToDownloadConfig = (): void => {
+  if (config.value.examDate) downloadConfig.value.examDate = config.value.examDate
+  if (config.value.examStartTime) downloadConfig.value.examStartTime = config.value.examStartTime
+  if (config.value.examEndTime) downloadConfig.value.examEndTime = config.value.examEndTime
+}
+
+const syncDownloadConfigToConfig = (): void => {
+  if (downloadConfig.value.examDate) config.value.examDate = downloadConfig.value.examDate
+  if (downloadConfig.value.examStartTime) config.value.examStartTime = downloadConfig.value.examStartTime
+  if (downloadConfig.value.examEndTime) config.value.examEndTime = downloadConfig.value.examEndTime
+}
+
 // Lifecycle & URL Watchers
 onMounted(() => {
   const historyId = route.query.id as string | undefined
@@ -136,6 +151,7 @@ onMounted(() => {
     } else {
       currentPage.value = 1
       showConfig.value = false
+      syncDateToDownloadConfig()
     }
   } else {
     initNewQuiz()
@@ -144,6 +160,14 @@ onMounted(() => {
   if (!checkApiKey()) {
     showApiKeyModal.value = true
   }
+
+  // Scroll detection for FAB
+  window.addEventListener('scroll', handleScroll, { capture: true, passive: true })
+  handleScroll()
+})
+
+onUnmounted(() => {
+  window.removeEventListener('scroll', handleScroll, true)
 })
 
 watch(() => route.query.id, (newId) => {
@@ -154,6 +178,7 @@ watch(() => route.query.id, (newId) => {
     } else {
       currentPage.value = 1
       showConfig.value = false
+      syncDateToDownloadConfig()
     }
   } else {
     initNewQuiz()
@@ -179,7 +204,64 @@ const handleGenerate = (): void => {
 }
 
 const handleDownload = (): void => {
+  syncDownloadConfigToConfig()
+  if (results.value && currentHistoryId.value) {
+    saveToHistory(results.value, currentHistoryId.value)
+  }
   downloadAsDocx(results, config, displayExamName, totalQuestions)
+}
+
+const handleEditInSoalManual = (): void => {
+  syncDownloadConfigToConfig()
+  editInSoalManual()
+}
+
+// Floating Action Button (FAB) state & actions
+const isFabOpen = ref<boolean>(false)
+const headerWrapperRef = ref<HTMLElement | null>(null)
+const isHeaderHidden = ref<boolean>(false)
+
+const handleScroll = (): void => {
+  if (headerWrapperRef.value) {
+    const rect = headerWrapperRef.value.getBoundingClientRect()
+    const mainEl = document.querySelector('main')
+    const containerTop = mainEl ? mainEl.getBoundingClientRect().top : 0
+    isHeaderHidden.value = rect.bottom <= containerTop
+  } else {
+    const mainEl = document.querySelector('main')
+    const scrollY = Math.max(
+      mainEl ? mainEl.scrollTop : 0,
+      window.scrollY || document.documentElement.scrollTop || 0
+    )
+    isHeaderHidden.value = scrollY > 120
+  }
+
+  if (!isHeaderHidden.value && isFabOpen.value) {
+    isFabOpen.value = false
+  }
+}
+
+const toggleFab = (): void => {
+  isFabOpen.value = !isFabOpen.value
+}
+
+const closeFab = (): void => {
+  isFabOpen.value = false
+}
+
+const handleFabDownload = (): void => {
+  closeFab()
+  showDownloadModal.value = true
+}
+
+const handleFabEdit = (): void => {
+  closeFab()
+  handleEditInSoalManual()
+}
+
+const handleFabKisiKisi = (): void => {
+  closeFab()
+  goToKisiKisi()
 }
 
 // Section Header Helpers
@@ -210,39 +292,41 @@ const getFirstSectionHeader = (): string | null => {
   <div class="space-y-4 sm:space-y-6 animate-in fade-in duration-500 pb-20">
 
     <!-- Header Section -->
-    <PageHeader :title="config.subject ? ('Soal ' + config.subject) : 'Soal'" back-to="/direktori"
-      back-label="Kembali ke Direktori">
-      <template #actions>
-        <div class="grid grid-cols-2 sm:flex sm:items-center w-full sm:w-auto gap-1.5 sm:gap-2">
-          <!-- Tombol Buka / Tutup Konfigurasi -->
-          <AppButton variant="secondary" size="sm" :icon="SlidersHorizontal" :icon-right="ChevronDown"
-            :icon-right-class="['hidden sm:inline transition-transform duration-200', { 'rotate-180': showConfig }]"
-            :label="showConfig ? 'Tutup Konfigurasi' : 'Konfigurasi'"
-            :title="showConfig ? 'Sembunyikan Konfigurasi' : 'Tampilkan Konfigurasi'"
-            class="btn-xs sm:btn-sm justify-center text-[11px] sm:text-xs last:odd:col-span-2 sm:last:odd:col-span-1"
-            :class="{ 'text-indigo-600 dark:text-indigo-400 border-indigo-300 dark:border-indigo-500/30': showConfig }"
-            @click="showConfig = !showConfig" />
+    <div ref="headerWrapperRef">
+      <PageHeader :title="config.subject ? ('Soal ' + config.subject) : 'Soal'" back-to="/direktori"
+        back-label="Kembali">
+        <template #actions>
+          <div class="grid grid-cols-2 sm:flex sm:items-center w-full sm:w-auto gap-1.5 sm:gap-2">
+            <!-- Tombol Buka / Tutup Konfigurasi -->
+            <AppButton variant="secondary" size="sm" :icon="SlidersHorizontal" :icon-right="ChevronDown"
+              :icon-right-class="['hidden sm:inline transition-transform duration-200', { 'rotate-180': showConfig }]"
+              :label="showConfig ? 'Tutup Konfigurasi' : 'Konfigurasi'"
+              :title="showConfig ? 'Sembunyikan Konfigurasi' : 'Tampilkan Konfigurasi'"
+              class="btn-xs sm:btn-sm justify-center text-[11px] sm:text-xs last:odd:col-span-2 sm:last:odd:col-span-1"
+              :class="{ 'text-indigo-600 dark:text-indigo-400 border-indigo-300 dark:border-indigo-500/30': showConfig }"
+              @click="showConfig = !showConfig" />
 
-          <!-- Tombol Edit dengan Soal Manual -->
-          <AppButton v-if="currentHistoryId || results" variant="secondary" size="sm" :icon="PenLine" label="Edit"
-            title="Edit dan kustomisasi butir soal ini di editor manual"
-            class="btn-xs sm:btn-sm justify-center text-[11px] sm:text-xs last:odd:col-span-2 sm:last:odd:col-span-1"
-            @click="editInSoalManual" />
+            <!-- Tombol Edit dengan Soal Manual -->
+            <AppButton v-if="currentHistoryId || results" variant="secondary" size="sm" :icon="PenLine" label="Edit"
+              title="Edit dan kustomisasi butir soal ini di editor manual"
+              class="btn-xs sm:btn-sm justify-center text-[11px] sm:text-xs last:odd:col-span-2 sm:last:odd:col-span-1"
+              @click="handleEditInSoalManual" />
 
-          <!-- Tombol Kisi-kisi -->
-          <AppButton v-if="currentHistoryId || results" variant="secondary" size="sm" :icon="ClipboardList"
-            label="Kisi-kisi" title="Buka atau buat kisi-kisi untuk butir soal ini"
-            class="btn-xs sm:btn-sm justify-center text-[11px] sm:text-xs last:odd:col-span-2 sm:last:odd:col-span-1"
-            @click="goToKisiKisi" />
+            <!-- Tombol Kisi-kisi -->
+            <AppButton v-if="currentHistoryId || results" variant="secondary" size="sm" :icon="ClipboardList"
+              label="Kisi-kisi" title="Buka atau buat kisi-kisi untuk butir soal ini"
+              class="btn-xs sm:btn-sm justify-center text-[11px] sm:text-xs last:odd:col-span-2 sm:last:odd:col-span-1"
+              @click="goToKisiKisi" />
 
-          <!-- Tombol Unduh DOCX -->
-          <AppButton v-if="results && results.length > 0" variant="primary" size="sm" :icon="Download" label="Unduh"
-            title="Unduh soal ke format dokumen Microsoft Word (.docx)"
-            class="btn-xs sm:btn-sm justify-center text-[11px] sm:text-xs last:odd:col-span-2 sm:last:odd:col-span-1"
-            @click="showDownloadModal = true" />
-        </div>
-      </template>
-    </PageHeader>
+            <!-- Tombol Unduh DOCX -->
+            <AppButton v-if="results && results.length > 0" variant="primary" size="sm" :icon="Download" label="Unduh"
+              title="Unduh soal ke format dokumen Microsoft Word (.docx)"
+              class="btn-xs sm:btn-sm justify-center text-[11px] sm:text-xs last:odd:col-span-2 sm:last:odd:col-span-1"
+              @click="showDownloadModal = true" />
+          </div>
+        </template>
+      </PageHeader>
+    </div>
 
     <div class="flex flex-col gap-4 sm:gap-6">
       <!-- Config Panel Form (Component) -->
@@ -366,6 +450,100 @@ const getFirstSectionHeader = (): string | null => {
       @update:show="val => showPercentageModal = val" />
     <SoalAiDownloadModal :show="showDownloadModal" :download-config="downloadConfig" @close="showDownloadModal = false"
       @download="handleDownload" />
+
+    <!-- Backdrop for click-away -->
+    <div
+      v-if="isFabOpen"
+      class="fixed inset-0 z-30 bg-black/10 dark:bg-black/20 backdrop-blur-[1px] transition-opacity"
+      @click="closeFab"
+    ></div>
+
+    <!-- Floating Action Button (Speed Dial) in Bottom-Right Corner -->
+    <transition
+      enter-active-class="transition-all duration-300 ease-out"
+      enter-from-class="opacity-0 translate-y-8 scale-75"
+      enter-to-class="opacity-100 translate-y-0 scale-100"
+      leave-active-class="transition-all duration-200 ease-in"
+      leave-from-class="opacity-100 translate-y-0 scale-100"
+      leave-to-class="opacity-0 translate-y-8 scale-75"
+    >
+      <div
+        v-if="results && results.length > 0 && isHeaderHidden"
+        class="fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-40 flex flex-col items-end gap-3 print:hidden"
+      >
+      <!-- Speed Dial Actions (Stack vertically above main button) -->
+      <transition
+        enter-active-class="transition-all duration-200 ease-out"
+        enter-from-class="opacity-0 translate-y-4 scale-95"
+        enter-to-class="opacity-100 translate-y-0 scale-100"
+        leave-active-class="transition-all duration-150 ease-in"
+        leave-from-class="opacity-100 translate-y-0 scale-100"
+        leave-to-class="opacity-0 translate-y-3 scale-95"
+      >
+        <div v-if="isFabOpen" class="flex flex-col items-end gap-2.5">
+          <!-- Tombol Unduh -->
+          <div class="flex items-center gap-2.5 group">
+            <span class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-900/85 dark:bg-slate-800 text-white shadow-md backdrop-blur-xs select-none">
+              Unduh
+            </span>
+            <button
+              type="button"
+              @click="handleFabDownload"
+              class="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg hover:shadow-indigo-500/30 flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95 cursor-pointer"
+              title="Unduh Soal (.docx)"
+              aria-label="Unduh Soal"
+            >
+              <Download :size="20" />
+            </button>
+          </div>
+
+          <!-- Tombol Edit -->
+          <div class="flex items-center gap-2.5 group">
+            <span class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-900/85 dark:bg-slate-800 text-white shadow-md backdrop-blur-xs select-none">
+              Edit
+            </span>
+            <button
+              type="button"
+              @click="handleFabEdit"
+              class="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg hover:shadow-emerald-500/30 flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95 cursor-pointer"
+              title="Edit di Soal Manual"
+              aria-label="Edit di Soal Manual"
+            >
+              <PenLine :size="20" />
+            </button>
+          </div>
+
+          <!-- Tombol Kisi-kisi -->
+          <div class="flex items-center gap-2.5 group">
+            <span class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-900/85 dark:bg-slate-800 text-white shadow-md backdrop-blur-xs select-none">
+              Kisi-kisi
+            </span>
+            <button
+              type="button"
+              @click="handleFabKisiKisi"
+              class="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-amber-500 hover:bg-amber-600 text-white shadow-lg hover:shadow-amber-500/30 flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95 cursor-pointer"
+              title="Kisi-kisi Ujian"
+              aria-label="Kisi-kisi Ujian"
+            >
+              <ClipboardList :size="20" />
+            </button>
+          </div>
+        </div>
+      </transition>
+
+      <!-- Main Action Button (FAB) -->
+      <button
+        type="button"
+        @click="toggleFab"
+        class="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-linear-to-br from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white shadow-xl hover:shadow-indigo-500/35 flex items-center justify-center transition-all duration-300 hover:scale-105 active:scale-95 cursor-pointer focus:outline-hidden ring-4 ring-white/20 dark:ring-white/10"
+        :class="{ 'rotate-45 bg-slate-800! dark:bg-slate-700! ring-slate-800/20! shadow-slate-900/40': isFabOpen }"
+        :title="isFabOpen ? 'Tutup menu aksi' : 'Menu aksi soal'"
+        aria-label="Menu Aksi"
+      >
+        <Plus :size="24" class="transition-transform duration-300" />
+      </button>
+    </div>
+    </transition>
 
   </div>
 </template>

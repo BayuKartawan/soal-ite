@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, watch, type Directive } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch, nextTick, type Directive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Plus, Trash2, Download, RotateCcw, PenLine, Save, ImagePlus, X, ChevronLeft, ChevronRight, CheckCircle, AlertCircle, Printer } from 'lucide-vue-next'
+import { Plus, Trash2, Download, RotateCcw, PenLine, Save, ImagePlus, X, ChevronLeft, ChevronRight, CheckCircle, AlertCircle, Printer, SlidersHorizontal, ChevronDown, Type } from 'lucide-vue-next'
 import PizZip from 'pizzip'
 import Docxtemplater from 'docxtemplater'
 import ImageModule from 'docxtemplater-image-module-free'
@@ -10,6 +10,7 @@ import SearchableSelect from '../../components/SearchableSelect.vue'
 import InputInfo from '../../components/InputInfo.vue'
 import { useCommonData } from '../../composables/useCommonData'
 import ConfirmModal from '../../components/ConfirmModal.vue'
+import AppButton from '../../components/AppButton.vue'
 
 interface QuestionItem {
   id: number | string
@@ -64,7 +65,6 @@ const { curricula, subjects, grades, examTypes, getAcademicYear } = useCommonDat
 const route = useRoute()
 const router = useRouter()
 const confirmModal = ref<any>(null)
-const showActionModal = ref<boolean>(false)
 
 const config = ref<ManualConfig>({
   curriculum: '',
@@ -81,6 +81,113 @@ const questions = ref<QuestionItem[]>([])
 
 const currentHistoryId = ref<string | number | null>(null)
 const sourceModel = ref<string | null>(null)
+const showConfig = ref<boolean>(true)
+
+// Font switching state (Default: non-arab / regular font)
+const selectedFont = ref<'regular' | 'arabic'>(
+  (localStorage.getItem('soal_manual_font') as 'regular' | 'arabic') || 'regular'
+)
+
+// Font size state (Default: 15px, range: 12px - 26px)
+const fontSize = ref<number>(
+  parseInt(localStorage.getItem('soal_manual_font_size') || '15', 10)
+)
+
+const setFontSize = (size: number): void => {
+  fontSize.value = Math.min(Math.max(size, 12), 26)
+  localStorage.setItem('soal_manual_font_size', fontSize.value.toString())
+  triggerResizeAll()
+}
+
+const increaseFontSize = (): void => {
+  setFontSize(fontSize.value + 1)
+}
+
+const decreaseFontSize = (): void => {
+  setFontSize(fontSize.value - 1)
+}
+
+const resetFontSize = (): void => {
+  setFontSize(15)
+}
+
+const toggleFont = (): void => {
+  selectedFont.value = selectedFont.value === 'regular' ? 'arabic' : 'regular'
+  localStorage.setItem('soal_manual_font', selectedFont.value)
+  showToast(`Font diubah ke: ${selectedFont.value === 'arabic' ? 'Font Arab (Uthman Taha)' : 'Font Reguler'}`, 'info')
+  triggerResizeAll()
+}
+
+const inputFontClass = computed<string>(() => {
+  return selectedFont.value === 'arabic' ? 'font-arabic-ui' : 'font-sans'
+})
+
+const inputFontStyle = computed(() => {
+  return {
+    fontSize: `${fontSize.value}px`,
+    lineHeight: selectedFont.value === 'arabic' ? '1.9' : '1.6'
+  }
+})
+
+const isFromSoalAi = computed<boolean>(() => {
+  return route.query.from === 'soal-ai' || (!!sourceModel.value && sourceModel.value !== 'manual')
+})
+
+// Floating Action Button (FAB) state & scroll detection
+const headerWrapperRef = ref<HTMLElement | null>(null)
+const isHeaderHidden = ref<boolean>(false)
+const isFabOpen = ref<boolean>(false)
+
+const handleScroll = (): void => {
+  if (headerWrapperRef.value) {
+    const rect = headerWrapperRef.value.getBoundingClientRect()
+    const mainEl = document.querySelector('main')
+    const containerTop = mainEl ? mainEl.getBoundingClientRect().top : 0
+    isHeaderHidden.value = rect.bottom <= containerTop
+  } else {
+    const mainEl = document.querySelector('main')
+    const scrollY = Math.max(
+      mainEl ? mainEl.scrollTop : 0,
+      window.scrollY || document.documentElement.scrollTop || 0
+    )
+    isHeaderHidden.value = scrollY > 120
+  }
+
+  if (!isHeaderHidden.value && isFabOpen.value) {
+    isFabOpen.value = false
+  }
+}
+
+const toggleFab = (): void => {
+  isFabOpen.value = !isFabOpen.value
+}
+
+const closeFab = (): void => {
+  isFabOpen.value = false
+}
+
+const handleFabSave = (): void => {
+  closeFab()
+  saveData()
+}
+
+const handleFabPrint = (): void => {
+  closeFab()
+  printPreview()
+}
+
+const handleFabDownload = (): void => {
+  closeFab()
+  downloadAsDocx()
+}
+
+const pageTitle = computed<string>(() => {
+  if (config.value.subject) {
+    const sub = config.value.subject.trim()
+    return sub.toLowerCase().startsWith('soal') ? sub : `Soal ${sub}`
+  }
+  return 'Soal Manual'
+})
 const toast = ref<ToastState>({
   show: false,
   message: '',
@@ -95,7 +202,8 @@ const showToast = (message: string, type: 'success' | 'error' | 'info' = 'succes
 }
 
 const currentPage = ref<number>(1)
-const itemsPerPage = ref<number>(5)
+const itemsPerPage = ref<number>(20)
+const questionsTopRef = ref<HTMLElement | null>(null)
 
 const totalPages = computed<number>(() => {
   return Math.ceil(questions.value.length / itemsPerPage.value) || 1
@@ -110,9 +218,13 @@ const paginatedQuestions = computed<QuestionItem[]>(() => {
   })
 })
 
-const setPage = (page: number): void => {
+const setPage = async (page: number): Promise<void> => {
   if (page >= 1 && page <= totalPages.value) {
     currentPage.value = page
+    await nextTick()
+    if (questionsTopRef.value) {
+      questionsTopRef.value.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
   }
 }
 
@@ -179,6 +291,11 @@ const loadHistoryToEditor = (id: string | number): boolean => {
 
   currentHistoryId.value = historyItem.id
   sourceModel.value = historyItem.model || 'manual'
+  if (route.query.from === 'soal-ai' || (historyItem.model && historyItem.model !== 'manual')) {
+    showConfig.value = false
+  } else {
+    showConfig.value = true
+  }
   currentPage.value = 1
   return true
 }
@@ -197,6 +314,7 @@ const resetToNew = (): void => {
   questions.value = []
   currentHistoryId.value = null
   sourceModel.value = null
+  showConfig.value = true
   currentPage.value = 1
   localStorage.removeItem('draft_inputmanual')
 }
@@ -211,6 +329,14 @@ onMounted(() => {
   } else {
     resetToNew()
   }
+
+  window.addEventListener('scroll', handleScroll, { capture: true, passive: true })
+  handleScroll()
+  triggerResizeAll()
+})
+
+onUnmounted(() => {
+  window.removeEventListener('scroll', handleScroll, true)
 })
 
 watch(() => route.query.id, (newId) => {
@@ -222,6 +348,7 @@ watch(() => route.query.id, (newId) => {
   } else {
     resetToNew()
   }
+  triggerResizeAll()
 })
 
 const formatIndonesianDate = (dateStr?: string): string => {
@@ -264,23 +391,53 @@ const printPreview = (): void => {
   router.push('/direktori/print-soal')
 }
 
+const resizeElement = (el: HTMLElement | null) => {
+  if (!el) return
+  el.style.height = 'auto'
+  const scrollH = el.scrollHeight
+  if (scrollH > 0) {
+    el.style.height = `${scrollH + 4}px`
+  }
+}
+
 // Directive for auto-resizing textarea
 const vAutoresize: Directive = {
   mounted: (el: HTMLElement) => {
     el.style.overflowY = 'hidden'
-    const resize = () => {
-      el.style.height = 'auto'
-      el.style.height = (el.scrollHeight) + 'px'
-    }
+    el.style.boxSizing = 'border-box'
+    const resize = () => resizeElement(el)
     el.addEventListener('input', resize)
     window.addEventListener('resize', resize)
-    setTimeout(resize, 0)
+    requestAnimationFrame(resize)
+    setTimeout(resize, 40)
+    setTimeout(resize, 200)
   },
   updated: (el: HTMLElement) => {
-    el.style.height = 'auto'
-    el.style.height = (el.scrollHeight) + 'px'
+    requestAnimationFrame(() => resizeElement(el))
   }
 }
+
+const triggerResizeAll = async () => {
+  await nextTick()
+  if (document.fonts) {
+    try {
+      await document.fonts.ready
+    } catch {
+      // ignore
+    }
+  }
+  const runResize = () => {
+    const textareas = document.querySelectorAll<HTMLTextAreaElement>('textarea.auto-expand')
+    textareas.forEach(el => resizeElement(el))
+  }
+  requestAnimationFrame(runResize)
+  setTimeout(runResize, 50)
+  setTimeout(runResize, 250)
+}
+
+watch([selectedFont, fontSize, currentPage], () => {
+  triggerResizeAll()
+})
 
 const addQuestion = (type: string): void => {
   const base = { id: Date.now(), tipe: type, pertanyaan: '', penjelasan: '', gambar: null, gambarName: '' }
@@ -399,7 +556,10 @@ const displayExamName = computed<string>(() => {
 })
 
 const isFormValid = computed<boolean>(() => {
-  return !!(config.value.curriculum && config.value.examName && config.value.subject && config.value.grade && config.value.examDate && config.value.examStartTime && config.value.examEndTime && questions.value.length > 0);
+  if (isFromSoalAi.value) {
+    return questions.value.length > 0
+  }
+  return !!(config.value.curriculum && config.value.examName && config.value.subject && config.value.grade && questions.value.length > 0)
 })
 
 const getLetter = (index: number): string => String.fromCharCode(97 + index)
@@ -422,6 +582,12 @@ const getTypeNumber = (index: number): number => {
 
 const downloadAsDocx = async (): Promise<void> => {
   if (!isFormValid.value) return
+
+  if (!config.value.examDate || !config.value.examStartTime || !config.value.examEndTime) {
+    showToast('Harap lengkapi hari/tanggal dan waktu ujian di konfigurasi sebelum mengunduh.', 'error')
+    showConfig.value = true
+    return
+  }
 
   try {
     let templateName = '/template1.docx'
@@ -599,8 +765,12 @@ const saveData = (): void => {
     const uraianCount = questions.value.filter(q => q.tipe === 'uraian').length
 
     const existingEntry = currentHistoryId.value ? history.find(h => h.id.toString() === currentHistoryId.value!.toString()) : null
-    let entry: any = {
-      date: new Date().toISOString(),
+    const entryId = currentHistoryId.value || Date.now()
+    const entry: any = {
+      ...existingEntry,
+      id: entryId,
+      date: existingEntry?.date || new Date().toISOString(),
+      lastModified: new Date().toISOString(),
       subject: config.value.subject,
       grade: config.value.grade,
       curriculum: config.value.curriculum,
@@ -614,30 +784,21 @@ const saveData = (): void => {
       pilganOptions: 4,
       isianCount: isianCount,
       uraianCount: uraianCount,
-      model: sourceModel.value || 'manual',
+      model: existingEntry?.model || sourceModel.value || 'manual',
       results: sortedForSave,
-      count: questions.value.length
+      count: questions.value.length,
+      kisiKisi: existingEntry?.kisiKisi
     }
 
     if (currentHistoryId.value) {
-      // UPDATE existing entry
       const indexToUpdate = history.findIndex(h => h.id.toString() === currentHistoryId.value!.toString())
       if (indexToUpdate !== -1) {
-        history.splice(indexToUpdate, 1)
-        entry.id = currentHistoryId.value
-        history.unshift(entry)
+        history[indexToUpdate] = entry
       } else {
-        // ID not found, save as new
-        entry.id = Date.now()
-        currentHistoryId.value = entry.id
-        sourceModel.value = 'manual'
         history.unshift(entry)
       }
     } else {
-      // NEW entry (from fresh start)
-      entry.id = Date.now()
-      currentHistoryId.value = entry.id
-      sourceModel.value = 'manual'
+      currentHistoryId.value = entryId
       history.unshift(entry)
     }
 
@@ -680,26 +841,122 @@ const handlePastePilgan = (e: ClipboardEvent, questionIndex: number): void => {
   <div class="space-y-6 animate-in fade-in duration-500 pb-20">
 
     <!-- Header Section -->
-    <PageHeader
-      title="Soal Manual"
-      description="Penyusunan dan pengeditan butir soal secara mandiri tanpa AI"
-      :icon="PenLine"
-      icon-gradient="emerald"
-      back-to="/direktori"
-      back-label="Kembali ke Direktori"
-    >
-      <template #badge v-if="currentHistoryId">
-        <div
-          class="inline-flex items-center gap-2 px-3 py-1 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 rounded-full text-xs font-bold">
-          <span class="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span>
-          Mengedit: {{ config.subject || 'Soal' }} ({{ sourceModel === 'manual' ? 'Manual' : 'AI' }})
-        </div>
-      </template>
-    </PageHeader>
+    <div ref="headerWrapperRef">
+      <PageHeader
+        :title="pageTitle"
+        description="Penyusunan dan pengeditan butir soal secara mandiri tanpa AI"
+        :icon="PenLine"
+        icon-gradient="emerald"
+        back-to="/direktori"
+        back-label="Kembali"
+      >
+        <template #badge v-if="currentHistoryId">
+          <div
+            class="inline-flex items-center gap-2 px-3 py-1 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 rounded-full text-xs font-bold">
+            <span class="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span>
+            Mengedit: {{ config.subject || 'Soal' }} ({{ sourceModel === 'manual' ? 'Manual' : 'AI' }})
+          </div>
+        </template>
+        <template #actions>
+          <div class="grid grid-cols-2 sm:flex sm:items-center w-full sm:w-auto gap-1.5 sm:gap-2">
+            <!-- Tombol Buka / Tutup Konfigurasi (Hanya untuk Soal Manual asli, disembunyikan untuk Soal AI) -->
+            <AppButton
+              v-if="!isFromSoalAi"
+              variant="secondary"
+              size="sm"
+              :icon="SlidersHorizontal"
+              :icon-right="ChevronDown"
+              :icon-right-class="['hidden sm:inline transition-transform duration-200', { 'rotate-180': showConfig }]"
+              :label="showConfig ? 'Tutup Konfigurasi' : 'Konfigurasi'"
+              :title="showConfig ? 'Sembunyikan Konfigurasi' : 'Tampilkan Konfigurasi'"
+              class="btn-xs sm:btn-sm justify-center text-[11px] sm:text-xs last:odd:col-span-2 sm:last:odd:col-span-1"
+              :class="{ 'text-indigo-600 dark:text-indigo-400 border-indigo-300 dark:border-indigo-500/30': showConfig }"
+              @click="showConfig = !showConfig"
+            />
+
+            <!-- Tombol Ganti Font (Default: Reguler) -->
+            <AppButton
+              variant="secondary"
+              size="sm"
+              :icon="Type"
+              :label="selectedFont === 'arabic' ? 'Font: Arab' : 'Font: Reguler'"
+              :title="`Ganti jenis font (saat ini: ${selectedFont === 'arabic' ? 'Arab' : 'Reguler'})`"
+              class="btn-xs sm:btn-sm justify-center text-[11px] sm:text-xs last:odd:col-span-2 sm:last:odd:col-span-1"
+              :class="{ 'text-indigo-600 dark:text-indigo-400 border-indigo-300 dark:border-indigo-500/30': selectedFont === 'arabic' }"
+              @click="toggleFont"
+            />
+
+            <!-- Ukuran Font Stepper di Header -->
+            <div class="inline-flex items-center bg-white dark:bg-slate-900 border border-slate-300 dark:border-white/10 rounded-xl px-1.5 py-1 text-xs shadow-xs">
+              <button
+                type="button"
+                @click="decreaseFontSize"
+                title="Perkecil Ukuran Font (A-)"
+                class="w-6 h-6 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-white/10 rounded font-bold text-slate-600 dark:text-gray-300 transition-colors disabled:opacity-40"
+                :disabled="fontSize <= 12"
+              >
+                A-
+              </button>
+              <span class="px-1.5 font-bold text-indigo-600 dark:text-indigo-400 text-[11px] min-w-8.5 text-center select-none" title="Ukuran Font Card Soal">
+                {{ fontSize }}px
+              </span>
+              <button
+                type="button"
+                @click="increaseFontSize"
+                title="Perbesar Ukuran Font (A+)"
+                class="w-6 h-6 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-white/10 rounded font-bold text-slate-600 dark:text-gray-300 transition-colors disabled:opacity-40"
+                :disabled="fontSize >= 26"
+              >
+                A+
+              </button>
+            </div>
+
+            <!-- Tombol Simpan Progres -->
+            <AppButton
+              :variant="isFromSoalAi ? 'primary' : 'secondary'"
+              size="sm"
+              :icon="Save"
+              :label="saveButtonText"
+              :title="`${saveButtonText} progres butir soal`"
+              :disabled="!isFormValid || questions.length === 0"
+              class="btn-xs sm:btn-sm justify-center text-[11px] sm:text-xs last:odd:col-span-2 sm:last:odd:col-span-1"
+              :class="{ 'bg-emerald-600! text-white! border-emerald-600! hover:bg-emerald-700!': isFromSoalAi }"
+              @click="saveData"
+            />
+
+            <!-- Tombol Pratinjau Cetak (Disembunyikan jika dari Soal AI) -->
+            <AppButton
+              v-if="!isFromSoalAi"
+              variant="secondary"
+              size="sm"
+              :icon="Printer"
+              label="Cetak"
+              title="Pratinjau Cetak Soal"
+              :disabled="!isFormValid || questions.length === 0"
+              class="btn-xs sm:btn-sm justify-center text-[11px] sm:text-xs last:odd:col-span-2 sm:last:odd:col-span-1"
+              @click="printPreview"
+            />
+
+            <!-- Tombol Unduh DOCX (Disembunyikan jika dari Soal AI) -->
+            <AppButton
+              v-if="!isFromSoalAi"
+              variant="primary"
+              size="sm"
+              :icon="Download"
+              label="Unduh"
+              title="Unduh File DOCX (.docx)"
+              :disabled="!isFormValid || questions.length === 0"
+              class="btn-xs sm:btn-sm justify-center text-[11px] sm:text-xs last:odd:col-span-2 sm:last:odd:col-span-1"
+              @click="downloadAsDocx"
+            />
+          </div>
+        </template>
+      </PageHeader>
+    </div>
 
     <div class="flex flex-col gap-8">
-      <!-- Config Panel -->
-      <div class="w-full space-y-6">
+      <!-- Config Panel (Disembunyikan jika dari Soal AI) -->
+      <div v-if="!isFromSoalAi && showConfig" class="w-full space-y-6">
         <div class=" p-6 rounded-3xl border border-slate-300 dark:border-white/10 space-y-6">
 
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -771,8 +1028,67 @@ const handlePastePilgan = (e: ClipboardEvent, questionIndex: number): void => {
       </div>
 
       <!-- Content Area -->
-      <div class="w-full space-y-6">
+      <div ref="questionsTopRef" class="w-full space-y-6 scroll-mt-6 sm:scroll-mt-8">
         <div class="space-y-6">
+          <!-- Typography & View Toolbar for Cards -->
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900/60 p-3 sm:p-4 rounded-2xl border border-slate-200 dark:border-white/10 shadow-xs">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-wider flex items-center gap-1.5">
+                <Type :size="14" class="text-indigo-500" />
+                Format Teks:
+              </span>
+              <button
+                type="button"
+                @click="toggleFont"
+                class="px-2.5 py-1 text-xs font-semibold rounded-lg border transition-all cursor-pointer"
+                :class="selectedFont === 'arabic' ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-gray-300 border-slate-200 dark:border-white/10 hover:bg-slate-200 dark:hover:bg-slate-700'"
+              >
+                {{ selectedFont === 'arabic' ? 'Font Arab (Uthman Taha)' : 'Font Reguler' }}
+              </button>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-wider">Ukuran:</span>
+              <div class="inline-flex items-center bg-slate-100 dark:bg-slate-800/80 rounded-xl p-0.5 border border-slate-200 dark:border-white/10">
+                <button
+                  type="button"
+                  @click="decreaseFontSize"
+                  :disabled="fontSize <= 12"
+                  class="px-2 py-1 text-xs font-bold text-slate-600 dark:text-gray-300 hover:bg-white dark:hover:bg-slate-700 rounded-lg transition-all disabled:opacity-40 cursor-pointer"
+                  title="Perkecil Font (A-)"
+                >
+                  A-
+                </button>
+                <span class="px-2 text-xs font-bold text-indigo-600 dark:text-indigo-400 min-w-9.5 text-center select-none">
+                  {{ fontSize }}px
+                </span>
+                <button
+                  type="button"
+                  @click="increaseFontSize"
+                  :disabled="fontSize >= 26"
+                  class="px-2 py-1 text-xs font-bold text-slate-600 dark:text-gray-300 hover:bg-white dark:hover:bg-slate-700 rounded-lg transition-all disabled:opacity-40 cursor-pointer"
+                  title="Perbesar Font (A+)"
+                >
+                  A+
+                </button>
+              </div>
+
+              <!-- Quick size presets -->
+              <div class="hidden sm:flex items-center gap-1">
+                <button
+                  v-for="preset in [13, 15, 18, 22]"
+                  :key="preset"
+                  type="button"
+                  @click="setFontSize(preset)"
+                  class="px-2 py-0.5 text-[11px] font-semibold rounded-md transition-all cursor-pointer"
+                  :class="fontSize === preset ? 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-bold border border-indigo-500/30' : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'"
+                >
+                  {{ preset === 13 ? 'S' : preset === 15 ? 'M' : preset === 18 ? 'L' : 'XL' }}
+                </button>
+              </div>
+            </div>
+          </div>
+
           <!-- Pagination Top -->
           <div v-if="questions.length > itemsPerPage"
             class="flex items-center justify-between bg-white dark:bg-slate-900/50 p-4 rounded-2xl border border-slate-200 dark:border-white/5">
@@ -806,17 +1122,47 @@ const handlePastePilgan = (e: ClipboardEvent, questionIndex: number): void => {
                   {{ q.tipe === 'pilgan' ? 'Pilihan Ganda' : (q.tipe === 'isian' ? 'Isian Singkat' : 'Uraian') }}
                 </span>
               </div>
-              <button @click="removeQuestion(q.originalIndex)"
-                class="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-xl transition-colors">
-                <Trash2 :size="18" />
-              </button>
+
+              <div class="flex items-center gap-1.5">
+                <!-- Custom Font Size Adjuster on Card -->
+                <div class="flex items-center bg-slate-100 dark:bg-slate-800/80 rounded-lg p-0.5 border border-slate-200 dark:border-white/5 text-[11px]">
+                  <button
+                    type="button"
+                    @click="decreaseFontSize"
+                    :disabled="fontSize <= 12"
+                    class="px-1.5 py-0.5 font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white rounded transition-colors disabled:opacity-30 cursor-pointer"
+                    title="Perkecil Font Card Soal (A-)"
+                  >
+                    A-
+                  </button>
+                  <span class="px-1 font-semibold text-indigo-600 dark:text-indigo-400 text-[10px] min-w-7 text-center select-none">
+                    {{ fontSize }}px
+                  </span>
+                  <button
+                    type="button"
+                    @click="increaseFontSize"
+                    :disabled="fontSize >= 26"
+                    class="px-1.5 py-0.5 font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white rounded transition-colors disabled:opacity-30 cursor-pointer"
+                    title="Perbesar Font Card Soal (A+)"
+                  >
+                    A+
+                  </button>
+                </div>
+
+                <button @click="removeQuestion(q.originalIndex)"
+                  class="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-xl transition-colors cursor-pointer"
+                  title="Hapus Soal">
+                  <Trash2 :size="18" />
+                </button>
+              </div>
             </div>
 
             <!-- Pertanyaan -->
             <div class="space-y-2 mb-4">
               <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase">Pertanyaan</label>
-              <textarea v-model="q.pertanyaan" v-autoresize rows="1"
-                class="w-full bg-white dark:bg-slate-900/50 border border-slate-300 dark:border-white/10 rounded-xl py-3 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all disabled:opacity-70 disabled:bg-slate-50 dark:disabled:bg-slate-950 resize-none font-arabic-ui text-left"
+              <textarea v-model="q.pertanyaan" v-autoresize rows="1" dir="auto"
+                :class="['w-full bg-white dark:bg-slate-900/50 border border-slate-300 dark:border-white/10 rounded-xl py-3 px-4 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-colors disabled:opacity-70 disabled:bg-slate-50 dark:disabled:bg-slate-950 resize-none auto-expand', inputFontClass]"
+                :style="inputFontStyle"
                 placeholder="Ketik pertanyaan..."></textarea>
             </div>
 
@@ -851,15 +1197,20 @@ const handlePastePilgan = (e: ClipboardEvent, questionIndex: number): void => {
             <div v-if="q.tipe === 'pilgan'" class="space-y-3">
               <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase mb-2 block">Pilihan Jawaban
                 (Bisa di-paste beberapa baris di input pertama)</label>
-              <div v-for="(opt, optIdx) in q.pilihan" :key="'opt' + optIdx" class="flex items-center gap-3">
+              <div v-for="(opt, optIdx) in q.pilihan" :key="'opt' + optIdx" class="flex items-start gap-3">
                 <div
-                  class="w-8 h-8 flex items-center justify-center bg-slate-100 dark:bg-slate-800 rounded font-bold text-slate-600 dark:text-gray-400 text-sm shrink-0">
+                  class="w-8 h-8 flex items-center justify-center bg-slate-100 dark:bg-slate-800 rounded font-bold text-slate-600 dark:text-gray-400 text-sm shrink-0 mt-1">
                   {{ getLetter(optIdx) }}
                 </div>
-                <input type="text" v-model="q.pilihan[optIdx]"
+                <textarea
+                  v-model="q.pilihan[optIdx]"
+                  v-autoresize
+                  rows="1"
+                  dir="auto"
                   @paste="optIdx === 0 ? handlePastePilgan($event, q.originalIndex) : null"
-                  class="grow bg-white dark:bg-slate-900/50 border border-slate-300 dark:border-white/10 rounded-lg py-2 px-3 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all disabled:opacity-70 disabled:bg-slate-50 dark:disabled:bg-slate-950 font-arabic-ui text-left"
-                  placeholder="Isi opsi..." />
+                  :class="['grow bg-white dark:bg-slate-900/50 border border-slate-300 dark:border-white/10 rounded-lg py-2.5 px-3 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-colors disabled:opacity-70 disabled:bg-slate-50 dark:disabled:bg-slate-950 resize-none auto-expand', inputFontClass]"
+                  :style="inputFontStyle"
+                  placeholder="Isi opsi..."></textarea>
               </div>
 
               <!-- Kunci Pilgan -->
@@ -876,17 +1227,23 @@ const handlePastePilgan = (e: ClipboardEvent, questionIndex: number): void => {
             <!-- Isian Singkat -->
             <div v-else-if="q.tipe === 'isian'" class="space-y-2">
               <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase">Kunci Jawaban</label>
-              <input type="text" v-model="q.jawaban_singkat"
-                class="w-full bg-white dark:bg-slate-900/50 border border-green-300 dark:border-green-500/30 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-green-500/50 outline-none transition-all disabled:opacity-70 disabled:bg-slate-50 dark:disabled:bg-slate-950 font-arabic-ui text-left"
-                placeholder="Kunci jawaban (opsional)..." />
+              <textarea
+                v-model="q.jawaban_singkat"
+                v-autoresize
+                rows="1"
+                dir="auto"
+                :class="['w-full bg-white dark:bg-slate-900/50 border border-green-300 dark:border-green-500/30 rounded-xl py-2.5 px-4 text-slate-900 dark:text-white focus:ring-2 focus:ring-green-500/50 outline-none transition-colors disabled:opacity-70 disabled:bg-slate-50 dark:disabled:bg-slate-950 resize-none auto-expand', inputFontClass]"
+                :style="inputFontStyle"
+                placeholder="Kunci jawaban (opsional)..."></textarea>
             </div>
 
             <!-- Uraian -->
             <div v-else-if="q.tipe === 'uraian'" class="space-y-2">
               <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase">Kunci / Referensi
                 Jawaban</label>
-              <textarea v-model="q.jawaban_referensi" v-autoresize rows="1"
-                class="w-full bg-white dark:bg-slate-900/50 border border-green-300 dark:border-green-500/30 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-green-500/50 outline-none transition-all disabled:opacity-70 disabled:bg-slate-50 dark:disabled:bg-slate-950 resize-none font-arabic-ui text-left"
+              <textarea v-model="q.jawaban_referensi" v-autoresize rows="1" dir="auto"
+                :class="['w-full bg-white dark:bg-slate-900/50 border border-green-300 dark:border-green-500/30 rounded-xl py-2.5 px-4 text-slate-900 dark:text-white focus:ring-2 focus:ring-green-500/50 outline-none transition-colors disabled:opacity-70 disabled:bg-slate-50 dark:disabled:bg-slate-950 resize-none auto-expand', inputFontClass]"
+                :style="inputFontStyle"
                 placeholder="Pedoman penskoran / kunci jawaban (opsional)..."></textarea>
             </div>
 
@@ -894,8 +1251,9 @@ const handlePastePilgan = (e: ClipboardEvent, questionIndex: number): void => {
             <div class="space-y-2 mt-4 pt-4 border-t border-slate-200 dark:border-white/5">
               <label class="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase">Penjelasan Jawaban
                 (Opsional)</label>
-              <textarea v-model="q.penjelasan" v-autoresize rows="1"
-                class="w-full bg-white dark:bg-slate-900/50 border border-indigo-200 dark:border-indigo-500/20 rounded-xl py-2 px-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all disabled:opacity-70 disabled:bg-slate-50 dark:disabled:bg-slate-950 resize-none font-arabic-ui text-left"
+              <textarea v-model="q.penjelasan" v-autoresize rows="1" dir="auto"
+                :class="['w-full bg-white dark:bg-slate-900/50 border border-indigo-200 dark:border-indigo-500/20 rounded-xl py-2.5 px-4 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-colors disabled:opacity-70 disabled:bg-slate-50 dark:disabled:bg-slate-950 resize-none auto-expand', inputFontClass]"
+                :style="inputFontStyle"
                 placeholder="Tambahkan penjelasan atau pembahasan soal..."></textarea>
             </div>
           </div>
@@ -937,77 +1295,133 @@ const handlePastePilgan = (e: ClipboardEvent, questionIndex: number): void => {
         </div>
       </div>
 
-      <!-- Floating Action Button (FAB) -->
-      <div class="fixed bottom-6 right-6 z-40">
-        <button @click="showActionModal = true"
-          class="group flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white p-4 sm:px-6 rounded-2xl shadow-sm transition-all hover:scale-105 active:scale-95">
-          <Save :size="24" class="group-hover:rotate-12 transition-transform" />
-          <span class="hidden sm:inline font-bold">Aksi Simpan</span>
+    <!-- Backdrop for click-away -->
+    <div
+      v-if="!isFromSoalAi && isFabOpen"
+      class="fixed inset-0 z-30 bg-black/10 dark:bg-black/20 backdrop-blur-[1px] transition-opacity"
+      @click="closeFab"
+    ></div>
+
+    <!-- Floating Action Button in Bottom-Right Corner -->
+    <transition
+      enter-active-class="transition-all duration-300 ease-out"
+      enter-from-class="opacity-0 translate-y-8 scale-75"
+      enter-to-class="opacity-100 translate-y-0 scale-100"
+      leave-active-class="transition-all duration-200 ease-in"
+      leave-from-class="opacity-100 translate-y-0 scale-100"
+      leave-to-class="opacity-0 translate-y-8 scale-75"
+    >
+      <div
+        v-if="questions.length > 0 && isHeaderHidden"
+        class="fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-40 flex flex-col items-end gap-3 print:hidden"
+      >
+        <!-- Speed Dial Actions (Hanya jika Soal Manual biasa dengan multiple actions) -->
+        <transition
+          enter-active-class="transition-all duration-200 ease-out"
+          enter-from-class="opacity-0 translate-y-4 scale-95"
+          enter-to-class="opacity-100 translate-y-0 scale-100"
+          leave-active-class="transition-all duration-150 ease-in"
+          leave-from-class="opacity-100 translate-y-0 scale-100"
+          leave-to-class="opacity-0 translate-y-3 scale-95"
+        >
+          <div v-if="!isFromSoalAi && isFabOpen" class="flex flex-col items-end gap-2.5">
+            <!-- Tombol Ganti Font -->
+            <div class="flex items-center gap-2.5 group">
+              <span class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-900/85 dark:bg-slate-800 text-white shadow-md backdrop-blur-xs select-none">
+                {{ selectedFont === 'arabic' ? 'Font: Arab' : 'Font: Reguler' }}
+              </span>
+              <button
+                type="button"
+                @click="toggleFont"
+                class="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-slate-700 hover:bg-slate-600 text-white shadow-lg hover:shadow-slate-600/30 flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95 cursor-pointer"
+                :title="`Ganti jenis font (saat ini: ${selectedFont === 'arabic' ? 'Arab' : 'Reguler'})`"
+                aria-label="Ganti Font"
+              >
+                <Type :size="20" />
+              </button>
+            </div>
+
+            <!-- Tombol Unduh -->
+            <div class="flex items-center gap-2.5 group">
+              <span class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-900/85 dark:bg-slate-800 text-white shadow-md backdrop-blur-xs select-none">
+                Unduh DOCX
+              </span>
+              <button
+                type="button"
+                @click="handleFabDownload"
+                :disabled="!isFormValid"
+                class="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white shadow-lg hover:shadow-indigo-500/30 flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95 cursor-pointer"
+                title="Unduh File DOCX (.docx)"
+                aria-label="Unduh DOCX"
+              >
+                <Download :size="20" />
+              </button>
+            </div>
+
+            <!-- Tombol Cetak -->
+            <div class="flex items-center gap-2.5 group">
+              <span class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-900/85 dark:bg-slate-800 text-white shadow-md backdrop-blur-xs select-none">
+                Pratinjau Cetak
+              </span>
+              <button
+                type="button"
+                @click="handleFabPrint"
+                :disabled="!isFormValid"
+                class="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-white shadow-lg hover:shadow-slate-700/30 flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95 cursor-pointer"
+                title="Pratinjau Cetak Soal"
+                aria-label="Pratinjau Cetak Soal"
+              >
+                <Printer :size="20" />
+              </button>
+            </div>
+
+            <!-- Tombol Simpan -->
+            <div class="flex items-center gap-2.5 group">
+              <span class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-900/85 dark:bg-slate-800 text-white shadow-md backdrop-blur-xs select-none">
+                {{ saveButtonText }}
+              </span>
+              <button
+                type="button"
+                @click="handleFabSave"
+                :disabled="!isFormValid"
+                class="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white shadow-lg hover:shadow-emerald-500/30 flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95 cursor-pointer"
+                :title="`${saveButtonText} Progres`"
+                :aria-label="saveButtonText"
+              >
+                <Save :size="20" />
+              </button>
+            </div>
+          </div>
+        </transition>
+
+        <!-- Main Action Button (FAB) -->
+        <!-- Jika berasal dari Soal AI: Cukup 1 tombol Simpan langsung -->
+        <button
+          v-if="isFromSoalAi"
+          type="button"
+          @click="saveData"
+          :disabled="!isFormValid"
+          class="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white shadow-xl hover:shadow-emerald-500/35 flex items-center justify-center transition-all duration-300 hover:scale-105 active:scale-95 cursor-pointer focus:outline-hidden ring-4 ring-white/20 dark:ring-white/10 group"
+          :title="`${saveButtonText} Progres Soal`"
+          :aria-label="saveButtonText"
+        >
+          <Save :size="24" class="transition-transform group-hover:scale-110" />
+        </button>
+
+        <!-- Jika Soal Manual Asli: Tampilkan speed dial (Unduh, Cetak, Simpan) -->
+        <button
+          v-else
+          type="button"
+          @click="toggleFab"
+          class="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-linear-to-br from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white shadow-xl hover:shadow-indigo-500/35 flex items-center justify-center transition-all duration-300 hover:scale-105 active:scale-95 cursor-pointer focus:outline-hidden ring-4 ring-white/20 dark:ring-white/10"
+          :class="{ 'rotate-45 bg-slate-800! dark:bg-slate-700! ring-slate-800/20! shadow-slate-900/40': isFabOpen }"
+          :title="isFabOpen ? 'Tutup menu aksi' : 'Menu aksi soal'"
+          aria-label="Menu Aksi"
+        >
+          <Plus :size="24" class="transition-transform duration-300" />
         </button>
       </div>
-
-      <!-- Action Modal Overlay -->
-      <Transition enter-active-class="transition duration-300 ease-out" enter-from-class="opacity-0"
-        enter-to-class="opacity-100" leave-active-class="transition duration-200 ease-in" leave-from-class="opacity-100"
-        leave-to-class="opacity-0">
-        <div v-if="showActionModal"
-          class="fixed inset-0 z-60 flex items-end sm:items-center justify-center p-4 sm:p-6 bg-slate-900/60 "
-          @click.self="showActionModal = false">
-          <Transition enter-active-class="transition duration-300 ease-out"
-            enter-from-class="opacity-0 translate-y-8 sm:scale-95"
-            enter-to-class="opacity-100 translate-y-0 sm:scale-100" leave-active-class="transition duration-200 ease-in"
-            leave-from-class="opacity-100 translate-y-0 sm:scale-100"
-            leave-to-class="opacity-0 translate-y-8 sm:scale-95">
-            <div
-              class="w-full max-w-lg bg-white dark:bg-slate-900 rounded-4xl shadow-sm border border-slate-200 dark:border-white/10 overflow-hidden">
-              <div class="p-6 sm:p-8 space-y-6">
-                <div class="flex justify-between items-center">
-                  <div>
-                    <h3 class="text-xl font-black text-slate-900 dark:text-white">Aksi Terakhir</h3>
-                    <p class="text-sm text-slate-500 dark:text-gray-400">Simpan progres atau unduh hasil soal Anda</p>
-                  </div>
-                  <button @click="showActionModal = false"
-                    class="p-2 hover:bg-slate-100 dark:hover:bg-white/5 rounded-xl transition-colors">
-                    <X :size="20" class="text-slate-400" />
-                  </button>
-                </div>
-
-                <div class="flex flex-col gap-3">
-                  <button @click="saveData(); showActionModal = false" :disabled="!isFormValid"
-                    class="w-full bg-green-600 hover:bg-green-500 disabled:opacity-50 text-white py-4 px-6 rounded-2xl font-bold flex items-center justify-center gap-3 transition-all shadow-sm ">
-                    <Save :size="20" />
-                    {{ saveButtonText }} Progres
-                  </button>
-
-                  <button @click="downloadAsDocx(); showActionModal = false" :disabled="!isFormValid"
-                    class="w-full bg-linear-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 disabled:opacity-50 text-white py-4 px-6 rounded-2xl font-bold flex items-center justify-center gap-3 transition-all shadow-sm ">
-                    <Download :size="20" />
-                    Unduh File DOCX
-                  </button>
-
-                  <button @click="printPreview(); showActionModal = false" :disabled="!isFormValid"
-                    class="w-full bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-white py-4 px-6 rounded-2xl font-bold flex items-center justify-center gap-3 transition-all shadow-sm ">
-                    <Printer :size="20" />
-                    <span class="flex items-center gap-2">
-                      Pratinjau Cetak Soal
-                      <span
-                        class="text-[9px] bg-amber-500 text-slate-900 px-1.5 py-0.5 rounded font-black uppercase leading-none">Beta</span>
-                    </span>
-                  </button>
-
-                  <div class="pt-4 mt-2 border-t border-slate-100 dark:border-white/5">
-                    <button @click="resetForm(); showActionModal = false"
-                      class="w-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-gray-300 py-3.5 rounded-2xl font-bold flex items-center justify-center gap-2 transition-all border border-slate-200 dark:border-white/5 text-sm">
-                      <RotateCcw :size="16" />
-                      Mulai Ulang (Reset)
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </Transition>
-        </div>
-      </Transition>
+    </transition>
 
     </div>
     <ConfirmModal ref="confirmModal" />

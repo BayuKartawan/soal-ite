@@ -1,0 +1,296 @@
+import { ref, computed, watch, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
+import { GoogleGenAI } from '@google/genai'
+import { useCommonData } from './useCommonData'
+import type { KisiResultItem, QuizHistoryItem } from '../types/kisiKisi'
+
+export function useKisiKisi() {
+  const route = useRoute()
+  const { geminiModels } = useCommonData()
+
+  const loading = ref<boolean>(false)
+  const loadingMessage = ref<string>('')
+  const showApiKeyModal = ref<boolean>(false)
+  const quizHistory = ref<QuizHistoryItem[]>([])
+  const selectedQuizIndex = ref<number>(0)
+  const results = ref<KisiResultItem[] | null>(null)
+
+  const selectedQuiz = computed<QuizHistoryItem | null>(() => {
+    if (selectedQuizIndex.value >= 0 && selectedQuizIndex.value < quizHistory.value.length) {
+      return quizHistory.value[selectedQuizIndex.value]
+    }
+    return null
+  })
+
+  const displayExamName = computed<string>(() => {
+    if (!selectedQuiz.value) return ''
+    const name = selectedQuiz.value.examName
+    const custom = selectedQuiz.value.examNameCustom
+    if (name === 'Input Manual') {
+      return custom || 'Input Manual'
+    }
+    return name || ''
+  })
+
+  const findSavedKisi = (quiz: QuizHistoryItem): { results: KisiResultItem[], date?: string } | null => {
+    if (!quiz) return null
+
+    // 1. Cek langsung di objek quiz
+    if (quiz.kisiKisi && Array.isArray(quiz.kisiKisi.results) && quiz.kisiKisi.results.length > 0) {
+      return {
+        results: quiz.kisiKisi.results,
+        date: quiz.kisiKisi.date
+      }
+    }
+
+    // 2. Cek di kisi_history (fallback)
+    try {
+      const kisiHist: any[] = JSON.parse(localStorage.getItem('kisi_history') || '[]')
+      const match = kisiHist.find(k =>
+        (k.quizId && k.quizId.toString() === quiz.id.toString()) ||
+        (k.id && k.id.toString() === quiz.id.toString()) ||
+        (k.subject === quiz.subject && k.grade === quiz.grade && (k.examName === quiz.examName || !k.examName || quiz.examName === 'Input Manual'))
+      )
+
+      if (match && Array.isArray(match.results) && match.results.length > 0) {
+        quiz.kisiKisi = {
+          results: match.results,
+          date: match.date || new Date().toISOString(),
+          totalSoal: match.count || match.results.length
+        }
+        const allQuizzes: QuizHistoryItem[] = JSON.parse(localStorage.getItem('quiz_history') || '[]')
+        const qIdx = allQuizzes.findIndex(q => q.id.toString() === quiz.id.toString())
+        if (qIdx !== -1) {
+          allQuizzes[qIdx].kisiKisi = quiz.kisiKisi
+          localStorage.setItem('quiz_history', JSON.stringify(allQuizzes))
+        }
+        return {
+          results: match.results,
+          date: match.date
+        }
+      }
+    } catch (e) {
+      console.error('Failed to find saved kisi from history:', e)
+    }
+
+    return null
+  }
+
+  const handleSelectQuiz = (index: number): void => {
+    if (index < 0 || index >= quizHistory.value.length) return
+    selectedQuizIndex.value = index
+    const quiz = quizHistory.value[index]
+    if (quiz) {
+      const saved = findSavedKisi(quiz)
+      if (saved) {
+        results.value = saved.results
+      } else {
+        results.value = null
+      }
+    }
+  }
+
+  const loadFromQuiz = (quizId: string | number): void => {
+    const qIdx = quizHistory.value.findIndex(q => q.id.toString() === quizId.toString())
+    if (qIdx !== -1) {
+      handleSelectQuiz(qIdx)
+    }
+  }
+
+  watch(() => [route.query.quizId, route.query.id, route.query.soalId], ([newQuizId, newId, newSoalId]) => {
+    const target = (newQuizId || newId || newSoalId) as string | undefined
+    if (target && quizHistory.value.length > 0) {
+      loadFromQuiz(target)
+    }
+  })
+
+  const saveToHistory = (data: KisiResultItem[]): void => {
+    if (!selectedQuiz.value) return
+    try {
+      const totalSoal = data.reduce((acc, item) => acc + (parseInt(String(item.jumlah || item.JumlahSoal || 1)) || 1), 0)
+      const nowIso = new Date().toISOString()
+
+      // 1. Simpan ke quiz_history
+      selectedQuiz.value.kisiKisi = {
+        results: data,
+        date: nowIso,
+        totalSoal
+      }
+
+      const allQuizzes: QuizHistoryItem[] = JSON.parse(localStorage.getItem('quiz_history') || '[]')
+      const qIdx = allQuizzes.findIndex(q => q.id.toString() === selectedQuiz.value!.id.toString())
+      if (qIdx !== -1) {
+        allQuizzes[qIdx].kisiKisi = selectedQuiz.value.kisiKisi
+        localStorage.setItem('quiz_history', JSON.stringify(allQuizzes))
+      }
+
+      // 2. Simpan ke kisi_history
+      const history: any[] = JSON.parse(localStorage.getItem('kisi_history') || '[]')
+      const newEntry = {
+        id: Date.now(),
+        quizId: selectedQuiz.value.id,
+        date: nowIso,
+        subject: selectedQuiz.value.subject,
+        grade: selectedQuiz.value.grade,
+        curriculum: selectedQuiz.value.curriculum || 'Kurikulum Merdeka',
+        examName: selectedQuiz.value.examName,
+        examNameCustom: selectedQuiz.value.examNameCustom,
+        results: data,
+        count: totalSoal,
+        type: 'Kisi-kisi'
+      }
+
+      const updatedHistory = [newEntry, ...history.filter(h => h.quizId?.toString() !== selectedQuiz.value!.id.toString())].slice(0, 15)
+      localStorage.setItem('kisi_history', JSON.stringify(updatedHistory))
+    } catch (e) {
+      console.error('Failed to save history:', e)
+    }
+  }
+
+  const generateKisiKisi = async (): Promise<void> => {
+    if (!selectedQuiz.value) {
+      alert('Pilih data soal terlebih dahulu.')
+      return
+    }
+
+    const apiKey = localStorage.getItem('gemini_api_key')
+    if (!apiKey) {
+      showApiKeyModal.value = true
+      return
+    }
+
+    loading.value = true
+    loadingMessage.value = 'Mempersiapkan analisis soal...'
+    results.value = null
+
+    try {
+      const prompt = `Buatkan kisi-kisi (specification grid) yang TERSTRUKTUR DAN UMUM berdasarkan daftar soal berikut:
+${JSON.stringify(selectedQuiz.value.results)}
+
+PENTING:
+1. JANGAN buat 1 baris per soal. 
+2. Kelompokkan soal yang memiliki Materi, Indikator, dan Level Kognitif yang SAMA dalam satu baris.
+3. Untuk setiap baris, tentukan:
+ - Materi (Materi pokok)
+ - IndikatorSoal (Indikator pencapaian kompetensi yang diukur)
+ - LevelKognitif (L1, L2, atau L3)
+ - BentukSoal (PG, Isian, atau Uraian)
+ - NomorSoal (Daftar nomor soal, contoh: "1, 2, 5" atau "10-12")
+ - JumlahSoal (Total soal dalam kelompok tersebut)
+4. HANYA sertakan teks berbahasa Arab jika memang relevan dengan daftar soal yang diberikan (biasanya untuk mapel Agama/Bahasa Arab). Jika tidak ada di soal, JANGAN mengada-ada teks Arab. Jika ada teks Arab, WAJIB menyertakan harakat/syakal/baris yang lengkap dan benar.
+
+Format JSON array:
+[
+ { "no": 1, "materi": "...", "indikator": "...", "level": "L1", "bentuk": "PG", "no_soal": "1, 2", "jumlah": 2 },
+ ...
+]
+
+PENTING: Berikan HANYA JSON array tanpa penjelasan tambahan, tanpa markdown code block.`
+
+      const genAI = new GoogleGenAI({ apiKey })
+      let success = false
+      let lastError: any = null
+
+      for (const modelInfo of geminiModels) {
+        if (success) break
+
+        try {
+          console.log(`Mencoba model ${modelInfo.label} (${modelInfo.value})...`)
+          loadingMessage.value = `Menyusun kisi-kisi dengan ${modelInfo.label}...`
+          const response = await genAI.models.generateContent({
+            model: modelInfo.value,
+            contents: prompt
+          })
+          const text = response.text || ''
+
+          const jsonMatch = text.match(/\[[\s\S]*\]/)
+          if (jsonMatch) {
+            const parsedResults: KisiResultItem[] = JSON.parse(jsonMatch[0])
+            results.value = parsedResults
+            saveToHistory(parsedResults)
+            success = true
+            break
+          } else {
+            throw new Error(`Gagal memproses format response AI dari ${modelInfo.label}.`)
+          }
+        } catch (error) {
+          console.warn(`Gagal menggunakan model ${modelInfo.label}:`, error)
+          lastError = error
+        }
+      }
+
+      if (!success) {
+        throw lastError || new Error('Semua model Gemini gagal memproses permintaan, mungkin karena limit kuota. Silakan coba lagi nanti.')
+      }
+    } catch (error: any) {
+      console.error(error)
+      alert('Terjadi kesalahan: ' + (error?.message || 'Error tidak diketahui'))
+    } finally {
+      loading.value = false
+    }
+  }
+
+  onMounted(() => {
+    const history: QuizHistoryItem[] = JSON.parse(localStorage.getItem('quiz_history') || '[]')
+    quizHistory.value = history
+
+    // Backfill kisiKisi ke quizHistory jika pernah dibuat di kisi_history
+    try {
+      const kisiHist: any[] = JSON.parse(localStorage.getItem('kisi_history') || '[]')
+      let backfilled = false
+      quizHistory.value.forEach(quiz => {
+        if (!quiz.kisiKisi) {
+          const match = kisiHist.find(k =>
+            (k.quizId && k.quizId.toString() === quiz.id.toString()) ||
+            (k.id && k.id.toString() === quiz.id.toString()) ||
+            (k.subject === quiz.subject && k.grade === quiz.grade && (k.examName === quiz.examName || !k.examName || quiz.examName === 'Input Manual'))
+          )
+          if (match && Array.isArray(match.results) && match.results.length > 0) {
+            quiz.kisiKisi = {
+              results: match.results,
+              date: match.date || new Date().toISOString(),
+              totalSoal: match.count || match.results.length
+            }
+            backfilled = true
+          }
+        }
+      })
+      if (backfilled) {
+        localStorage.setItem('quiz_history', JSON.stringify(quizHistory.value))
+      }
+    } catch (e) {
+      console.error('Error during onMounted kisi backfill:', e)
+    }
+
+    // Cek parameter query URL (quizId, id, soalId)
+    const targetId = (route.query.quizId || route.query.id || route.query.soalId) as string | undefined
+    if (targetId) {
+      const qIdx = quizHistory.value.findIndex(q => q.id.toString() === targetId.toString())
+      if (qIdx !== -1) {
+        handleSelectQuiz(qIdx)
+      } else {
+        const kisiHistory: any[] = JSON.parse(localStorage.getItem('kisi_history') || '[]')
+        const item = kisiHistory.find(h => h.id.toString() === targetId.toString() || (h.quizId && h.quizId.toString() === targetId.toString()))
+        if (item) {
+          results.value = item.results
+        }
+      }
+    } else if (quizHistory.value.length > 0) {
+      handleSelectQuiz(0)
+    }
+  })
+
+  return {
+    loading,
+    loadingMessage,
+    showApiKeyModal,
+    quizHistory,
+    selectedQuizIndex,
+    selectedQuiz,
+    displayExamName,
+    results,
+    handleSelectQuiz,
+    loadFromQuiz,
+    generateKisiKisi
+  }
+}

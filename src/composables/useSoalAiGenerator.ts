@@ -54,14 +54,19 @@ export function useSoalAiGenerator(
     try {
       const history: any[] = JSON.parse(localStorage.getItem('quiz_history') || '[]')
       const idToUse = customId || currentHistoryId.value || Date.now()
+      const existingEntry = history.find(h => h.id.toString() === idToUse.toString())
       const newEntry = {
         id: idToUse,
-        date: new Date().toISOString(),
+        date: existingEntry?.date || new Date().toISOString(),
+        lastModified: new Date().toISOString(),
         subject: config.value.subject,
         grade: config.value.grade,
         curriculum: config.value.curriculum,
         examName: config.value.examName,
         examNameCustom: config.value.examNameCustom,
+        examDate: config.value.examDate || existingEntry?.examDate || '',
+        examStartTime: config.value.examStartTime || existingEntry?.examStartTime || '',
+        examEndTime: config.value.examEndTime || existingEntry?.examEndTime || '',
         topics: [...config.value.topics],
         pilganCount: config.value.pilganCount,
         pilganOptions: config.value.pilganOptions,
@@ -72,12 +77,13 @@ export function useSoalAiGenerator(
         includeGambar: config.value.includeGambar,
         gradePercentages: { ...config.value.gradePercentages },
         results: data,
-        count: totalQuestions.value || data.length
+        count: totalQuestions.value || data.length,
+        kisiKisi: existingEntry?.kisiKisi
       }
 
       const existingIdx = history.findIndex(h => h.id.toString() === idToUse.toString())
       if (existingIdx !== -1) {
-        history[existingIdx] = { ...history[existingIdx], ...newEntry }
+        history[existingIdx] = { ...existingEntry, ...newEntry }
       } else {
         history.unshift(newEntry)
       }
@@ -137,6 +143,9 @@ export function useSoalAiGenerator(
       curriculum: item.curriculum || '',
       subject: item.subject || '',
       grade: item.grade || '',
+      examDate: item.examDate || '',
+      examStartTime: item.examStartTime || '',
+      examEndTime: item.examEndTime || '',
       topics: loadedTopics,
       pilganCount: countPg || null,
       pilganOptions: item.pilganOptions || 4,
@@ -325,10 +334,12 @@ PENTING: Berikan HANYA JSON array tanpa penjelasan tambahan, tanpa markdown code
     let targetId = currentHistoryId.value
     if (!targetId && results.value && results.value.length > 0) {
       targetId = Date.now()
+    }
+    if (targetId && results.value && results.value.length > 0) {
       saveToHistory(results.value, targetId)
     }
     if (targetId) {
-      router.push({ path: '/direktori/soal-manual', query: { id: targetId } })
+      router.push({ path: '/direktori/soal-manual', query: { id: targetId, from: 'soal-ai' } })
     } else {
       localStorage.setItem('draft_inputmanual', JSON.stringify({
         config: {

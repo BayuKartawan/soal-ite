@@ -85,6 +85,31 @@ const emit = defineEmits<{
             </label>
             <SearchableSelect v-model="config.grade" :options="grades" placeholder="Pilih kelas..." />
           </div>
+
+          <div class="space-y-1.5">
+            <label
+              class="text-[11px] sm:text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-wider flex items-center">
+              Hari / Tanggal
+              <InputInfo title="Hari / Tanggal" content="Hari dan tanggal pelaksanaan ujian (opsional)." />
+            </label>
+            <input v-model="config.examDate" type="date"
+              class="w-full bg-slate-200 dark:bg-slate-900 border border-slate-300 dark:border-white/5 rounded-xl py-1.5 sm:py-2 px-3 sm:px-4 text-xs sm:text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all" />
+          </div>
+
+          <div class="space-y-1.5">
+            <label
+              class="text-[11px] sm:text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-wider flex items-center">
+              Waktu Ujian
+              <InputInfo title="Waktu Ujian" content="Waktu pelaksanaan ujian (opsional)." />
+            </label>
+            <div class="flex items-center gap-2">
+              <input v-model="config.examStartTime" type="time"
+                class="flex-1 bg-slate-200 dark:bg-slate-900 border border-slate-300 dark:border-white/5 rounded-xl py-1.5 sm:py-2 px-3 sm:px-4 text-xs sm:text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all" />
+              <span class="text-slate-400 text-xs">s/d</span>
+              <input v-model="config.examEndTime" type="time"
+                class="flex-1 bg-slate-200 dark:bg-slate-900 border border-slate-300 dark:border-white/5 rounded-xl py-1.5 sm:py-2 px-3 sm:px-4 text-xs sm:text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/50 outline-none transition-all" />
+            </div>
+          </div>
         </div>
 
         <!-- Topics Dynamic Input -->

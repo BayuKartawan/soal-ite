@@ -9,6 +9,9 @@ export interface BuatSoalConfig {
   examNameCustom: string
   subject: string
   grade: string
+  examDate?: string
+  examStartTime?: string
+  examEndTime?: string
   topics: TopicItem[]
   pilganCount: number | null
   pilganOptions: number

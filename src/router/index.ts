@@ -17,6 +17,7 @@ const routes: RouteRecordRaw[] = [
         component: () => import('../views/direktori/SoalAi.vue'),
         meta: {
             requiresApiKey: true,
+            hideMobileNav: true,
             breadcrumbs: [
                 { label: 'Direktori', to: '/direktori' },
                 { label: 'Soal AI' }
@@ -29,6 +30,7 @@ const routes: RouteRecordRaw[] = [
         name: 'Soal Manual', 
         component: () => import('../views/direktori/SoalManual.vue'),
         meta: {
+            hideMobileNav: true,
             breadcrumbs: [
                 { label: 'Direktori', to: '/direktori' },
                 { label: 'Soal Manual' }
@@ -41,6 +43,7 @@ const routes: RouteRecordRaw[] = [
         name: 'Kisi-kisi (AI)', 
         component: () => import('../views/direktori/KisiKisi.vue'),
         meta: {
+            hideMobileNav: true,
             breadcrumbs: [
                 { label: 'Direktori', to: '/direktori' },
                 { label: 'Kisi-kisi (AI)' }
