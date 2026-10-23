@@ -50,9 +50,9 @@ watch(() => route.path, () => {
 
       <main ref="mainContent" class="flex-1 overflow-y-auto print:overflow-visible flex flex-col"
         :class="isAuthenticated ? (route.meta?.noPadding ? 'p-0 print:p-0' : (route.meta?.hideMobileNav ? 'p-2 pb-6 md:p-8 lg:p-12 print:p-0' : 'p-2 pb-24 md:p-8 lg:p-12 print:p-0')) : ''">
-        <router-view v-slot="{ Component }">
+        <router-view v-slot="{ Component, route: currentRoute }">
           <transition name="fade" mode="out-in">
-            <component :is="Component" />
+            <component :is="Component" :key="currentRoute.path" />
           </transition>
         </router-view>
       </main>
@@ -106,16 +106,11 @@ watch(() => route.path, () => {
 
 .fade-enter-active,
 .fade-leave-active {
- transition: all 0.3s ease;
+  transition: opacity 0.15s ease;
 }
 
-.fade-enter-from {
- opacity: 0;
- transform: translateY(10px);
-}
-
+.fade-enter-from,
 .fade-leave-to {
- opacity: 0;
- transform: translateY(-10px);
+  opacity: 0;
 }
 </style>

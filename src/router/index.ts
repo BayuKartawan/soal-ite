@@ -91,6 +91,16 @@ const routes: RouteRecordRaw[] = [
     },
 
     { path: '/pengaturan', name: 'Pengaturan', component: Pengaturan },
+
+    // Halaman Not Found (404) untuk rute yang tidak ditemukan
+    {
+        path: '/:pathMatch(.*)*',
+        name: 'NotFound',
+        component: () => import('../views/NotFound.vue'),
+        meta: {
+            hideMobileNav: true
+        }
+    }
 ]
 
 const router: Router = createRouter({
@@ -108,7 +118,7 @@ const router: Router = createRouter({
 router.beforeEach((to, from, next) => {
     const { isAuthenticated } = useAuth()
 
-    if (to.name !== 'Login' && !isAuthenticated.value) {
+    if (to.name !== 'Login' && to.name !== 'NotFound' && to.name !== 'Beranda' && !isAuthenticated.value) {
         next({ name: 'Login' })
     } else if (to.name === 'Login' && isAuthenticated.value) {
         next({ name: 'Beranda' })
