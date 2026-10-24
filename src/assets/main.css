@@ -60,6 +60,14 @@ body {
     transition: background-color 0.3s ease, color 0.3s ease;
 }
 
+.scrollbar-none, .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar, .no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+
 /* Arabic Text Support */
 .arabic {
     font-family: 'UthmanTaha', 'Noto Sans Arabic', 'Arial', serif;
@@ -352,4 +360,15 @@ input.font-arabic-ui {
 .btn-danger:hover:not(:disabled) {
     background: linear-gradient(135deg, #b91c1c 0%, #dc2626 100%);
     box-shadow: 0 4px 14px -2px rgba(220, 38, 38, 0.45);
+}
+
+/* Hide scrollbars cleanly */
+.no-scrollbar::-webkit-scrollbar,
+.scrollbar-none::-webkit-scrollbar {
+    display: none;
+}
+.no-scrollbar,
+.scrollbar-none {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
 }
