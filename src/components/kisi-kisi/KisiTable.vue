@@ -82,21 +82,21 @@ onMounted(() => {
     <!-- Pagination Top -->
     <div v-if="totalPages > 1"
       class="px-4 py-3 rounded-2xl border border-slate-200 dark:border-white/10 flex items-center justify-between bg-white dark:bg-slate-900/40">
-      <p class="text-xs text-slate-500 dark:text-gray-400">Halaman {{ currentPage }} dari {{ totalPages }}</p>
-      <div class="flex items-center gap-2">
+      <p class="text-xs sm:text-sm text-slate-500 dark:text-gray-400 font-medium">Halaman {{ currentPage }} dari {{ totalPages }}</p>
+      <div class="flex items-center gap-1.5 sm:gap-2">
         <button @click="goToPage(currentPage - 1)" :disabled="currentPage === 1"
-          class="p-2 rounded-xl disabled:opacity-30 border border-slate-200 dark:border-white/10 transition-all dark:bg-slate-800 cursor-pointer disabled:cursor-not-allowed">
+          class="p-2 sm:p-2.5 rounded-xl disabled:opacity-30 border border-slate-200 dark:border-white/10 transition-all dark:bg-slate-800 cursor-pointer disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-slate-700">
           <ChevronLeft :size="16" class="text-slate-600 dark:text-gray-400" />
         </button>
         <div class="flex gap-1">
           <button v-for="page in totalPages" :key="page" @click="goToPage(page)"
-            :class="currentPage === page ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'text-slate-600 dark:text-gray-400 border-slate-200 dark:border-white/10 dark:bg-slate-800'"
-            class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold border transition-all cursor-pointer">
+            :class="currentPage === page ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'text-slate-600 dark:text-gray-400 border-slate-200 dark:border-white/10 dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700'"
+            class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center text-xs sm:text-sm font-bold border transition-all cursor-pointer">
             {{ page }}
           </button>
         </div>
         <button @click="goToPage(currentPage + 1)" :disabled="currentPage === totalPages"
-          class="p-2 rounded-xl disabled:opacity-30 border border-slate-200 dark:border-white/10 transition-all dark:bg-slate-800 cursor-pointer disabled:cursor-not-allowed">
+          class="p-2 sm:p-2.5 rounded-xl disabled:opacity-30 border border-slate-200 dark:border-white/10 transition-all dark:bg-slate-800 cursor-pointer disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-slate-700">
           <ChevronRight :size="16" class="text-slate-600 dark:text-gray-400" />
         </button>
       </div>
@@ -113,28 +113,28 @@ onMounted(() => {
     <div id="kisi-table"
       class="scroll-mt-6 sm:scroll-mt-8 rounded-3xl border border-slate-200 dark:border-white/10 overflow-hidden bg-white dark:bg-slate-900/40 shadow-xs">
       <div ref="bottomScrollRef" @scroll="syncScroll(bottomScrollRef, topScrollRef)" class="overflow-x-auto">
-        <table ref="tableRef" class="w-full text-left border-collapse">
+        <table ref="tableRef" class="w-full text-left border-collapse text-sm sm:text-base">
           <thead>
             <tr class="bg-indigo-500/5 dark:bg-indigo-500/10 border-b border-slate-200 dark:border-white/10">
-              <th class="px-5 py-3.5 text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-widest whitespace-nowrap">
+              <th class="px-5 py-4 text-xs sm:text-sm font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider whitespace-nowrap">
                 No
               </th>
-              <th class="px-5 py-3.5 text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-widest whitespace-nowrap">
+              <th class="px-5 py-4 text-xs sm:text-sm font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider whitespace-nowrap min-w-44 sm:min-w-52">
                 Materi
               </th>
-              <th class="px-5 py-3.5 text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-widest whitespace-nowrap">
+              <th class="px-5 py-4 text-xs sm:text-sm font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider whitespace-nowrap min-w-72 sm:min-w-80">
                 Indikator Soal
               </th>
-              <th class="px-5 py-3.5 text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-widest whitespace-nowrap text-center">
+              <th class="px-5 py-4 text-xs sm:text-sm font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider whitespace-nowrap text-center">
                 Level
               </th>
-              <th class="px-5 py-3.5 text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-widest whitespace-nowrap text-center">
+              <th class="px-5 py-4 text-xs sm:text-sm font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider whitespace-nowrap text-center">
                 Bentuk
               </th>
-              <th class="px-5 py-3.5 text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-widest whitespace-nowrap text-center">
+              <th class="px-5 py-4 text-xs sm:text-sm font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider whitespace-nowrap text-center">
                 No. Soal
               </th>
-              <th class="px-5 py-3.5 text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-widest whitespace-nowrap text-center">
+              <th class="px-5 py-4 text-xs sm:text-sm font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider whitespace-nowrap text-center">
                 Jml
               </th>
             </tr>
@@ -142,33 +142,33 @@ onMounted(() => {
           <tbody class="divide-y divide-slate-200 dark:divide-white/5">
             <tr v-for="item in paginatedResults" :key="item.no"
               class="hover:bg-slate-50 dark:hover:bg-white/5 transition-colors">
-              <td class="px-5 py-3.5 text-xs font-bold text-slate-900 dark:text-indigo-200">{{ item.no }}</td>
-              <td class="px-5 py-3.5 text-xs text-slate-700 dark:text-gray-300 text-left"
+              <td class="px-5 py-4 text-sm sm:text-base font-bold text-slate-900 dark:text-indigo-200 align-top">{{ item.no }}</td>
+              <td class="px-5 py-4 text-sm sm:text-base font-medium text-slate-800 dark:text-gray-200 text-left align-top leading-relaxed"
                 :class="isArabicText(item.materi || item.Materi) ? 'font-arabic-ui' : 'font-sans'">
                 {{ item.materi || item.Materi }}
               </td>
-              <td class="px-5 py-3.5 text-xs text-slate-600 dark:text-gray-400 leading-relaxed text-left"
+              <td class="px-5 py-4 text-sm sm:text-base text-slate-700 dark:text-gray-300 leading-relaxed text-left align-top"
                 :class="isArabicText(item.indikator || item.IndikatorSoal) ? 'font-arabic-ui' : 'font-sans'">
                 {{ item.indikator || item.IndikatorSoal }}
               </td>
-              <td class="px-5 py-3.5 text-center">
+              <td class="px-5 py-4 text-center align-top whitespace-nowrap">
                 <span :class="{
                   'bg-blue-500/10 text-blue-600 dark:text-blue-400': (item.level || item.LevelKognitif) === 'L1',
                   'bg-green-500/10 text-green-600 dark:text-green-400': (item.level || item.LevelKognitif) === 'L2',
                   'bg-rose-500/10 text-rose-600 dark:text-rose-400': (item.level || item.LevelKognitif) === 'L3',
-                }" class="text-[10px] font-bold px-2 py-0.5 rounded-md border border-current opacity-85">
+                }" class="text-xs sm:text-[13px] font-bold px-2.5 py-1 rounded-lg border border-current opacity-90 inline-block">
                   {{ item.level || item.LevelKognitif }}
                 </span>
               </td>
-              <td class="px-5 py-3.5 text-center">
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-gray-300 border border-slate-200 dark:border-white/10">
+              <td class="px-5 py-4 text-center align-top whitespace-nowrap">
+                <span class="text-xs sm:text-[13px] font-bold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-gray-300 border border-slate-200 dark:border-white/10 inline-block">
                   {{ item.bentuk || item.BentukSoal }}
                 </span>
               </td>
-              <td class="px-5 py-3.5 text-center text-xs font-semibold text-slate-700 dark:text-indigo-300">
+              <td class="px-5 py-4 text-center text-sm sm:text-base font-semibold text-slate-700 dark:text-indigo-300 align-top">
                 {{ item.no_soal || item.NomorSoal }}
               </td>
-              <td class="px-5 py-3.5 text-center text-xs font-semibold text-slate-700 dark:text-white">
+              <td class="px-5 py-4 text-center text-sm sm:text-base font-semibold text-slate-700 dark:text-white align-top">
                 {{ item.jumlah || item.JumlahSoal || 1 }}
               </td>
             </tr>
@@ -178,24 +178,24 @@ onMounted(() => {
 
       <!-- Pagination Bottom -->
       <div v-if="totalPages > 1"
-        class="p-4 border-t border-slate-200 dark:border-white/10 flex items-center justify-between">
-        <p class="text-xs text-slate-500 dark:text-gray-400">
+        class="p-4 sm:p-5 border-t border-slate-200 dark:border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <p class="text-xs sm:text-sm text-slate-500 dark:text-gray-400 font-medium">
           Menampilkan {{ paginatedResults.length }} dari {{ results.length }} entri
         </p>
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-1.5 sm:gap-2">
           <button @click="goToPage(currentPage - 1)" :disabled="currentPage === 1"
-            class="p-2 rounded-xl disabled:opacity-30 border border-slate-200 dark:border-white/10 transition-all dark:bg-slate-800 cursor-pointer disabled:cursor-not-allowed">
+            class="p-2 sm:p-2.5 rounded-xl disabled:opacity-30 border border-slate-200 dark:border-white/10 transition-all dark:bg-slate-800 cursor-pointer disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-slate-700">
             <ChevronLeft :size="16" class="text-slate-600 dark:text-gray-400" />
           </button>
           <div class="flex gap-1">
             <button v-for="page in totalPages" :key="page" @click="goToPage(page)"
-              :class="currentPage === page ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'text-slate-600 dark:text-gray-400 border-slate-200 dark:border-white/10 dark:bg-slate-800'"
-              class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold border transition-all cursor-pointer">
+              :class="currentPage === page ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'text-slate-600 dark:text-gray-400 border-slate-200 dark:border-white/10 dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700'"
+              class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center text-xs sm:text-sm font-bold border transition-all cursor-pointer">
               {{ page }}
             </button>
           </div>
           <button @click="goToPage(currentPage + 1)" :disabled="currentPage === totalPages"
-            class="p-2 rounded-xl disabled:opacity-30 border border-slate-200 dark:border-white/10 transition-all dark:bg-slate-800 cursor-pointer disabled:cursor-not-allowed">
+            class="p-2 sm:p-2.5 rounded-xl disabled:opacity-30 border border-slate-200 dark:border-white/10 transition-all dark:bg-slate-800 cursor-pointer disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-slate-700">
             <ChevronRight :size="16" class="text-slate-600 dark:text-gray-400" />
           </button>
         </div>

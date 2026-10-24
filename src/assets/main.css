@@ -74,6 +74,7 @@ body {
     line-height: 1.85;
     padding-top: 0.125rem;
     padding-bottom: 0.125rem;
+    font-size: 1.15em;
 }
 
 textarea.font-arabic-ui,
@@ -89,14 +90,14 @@ input.font-arabic-ui {
 /* Responsive adjustment for mobile screens */
 @media (max-width: 640px) {
     .font-arabic-ui {
-        font-size: 1em;
+        font-size: 1.05em;
         line-height: 1.65;
         padding-top: 0.125rem;
         padding-bottom: 0.125rem;
     }
 
     [dir="rtl"].font-arabic-ui {
-        font-size: 1.05em;
+        font-size: 1.1em;
         line-height: 1.8;
     }
 }

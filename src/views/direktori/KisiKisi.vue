@@ -45,14 +45,14 @@ const handleDownloadDocx = (): void => {
       badge="Matriks Soal"
     >
       <template #actions>
-        <div v-if="results && !loading" class="grid grid-cols-2 sm:flex sm:items-center w-full sm:w-auto gap-1.5 sm:gap-2">
+        <div v-if="results && !loading" class="grid grid-cols-2 sm:flex sm:items-center w-full sm:w-auto gap-2">
           <AppButton
             variant="secondary"
             size="sm"
             :icon="RotateCcw"
             label="Buat Ulang (AI)"
             title="Generate ulang kisi-kisi dengan AI"
-            class="btn-xs sm:btn-sm justify-center text-[11px] sm:text-xs"
+            class="justify-center text-xs sm:text-sm font-semibold"
             :disabled="loading"
             @click="generateKisiKisi"
           />
@@ -62,7 +62,7 @@ const handleDownloadDocx = (): void => {
             :icon="Download"
             label="Unduh"
             title="Unduh kisi-kisi ke format Word (.docx)"
-            class="btn-xs sm:btn-sm justify-center text-[11px] sm:text-xs"
+            class="justify-center text-xs sm:text-sm font-semibold"
             @click="handleDownloadDocx"
           />
         </div>
@@ -71,19 +71,19 @@ const handleDownloadDocx = (): void => {
 
     <!-- State 0: Belum Ada Soal di Direktori -->
     <div v-if="quizHistory.length === 0"
-      class="p-12 rounded-3xl border border-dashed border-slate-300 dark:border-white/10 bg-white dark:bg-slate-900/40 text-center space-y-4 shadow-xs">
+      class="p-10 sm:p-14 rounded-3xl border border-dashed border-slate-300 dark:border-white/10 bg-white dark:bg-slate-900/40 text-center space-y-4 shadow-xs">
       <div class="w-16 h-16 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto">
         <FileSpreadsheet :size="32" />
       </div>
-      <div class="space-y-1">
-        <h3 class="text-lg font-bold text-slate-900 dark:text-white">Belum Ada Soal di Direktori</h3>
-        <p class="text-sm text-slate-500 dark:text-gray-400 max-w-md mx-auto">
+      <div class="space-y-1.5 max-w-md mx-auto">
+        <h3 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">Belum Ada Soal di Direktori</h3>
+        <p class="text-sm sm:text-base text-slate-500 dark:text-gray-400 leading-relaxed">
           Kisi-kisi disusun secara otomatis dari butir soal yang sudah ada. Silakan buat dokumen soal terlebih dahulu.
         </p>
       </div>
       <router-link
         to="/direktori/soal-ai"
-        class="inline-flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-xl transition-all shadow-sm"
+        class="inline-flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold rounded-xl transition-all shadow-sm"
       >
         <Plus :size="16" />
         Buat Soal Sekarang
@@ -99,9 +99,9 @@ const handleDownloadDocx = (): void => {
         <div class="w-16 h-16 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shadow-inner">
           <FileSpreadsheet :size="32" />
         </div>
-        <div class="space-y-1.5 max-w-md">
-          <h3 class="text-lg font-bold text-slate-900 dark:text-white">Kisi-kisi Belum Dibuat</h3>
-          <p class="text-xs sm:text-sm text-slate-500 dark:text-gray-400 leading-relaxed">
+        <div class="space-y-2 max-w-lg">
+          <h3 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">Kisi-kisi Belum Dibuat</h3>
+          <p class="text-sm sm:text-base text-slate-500 dark:text-gray-400 leading-relaxed">
             AI akan menganalisis {{ selectedQuiz.results?.length || 0 }} butir soal pada mata pelajaran <strong>{{ selectedQuiz.subject }}</strong> dan mengelompokkannya ke dalam matriks indikator capaian secara otomatis.
           </p>
         </div>
@@ -111,7 +111,7 @@ const handleDownloadDocx = (): void => {
           :icon="Sparkles"
           label="Buat Kisi-kisi (AI)"
           :disabled="loading"
-          class="px-6 py-3.5! bg-linear-to-r! from-amber-500! to-amber-600! hover:from-amber-600! hover:to-amber-700! text-white! font-bold! rounded-2xl! shadow-lg! shadow-amber-500/20! hover:shadow-amber-500/35! text-sm!"
+          class="px-6 py-3.5! bg-linear-to-r! from-amber-500! to-amber-600! hover:from-amber-600! hover:to-amber-700! text-white! font-bold! rounded-2xl! shadow-lg! shadow-amber-500/20! hover:shadow-amber-500/35! text-sm sm:text-base!"
           @click="generateKisiKisi"
         />
       </div>
@@ -126,8 +126,8 @@ const handleDownloadDocx = (): void => {
             <BrainCircuit :size="32" class="text-amber-500" />
           </div>
         </div>
-        <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">AI sedang menyusun kisi-kisi...</h3>
-        <p class="text-sm text-slate-500 dark:text-gray-400">{{ loadingMessage }}</p>
+        <h3 class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white mb-2">AI sedang menyusun kisi-kisi...</h3>
+        <p class="text-sm sm:text-base text-slate-500 dark:text-gray-400">{{ loadingMessage }}</p>
       </div>
 
       <!-- State 3: Matriks Kisi-kisi (Table) -->

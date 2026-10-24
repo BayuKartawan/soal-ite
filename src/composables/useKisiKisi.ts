@@ -164,28 +164,39 @@ export function useKisiKisi() {
     results.value = null
 
     try {
-      const prompt = `Buatkan kisi-kisi (specification grid) yang TERSTRUKTUR DAN UMUM berdasarkan daftar soal berikut:
-${JSON.stringify(selectedQuiz.value.results)}
+      // Sanitasi data butir soal agar tidak membebani kuota token Gemini (Free Tier limit: 250k token/menit).
+      // Hapus data Base64 gambar, opsi jawaban, penjelasan panjang, dan metadata yang tidak diperlukan.
+      const compactQuestions = (selectedQuiz.value.results || []).map((q: any) => ({
+        no: q.no,
+        tipe: q.tipe || (q.pilihan ? 'PG' : (q.jawaban_singkat ? 'Isian' : 'Uraian')),
+        pertanyaan: typeof q.pertanyaan === 'string'
+          ? q.pertanyaan.replace(/\[Sisipkan gambar:.*?\]/gi, '').replace(/\s+/g, ' ').trim()
+          : q.pertanyaan
+      }))
+
+      const prompt = `Buatkan kisi-kisi (specification grid) yang TERSTRUKTUR DAN UMUM berdasarkan daftar butir soal berikut:
+Mata Pelajaran: ${selectedQuiz.value.subject || '-'}
+Kelas: ${selectedQuiz.value.grade || '-'}
+Daftar Soal:
+${JSON.stringify(compactQuestions)}
 
 PENTING:
 1. JANGAN buat 1 baris per soal. 
-2. Kelompokkan soal yang memiliki Materi, Indikator, dan Level Kognitif yang SAMA dalam satu baris.
+2. Kelompokkan soal yang memiliki Materi Pokok, Indikator, dan Level Kognitif yang SAMA ke dalam satu baris.
 3. Untuk setiap baris, tentukan:
- - Materi (Materi pokok)
- - IndikatorSoal (Indikator pencapaian kompetensi yang diukur)
- - LevelKognitif (L1, L2, atau L3)
- - BentukSoal (PG, Isian, atau Uraian)
- - NomorSoal (Daftar nomor soal, contoh: "1, 2, 5" atau "10-12")
- - JumlahSoal (Total soal dalam kelompok tersebut)
-4. HANYA sertakan teks berbahasa Arab jika memang relevan dengan daftar soal yang diberikan (biasanya untuk mapel Agama/Bahasa Arab). Jika tidak ada di soal, JANGAN mengada-ada teks Arab. Jika ada teks Arab, WAJIB menyertakan harakat/syakal/baris yang lengkap dan benar.
+  - no: nomor urut baris (1, 2, 3, ...)
+  - materi: materi pokok bahasan
+  - indikator: indikator pencapaian kompetensi yang diukur
+  - level: level kognitif ("L1", "L2", atau "L3")
+  - bentuk: bentuk soal ("PG", "Isian", atau "Uraian")
+  - no_soal: daftar nomor soal dalam kelompok ini (contoh: "1, 2, 5" atau "10-12")
+  - jumlah: total soal dalam kelompok tersebut
+4. HANYA sertakan teks berbahasa Arab jika memang relevan dengan daftar soal yang diberikan (mapel PAI/Bahasa Arab). Jika ada teks Arab, WAJIB menyertakan harakat/syakal lengkap dan benar.
 
-Format JSON array:
+Format output WAJIB HANYA berupa JSON Array objek:
 [
- { "no": 1, "materi": "...", "indikator": "...", "level": "L1", "bentuk": "PG", "no_soal": "1, 2", "jumlah": 2 },
- ...
-]
-
-PENTING: Berikan HANYA JSON array tanpa penjelasan tambahan, tanpa markdown code block.`
+  { "no": 1, "materi": "...", "indikator": "...", "level": "L1", "bentuk": "PG", "no_soal": "1, 2", "jumlah": 2 }
+]`
 
       const genAI = new GoogleGenAI({ apiKey })
       let success = false
@@ -199,7 +210,12 @@ PENTING: Berikan HANYA JSON array tanpa penjelasan tambahan, tanpa markdown code
           loadingMessage.value = `Menyusun kisi-kisi dengan ${modelInfo.label}...`
           const response = await genAI.models.generateContent({
             model: modelInfo.value,
-            contents: prompt
+            contents: prompt,
+            config: {
+              responseMimeType: "application/json",
+              maxOutputTokens: 8192,
+              temperature: 0.3
+            }
           })
           const text = response.text || ''
 
@@ -213,18 +229,29 @@ PENTING: Berikan HANYA JSON array tanpa penjelasan tambahan, tanpa markdown code
           } else {
             throw new Error(`Gagal memproses format response AI dari ${modelInfo.label}.`)
           }
-        } catch (error) {
+        } catch (error: any) {
           console.warn(`Gagal menggunakan model ${modelInfo.label}:`, error)
           lastError = error
+
+          const errorMsg = error?.message || String(error)
+          const isRateLimit = errorMsg.includes('429') || errorMsg.includes('RESOURCE_EXHAUSTED') || errorMsg.includes('quota')
+          if (isRateLimit) {
+            // Beri jeda 2 detik sebelum mencoba fallback model jika terkena pembatasan frekuensi
+            await new Promise(resolve => setTimeout(resolve, 2000))
+          }
         }
       }
 
       if (!success) {
+        const errorMsg = lastError?.message || String(lastError)
+        if (errorMsg.includes('429') || errorMsg.includes('RESOURCE_EXHAUSTED') || errorMsg.includes('quota')) {
+          throw new Error('Batas kuota Gemini per menit (Rate Limit 429) tercapai. Silakan tunggu sekitar 10–15 detik lalu klik tombol "Buat Kisi-kisi" lagi.')
+        }
         throw lastError || new Error('Semua model Gemini gagal memproses permintaan, mungkin karena limit kuota. Silakan coba lagi nanti.')
       }
     } catch (error: any) {
       console.error(error)
-      alert('Terjadi kesalahan: ' + (error?.message || 'Error tidak diketahui'))
+      alert(error?.message || 'Error tidak diketahui')
     } finally {
       loading.value = false
     }
