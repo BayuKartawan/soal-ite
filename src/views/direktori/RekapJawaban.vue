@@ -19,6 +19,7 @@ import RekapHistoryList from './rekap/RekapHistoryList.vue'
 import { useCommonData } from '../../composables/useCommonData'
 import { useRekapAI } from '../../composables/useRekapAI'
 import { useRekapHistory, cleanKeyLetter } from '../../composables/useRekapHistory'
+import { useNotification } from '../../composables/useNotification'
 import { compressImage } from '../../utils/imageCompressor'
 import { 
   downloadDetailExcel, 
@@ -30,6 +31,7 @@ import type { QuizHistoryItem, ScanData } from '../../types/rekap'
 const route = useRoute()
 const router = useRouter()
 const { geminiModels } = useCommonData()
+const { notify } = useNotification()
 
 const confirmModal = ref<any>(null)
 const showApiKeyModal = ref<boolean>(false)
@@ -157,13 +159,13 @@ const filteredScanHistory = getFilteredHistory(selectedQuizId.value)
 const handleFilesSelected = async (files: File[]): Promise<void> => {
   const remainingSlots = 5 - selectedFiles.value.length
   if (remainingSlots <= 0) {
-    alert('Maksimal 5 lembar jawaban siswa dalam sekali proses rekap.')
+    notify('Maksimal 5 lembar jawaban siswa dalam sekali proses rekap.', 'warning')
     return
   }
 
   const filesToProcess = files.slice(0, remainingSlots)
   if (files.length > remainingSlots) {
-    alert(`Hanya ${remainingSlots} foto yang ditambahkan karena batas maksimal adalah 5 lembar.`)
+    notify(`Hanya ${remainingSlots} foto yang ditambahkan karena batas maksimal adalah 5 lembar.`, 'info')
   }
 
   loading.value = true
@@ -216,12 +218,12 @@ const startAnalysis = async (): Promise<void> => {
   }
 
   if (selectedFiles.value.length === 0) {
-    alert('Silakan pilih atau ambil gambar lembar jawaban terlebih dahulu.')
+    notify('Silakan pilih atau ambil gambar lembar jawaban terlebih dahulu.', 'warning')
     return
   }
 
   if (!currentQuiz.value) {
-    alert('Silakan pilih data soal dari direktori terlebih dahulu.')
+    notify('Silakan pilih data soal dari direktori terlebih dahulu.', 'warning')
     return
   }
 
@@ -243,13 +245,13 @@ const startAnalysis = async (): Promise<void> => {
       (item) => saveToHistory(item, currentQuiz.value)
     )
     results.value = lastScan
-    alert(`Berhasil merekap ${selectedFiles.value.length} lembar jawaban siswa!`)
+    notify(`Berhasil merekap ${selectedFiles.value.length} lembar jawaban siswa!`, 'success')
   } catch (error: any) {
     if (error?.message === 'API_KEY_MISSING') {
       showApiKeyModal.value = true
     } else {
       console.error(error)
-      alert('Terjadi kesalahan: ' + (error?.message || 'Error tidak diketahui'))
+      notify('Terjadi kesalahan: ' + (error?.message || 'Error tidak diketahui'), 'error')
     }
   }
 }
@@ -258,7 +260,7 @@ const startAnalysis = async (): Promise<void> => {
 const handleRecalculate = (): void => {
   if (!results.value) return
   results.value = recalculateScanData(results.value)
-  alert('Nilai dan koreksi berhasil dihitung ulang!')
+  notify('Nilai dan koreksi berhasil dihitung ulang!', 'success')
 }
 
 const handleExportDetail = (): void => {

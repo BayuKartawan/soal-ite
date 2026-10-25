@@ -2,11 +2,13 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { GoogleGenAI } from '@google/genai'
 import { useCommonData } from './useCommonData'
+import { useNotification } from './useNotification'
 import type { KisiResultItem, QuizHistoryItem } from '../types/kisiKisi'
 
 export function useKisiKisi() {
   const route = useRoute()
   const { geminiModels } = useCommonData()
+  const { notify } = useNotification()
 
   const loading = ref<boolean>(false)
   const loadingMessage = ref<string>('')
@@ -149,7 +151,7 @@ export function useKisiKisi() {
 
   const generateKisiKisi = async (): Promise<void> => {
     if (!selectedQuiz.value) {
-      alert('Pilih data soal terlebih dahulu.')
+      notify('Pilih data soal terlebih dahulu.', 'warning')
       return
     }
 
@@ -224,6 +226,7 @@ Format output WAJIB HANYA berupa JSON Array objek:
             const parsedResults: KisiResultItem[] = JSON.parse(jsonMatch[0])
             results.value = parsedResults
             saveToHistory(parsedResults)
+            notify('Kisi-kisi berhasil dibuat dengan AI!', 'success')
             success = true
             break
           } else {
@@ -251,7 +254,7 @@ Format output WAJIB HANYA berupa JSON Array objek:
       }
     } catch (error: any) {
       console.error(error)
-      alert(error?.message || 'Error tidak diketahui')
+      notify(error?.message || 'Error tidak diketahui', 'error')
     } finally {
       loading.value = false
     }

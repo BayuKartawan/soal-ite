@@ -2,6 +2,7 @@ import { ref, type Ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { GoogleGenAI } from '@google/genai'
 import { useCommonData } from './useCommonData'
+import { useNotification } from './useNotification'
 import type { BuatSoalConfig, QuestionItem, TopicItem } from '../types/soalAi'
 
 export function useSoalAiGenerator(
@@ -13,6 +14,7 @@ export function useSoalAiGenerator(
 ) {
   const router = useRouter()
   const { geminiModels } = useCommonData()
+  const { notify } = useNotification()
 
   const loading = ref<boolean>(false)
   const loadingMessage = ref<string>('')
@@ -112,6 +114,7 @@ export function useSoalAiGenerator(
     results.value = sorted
     config.value.model = modelInfo.value
     saveToHistory(sorted)
+    notify('Soal berhasil dibuat dengan AI!', 'success')
   }
 
   const loadQuizFromHistory = (historyId: string | number): boolean => {
@@ -170,7 +173,7 @@ export function useSoalAiGenerator(
     }
 
     if (!hasValidQuestionCount.value) {
-      alert('Harap isi minimal 1 jenis soal (Pilihan Ganda, Isian, atau Uraian).')
+      notify('Harap isi minimal 1 jenis soal (Pilihan Ganda, Isian, atau Uraian).', 'warning')
       return
     }
 
@@ -321,7 +324,7 @@ PENTING: Berikan HANYA JSON array tanpa penjelasan tambahan, tanpa markdown code
       }
     } catch (error: any) {
       console.error(error)
-      alert('Terjadi kesalahan: ' + (error?.message || 'Error tidak diketahui'))
+      notify('Terjadi kesalahan: ' + (error?.message || 'Error tidak diketahui'), 'error')
     } finally {
       loading.value = false
       if (results.value) {

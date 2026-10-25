@@ -41,7 +41,7 @@ const handleDownloadDocx = (): void => {
       :icon="ClipboardList"
       icon-gradient="amber"
       back-to="/direktori"
-      back-label="Kembali ke Direktori"
+      back-label="Kembali"
       badge="Matriks Soal"
     >
       <template #actions>

@@ -4,11 +4,12 @@ import { useRouter } from 'vue-router'
 import { 
   FolderOpen, FileText, FileSpreadsheet, Sparkles, Trash2, Search, 
   Filter, Plus, Clock, ChevronRight, MoreVertical, 
-  PenLine, Download, AlertCircle, CheckCircle, FilePlus,
+  PenLine, Download, FilePlus,
   ClipboardList, ChevronDown, ListChecks
 } from 'lucide-vue-next'
 import ConfirmModal from '../../components/ConfirmModal.vue'
 import ApiKeyModal from '../../components/ApiKeyModal.vue'
+import { useNotification } from '../../composables/useNotification'
 
 interface HistoryItem {
   id: string | number
@@ -74,19 +75,7 @@ const activeMenu = ref<{ file: DirectoryFile; top: number; right: number } | nul
 
 const quizHistory = ref<HistoryItem[]>([])
 const kisiHistory = ref<HistoryItem[]>([])
-
-const toast = ref<ToastState>({
-  show: false,
-  message: '',
-  type: 'success'
-})
-
-const showToast = (message: string, type: 'success' | 'error' | 'info' = 'success'): void => {
-  toast.value = { show: true, message, type }
-  setTimeout(() => {
-    toast.value.show = false
-  }, 3000)
-}
+const { showToast, notify } = useNotification()
 
 const loadData = (): void => {
   quizHistory.value = JSON.parse(localStorage.getItem('quiz_history') || '[]')
@@ -592,20 +581,6 @@ const navigateToBuatSoal = (): void => {
 
     <ConfirmModal ref="confirmModal" />
     <ApiKeyModal :show="showApiKeyModal" @close="showApiKeyModal = false" />
-
-    <!-- Toast Notification -->
-    <Transition enter-active-class="transition duration-300 ease-out" enter-from-class="-translate-y-4 opacity-0"
-      enter-to-class="translate-y-0 opacity-100" leave-active-class="transition duration-200 ease-in"
-      leave-from-class="opacity-100" leave-to-class="opacity-0">
-      <div v-if="toast.show" class="fixed top-6 left-1/2 -translate-x-1/2 z-100 w-full max-w-sm px-4">
-        <div :class="toast.type === 'success' ? 'bg-emerald-500 ' : 'bg-red-500 '"
-          class="flex items-center gap-3 p-4 rounded-2xl shadow-sm text-white">
-          <CheckCircle v-if="toast.type === 'success'" :size="20" />
-          <AlertCircle v-else :size="20" />
-          <span class="text-sm font-bold">{{ toast.message }}</span>
-        </div>
-      </div>
-    </Transition>
 
     <!-- Teleported Action Menu & Bottom Sheet -->
     <Teleport to="body">

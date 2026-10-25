@@ -24,12 +24,14 @@ import SoalAiDownloadModal from '../../components/soal-ai/SoalAiDownloadModal.vu
 import { useSoalAiConfig } from '../../composables/useSoalAiConfig'
 import { useSoalAiGenerator } from '../../composables/useSoalAiGenerator'
 import { useSoalAiDocx } from '../../composables/useSoalAiDocx'
+import { useNotification } from '../../composables/useNotification'
 import type { QuestionItem } from '../../types/soalAi'
 
 const route = useRoute()
 const router = useRouter()
 const showConfig = ref<boolean>(true)
 const showPercentageModal = ref<boolean>(false)
+const { notify } = useNotification()
 
 // 1. Config Composable
 const {
@@ -195,6 +197,7 @@ const handleReset = (): void => {
   if (route.query.id) {
     router.replace({ query: {} })
   }
+  notify('Formulir pembuatan soal di-reset', 'info')
 }
 
 const handleGenerate = (): void => {

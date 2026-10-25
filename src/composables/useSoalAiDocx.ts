@@ -4,10 +4,12 @@ import Docxtemplater from 'docxtemplater'
 import ImageModule from 'docxtemplater-image-module-free'
 import { saveAs } from 'file-saver'
 import { useCommonData } from './useCommonData'
+import { useNotification } from './useNotification'
 import type { BuatSoalConfig, DownloadConfig, QuestionItem } from '../types/soalAi'
 
 export function useSoalAiDocx() {
   const { getAcademicYear } = useCommonData()
+  const { notify } = useNotification()
 
   const showDownloadModal = ref<boolean>(false)
 
@@ -176,9 +178,10 @@ export function useSoalAiDocx() {
       const safeAcademicYear = getAcademicYear().replace(/\//g, '-')
       saveAs(out, `soal_${config.value.subject}_${config.value.grade}_${displayExamName.value}_${safeAcademicYear}.docx`)
       showDownloadModal.value = false
+      notify('Dokumen soal (.docx) berhasil diunduh!', 'success')
     } catch (error: any) {
       console.error(error)
-      alert('Gagal mendownload DOCX: ' + (error?.message || 'Error tidak diketahui'))
+      notify('Gagal mendownload DOCX: ' + (error?.message || 'Error tidak diketahui'), 'error')
     }
   }
 

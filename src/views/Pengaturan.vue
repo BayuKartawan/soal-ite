@@ -2,25 +2,47 @@
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuth } from '../auth'
+import { useNotification } from '../composables/useNotification'
 import { 
   Save, Key, ShieldCheck, Eye, EyeOff,
-  ExternalLink, Settings, LogOut 
+  ExternalLink, Settings, LogOut,
+  Bot, Plus, Trash2, RotateCcw, ArrowUp, ArrowDown,
+  Info, Check
 } from 'lucide-vue-next'
+import { 
+  getStoredGeminiModels, 
+  saveStoredGeminiModels, 
+  resetStoredGeminiModels, 
+  SUGGESTED_GEMINI_MODELS,
+  type GeminiModelOption 
+} from '../composables/useCommonData'
 
 const apiKey = ref<string>('')
 const showKey = ref<boolean>(false)
 const saved = ref<boolean>(false)
 const loading = ref<boolean>(false)
+const { notify } = useNotification()
+
+// Model Gemini Settings
+const geminiModels = ref<GeminiModelOption[]>([])
+const newModelName = ref<string>('')
+const newModelValue = ref<string>('')
+const modelsSaved = ref<boolean>(false)
+const modelsLoading = ref<boolean>(false)
 
 onMounted(() => {
   apiKey.value = localStorage.getItem('gemini_api_key') || ''
+  geminiModels.value = getStoredGeminiModels()
 })
 
 const saveApiKey = async (): Promise<void> => {
-  if (!apiKey.value) return
+  if (!apiKey.value.trim()) {
+    notify('Silakan masukkan API Key Gemini terlebih dahulu', 'warning')
+    return
+  }
   
   loading.value = true
-  localStorage.setItem('gemini_api_key', apiKey.value)
+  localStorage.setItem('gemini_api_key', apiKey.value.trim())
   
   // Post API Key to Cloud (Google Sheets via Apps Script)
   const scriptUrl = import.meta.env.VITE_APPS_SCRIPT_URL
@@ -32,7 +54,7 @@ const saveApiKey = async (): Promise<void> => {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ apiKey: apiKey.value })
+        body: JSON.stringify({ apiKey: apiKey.value.trim() })
       })
     } catch (error) {
       console.error('Error posting API Key to cloud:', error)
@@ -41,9 +63,91 @@ const saveApiKey = async (): Promise<void> => {
 
   saved.value = true
   loading.value = false
+  notify('API Key berhasil disimpan secara lokal!', 'success')
   setTimeout(() => {
     saved.value = false
   }, 2000)
+}
+
+const addCustomModel = (): void => {
+  const name = newModelName.value.trim()
+  const val = newModelValue.value.trim()
+
+  if (!name || !val) {
+    notify('Harap isi Nama Model dan Identifier Model', 'warning')
+    return
+  }
+
+  // Check if identifier already exists
+  if (geminiModels.value.some(m => m.value.toLowerCase() === val.toLowerCase())) {
+    notify(`Model dengan identifier "${val}" sudah ada dalam daftar`, 'warning')
+    return
+  }
+
+  geminiModels.value.push({ label: name, value: val })
+  newModelName.value = ''
+  newModelValue.value = ''
+  saveStoredGeminiModels(geminiModels.value)
+  notify(`Model "${name}" berhasil ditambahkan!`, 'success')
+}
+
+const addPresetModel = (preset: GeminiModelOption): void => {
+  if (geminiModels.value.some(m => m.value.toLowerCase() === preset.value.toLowerCase())) {
+    notify(`Model "${preset.label}" sudah ada dalam daftar`, 'info')
+    return
+  }
+  geminiModels.value.push({ label: preset.label, value: preset.value })
+  saveStoredGeminiModels(geminiModels.value)
+  notify(`Model "${preset.label}" berhasil ditambahkan!`, 'success')
+}
+
+const removeModel = (index: number): void => {
+  if (geminiModels.value.length <= 1) {
+    notify('Minimal harus ada 1 model Gemini dalam daftar', 'warning')
+    return
+  }
+  const removed = geminiModels.value[index]
+  geminiModels.value.splice(index, 1)
+  saveStoredGeminiModels(geminiModels.value)
+  notify(`Model "${removed.label}" dihapus`, 'info')
+}
+
+const moveModelUp = (index: number): void => {
+  if (index <= 0) return
+  const temp = geminiModels.value[index]
+  geminiModels.value[index] = geminiModels.value[index - 1]
+  geminiModels.value[index - 1] = temp
+  saveStoredGeminiModels(geminiModels.value)
+}
+
+const moveModelDown = (index: number): void => {
+  if (index >= geminiModels.value.length - 1) return
+  const temp = geminiModels.value[index]
+  geminiModels.value[index] = geminiModels.value[index + 1]
+  geminiModels.value[index + 1] = temp
+  saveStoredGeminiModels(geminiModels.value)
+}
+
+const saveModels = (): void => {
+  const hasEmpty = geminiModels.value.some(m => !m.label.trim() || !m.value.trim())
+  if (hasEmpty) {
+    notify('Semua model harus memiliki Nama dan Identifier yang valid', 'warning')
+    return
+  }
+
+  modelsLoading.value = true
+  saveStoredGeminiModels(geminiModels.value)
+  modelsLoading.value = false
+  modelsSaved.value = true
+  notify('Daftar model Gemini berhasil disimpan!', 'success')
+  setTimeout(() => {
+    modelsSaved.value = false
+  }, 2000)
+}
+
+const resetModels = (): void => {
+  geminiModels.value = resetStoredGeminiModels()
+  notify('Daftar model dikembalikan ke pengaturan default', 'info')
 }
 
 const { logout } = useAuth()
@@ -61,7 +165,7 @@ const handleLogout = (): void => {
   <div class="animate-in slide-in-from-bottom-4 duration-500">
     <PageHeader
       title="Pengaturan"
-      description="Konfigurasi API Key Google Gemini dan pengelolaan sesi akun"
+      description="Konfigurasi API Key Google Gemini, manajemen model AI, dan sesi akun"
       :icon="Settings"
       icon-gradient="slate"
       back-to="/"
@@ -71,15 +175,15 @@ const handleLogout = (): void => {
 
     <!-- Grid Layout -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-      <!-- API Key Section -->
-      <div class="p-6 md:p-8 rounded-3xl border border-slate-300 dark:border-white/10 bg-white/50 dark:bg-slate-900/50 backdrop-blur-xs">
+      <!-- 1. API Key Section (Order 1) -->
+      <div class="order-1 p-6 md:p-8 rounded-3xl border border-slate-300 dark:border-white/10 bg-white/50 dark:bg-slate-900/50 backdrop-blur-xs">
         <div class="mb-6 flex items-center gap-3 border-b border-slate-300 dark:border-white/10 pb-4">
           <div class="p-2 bg-indigo-500/10 rounded-lg">
             <Key class="text-indigo-600 dark:text-indigo-400" :size="24" />
           </div>
           <div>
             <h2 class="text-lg font-bold text-slate-900 dark:text-white">API Configuration</h2>
-            <p class="text-sm text-slate-500 dark:text-gray-400">Manage your external service connections</p>
+            <p class="text-sm text-slate-500 dark:text-gray-400">Kelola koneksi API Key Google Gemini</p>
           </div>
         </div>
         
@@ -124,8 +228,204 @@ const handleLogout = (): void => {
         </div>
       </div>
 
-      <!-- Sesi Akun / Logout Section -->
-      <div class="p-6 md:p-8 rounded-3xl border border-red-200 dark:border-red-500/20 bg-red-50/20 dark:bg-red-500/5">
+      <!-- 2. Konfigurasi Model AI Gemini (Order 2 on mobile, spans 2 rows on lg) -->
+      <div class="order-2 lg:row-span-2 p-6 md:p-8 rounded-3xl border border-slate-300 dark:border-white/10 bg-white/50 dark:bg-slate-900/50 backdrop-blur-xs">
+        <div class="mb-6 flex items-center justify-between border-b border-slate-300 dark:border-white/10 pb-4">
+          <div class="flex items-center gap-3">
+            <div class="p-2 bg-indigo-500/10 rounded-lg">
+              <Bot class="text-indigo-600 dark:text-indigo-400" :size="24" />
+            </div>
+            <div>
+              <h2 class="text-lg font-bold text-slate-900 dark:text-white">Model AI Gemini</h2>
+              <p class="text-sm text-slate-500 dark:text-gray-400">Kelola daftar dan urutan prioritas fallback model</p>
+            </div>
+          </div>
+          <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 shrink-0">
+            {{ geminiModels.length }} Model
+          </span>
+        </div>
+
+        <!-- Info Card -->
+        <div class="mb-5 p-3.5 rounded-2xl bg-indigo-50/60 dark:bg-indigo-500/10 border border-indigo-200/80 dark:border-indigo-500/20 flex items-start gap-2.5">
+          <Info :size="18" class="text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
+          <p class="text-xs text-indigo-900/80 dark:text-indigo-200/90 leading-relaxed">
+            Sistem mencoba model dari urutan teratas (<span class="font-bold">#1 Utama</span>). Jika batas kuota atau rate limit tercapai, sistem secara otomatis beralih ke model berikutnya sebagai cadangan (fallback).
+          </p>
+        </div>
+
+        <!-- Model List -->
+        <div class="space-y-3">
+          <div
+            v-for="(model, index) in geminiModels"
+            :key="index"
+            class="p-3 sm:p-4 rounded-2xl border border-slate-200 dark:border-white/5 bg-slate-100/70 dark:bg-slate-800/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all hover:border-indigo-400/30"
+          >
+            <!-- Badge & Inputs -->
+            <div class="flex items-start sm:items-center gap-2.5 sm:gap-3 flex-1 min-w-0">
+              <!-- Priority Badge -->
+              <span
+                class="text-[10px] font-bold px-2 py-1 rounded-lg shrink-0 mt-1 sm:mt-0 tracking-wider uppercase"
+                :class="index === 0
+                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20'
+                  : 'bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-gray-400'"
+              >
+                #{{ index + 1 }} {{ index === 0 ? 'Utama' : 'Cadangan' }}
+              </span>
+
+              <!-- Label and Value inputs -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 flex-1 min-w-0">
+                <input
+                  v-model="model.label"
+                  type="text"
+                  placeholder="Nama Model"
+                  class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-white/10 rounded-xl py-1.5 px-3 text-xs sm:text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all"
+                  title="Nama tampilan model"
+                />
+                <input
+                  v-model="model.value"
+                  type="text"
+                  placeholder="Identifier API (contoh: gemini-2.5-flash)"
+                  class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-white/10 rounded-xl py-1.5 px-3 text-xs font-mono text-slate-700 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all"
+                  title="ID resmi model Gemini dari Google"
+                />
+              </div>
+            </div>
+
+            <!-- Action buttons: Up, Down, Delete -->
+            <div class="flex items-center justify-end gap-1 shrink-0 self-end sm:self-center border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-200 dark:border-white/5 w-full sm:w-auto">
+              <button
+                type="button"
+                @click="moveModelUp(index)"
+                :disabled="index === 0"
+                title="Naikkan prioritas (geser ke atas)"
+                class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 dark:hover:text-white hover:bg-white dark:hover:bg-slate-700 disabled:opacity-25 disabled:hover:bg-transparent cursor-pointer disabled:cursor-not-allowed transition-all"
+              >
+                <ArrowUp :size="16" />
+              </button>
+              <button
+                type="button"
+                @click="moveModelDown(index)"
+                :disabled="index === geminiModels.length - 1"
+                title="Turunkan prioritas (geser ke bawah)"
+                class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 dark:hover:text-white hover:bg-white dark:hover:bg-slate-700 disabled:opacity-25 disabled:hover:bg-transparent cursor-pointer disabled:cursor-not-allowed transition-all"
+              >
+                <ArrowDown :size="16" />
+              </button>
+              <button
+                type="button"
+                @click="removeModel(index)"
+                :disabled="geminiModels.length <= 1"
+                title="Hapus model dari daftar"
+                class="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 disabled:opacity-25 disabled:hover:bg-transparent cursor-pointer disabled:cursor-not-allowed transition-all"
+              >
+                <Trash2 :size="16" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tambah Model Baru Form -->
+        <div class="mt-5 p-4 rounded-2xl border border-dashed border-slate-300 dark:border-white/15 bg-slate-50/50 dark:bg-slate-800/30 space-y-3">
+          <div class="flex items-center gap-2">
+            <Plus :size="16" class="text-indigo-600 dark:text-indigo-400" />
+            <span class="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">Tambah Model Baru</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="text-[11px] font-semibold text-slate-500 dark:text-gray-400 mb-1 block">Nama Model</label>
+              <input
+                v-model="newModelName"
+                type="text"
+                placeholder="misal: Gemini 2.5 Pro"
+                class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-white/10 rounded-xl py-2 px-3 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all"
+              />
+            </div>
+            <div>
+              <label class="text-[11px] font-semibold text-slate-500 dark:text-gray-400 mb-1 block">Identifier API</label>
+              <input
+                v-model="newModelValue"
+                type="text"
+                placeholder="misal: gemini-2.5-pro"
+                class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-white/10 rounded-xl py-2 px-3 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all"
+                @keydown.enter="addCustomModel"
+              />
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+            <p class="text-[11px] text-slate-500 dark:text-gray-400">
+              Ketik nama model dan ID API resmi dari Google AI Studio.
+            </p>
+            <button
+              type="button"
+              @click="addCustomModel"
+              class="flex items-center justify-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-xl text-xs font-bold transition-all shadow-sm active:scale-95 cursor-pointer whitespace-nowrap"
+            >
+              <Plus :size="14" />
+              <span>Tambah ke Daftar</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Rekomendasi Model Cepat -->
+        <div class="mt-5 space-y-2">
+          <label class="text-[11px] font-bold text-slate-500 dark:text-gray-400 uppercase tracking-wider block">
+            Rekomendasi Cepat:
+          </label>
+          <div class="flex flex-wrap gap-1.5">
+            <button
+              v-for="preset in SUGGESTED_GEMINI_MODELS"
+              :key="preset.value"
+              type="button"
+              @click="addPresetModel(preset)"
+              class="text-[11px] px-2.5 py-1 rounded-lg border transition-all flex items-center gap-1 cursor-pointer font-medium"
+              :class="geminiModels.some(m => m.value.toLowerCase() === preset.value.toLowerCase())
+                ? 'bg-slate-200/70 dark:bg-white/5 border-slate-300 dark:border-white/10 text-slate-400 dark:text-gray-500 cursor-not-allowed opacity-60'
+                : 'bg-white dark:bg-slate-800/80 border-slate-300 dark:border-white/10 text-slate-700 dark:text-gray-300 hover:border-indigo-500 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50/50 dark:hover:bg-indigo-500/10'"
+              :disabled="geminiModels.some(m => m.value.toLowerCase() === preset.value.toLowerCase())"
+              :title="geminiModels.some(m => m.value.toLowerCase() === preset.value.toLowerCase()) ? 'Model ini sudah ada dalam daftar' : `Klik untuk menambahkan ${preset.label}`"
+            >
+              <Check v-if="geminiModels.some(m => m.value.toLowerCase() === preset.value.toLowerCase())" :size="12" class="text-emerald-500" />
+              <Plus v-else :size="12" />
+              <span>{{ preset.label }}</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Simpan & Reset Actions -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-6 border-t border-slate-200 dark:border-white/10 mt-6">
+          <button
+            type="button"
+            @click="resetModels"
+            class="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-gray-400 hover:text-slate-800 dark:hover:text-white px-3 py-2 rounded-xl hover:bg-slate-200/50 dark:hover:bg-white/5 transition-all cursor-pointer"
+            title="Kembalikan daftar ke susunan model bawaan"
+          >
+            <RotateCcw :size="14" />
+            <span>Kembalikan Default</span>
+          </button>
+
+          <div class="flex items-center gap-2">
+            <div v-if="modelsSaved" class="flex items-center gap-1.5 text-green-600 dark:text-green-400 text-xs font-medium animate-in fade-in">
+              <ShieldCheck :size="14" />
+              <span>Tersimpan!</span>
+            </div>
+            <button
+              type="button"
+              @click="saveModels"
+              :disabled="modelsLoading"
+              class="flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white px-5 py-2.5 rounded-xl font-bold transition-all shadow-sm active:scale-95 text-xs sm:text-sm cursor-pointer"
+            >
+              <Save v-if="!modelsLoading" :size="16" />
+              <div v-else class="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+              <span>{{ modelsLoading ? 'Menyimpan...' : 'Simpan Model' }}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. Sesi Akun / Logout Section (Order 3) -->
+      <div class="order-3 p-6 md:p-8 rounded-3xl border border-red-200 dark:border-red-500/20 bg-red-50/20 dark:bg-red-500/5">
         <div class="mb-6 flex items-center gap-3 border-b border-red-100 dark:border-red-500/10 pb-4">
           <div class="p-2 bg-red-500/10 rounded-lg">
             <LogOut class="text-red-600 dark:text-red-400" :size="24" />

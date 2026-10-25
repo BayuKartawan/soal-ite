@@ -23,10 +23,11 @@ import SoalManualCard from '../../components/soal-manual/SoalManualCard.vue'
 import SoalManualFab from '../../components/soal-manual/SoalManualFab.vue'
 import TypographyModal from '../../components/soal-manual/TypographyModal.vue'
 
+import { useNotification } from '../../composables/useNotification'
 import { useSoalManualData } from '../../composables/useSoalManualData'
 import { useTypography } from '../../composables/useTypography'
 import { useSoalManualDocx } from '../../composables/useSoalManualDocx'
-import type { ToastState, QuestionItem } from '../../types/soalManual'
+import type { QuestionItem } from '../../types/soalManual'
 
 const route = useRoute()
 const router = useRouter()
@@ -75,19 +76,8 @@ const showTypographyModal = ref<boolean>(false)
 // 3. Docx Generator Composable
 const { downloadAsDocx } = useSoalManualDocx()
 
-// Toast State
-const toast = ref<ToastState>({
-  show: false,
-  message: '',
-  type: 'success'
-})
-
-const showToast = (message: string, type: 'success' | 'error' | 'info' = 'success'): void => {
-  toast.value = { show: true, message, type }
-  setTimeout(() => {
-    toast.value.show = false
-  }, 3000)
-}
+// Notification System
+const { showToast, notify } = useNotification()
 
 const handleSetFont = (font: 'regular' | 'arabic'): void => {
   setFont(font, (newFont) => {
@@ -467,26 +457,5 @@ watch([selectedFont, fontSize, currentPage], () => {
 
     <!-- Confirm Modal -->
     <ConfirmModal ref="confirmModal" />
-
-    <!-- Toast Notification -->
-    <Transition
-      enter-active-class="transition duration-300 ease-out"
-      enter-from-class="-translate-y-4 opacity-0"
-      enter-to-class="translate-y-0 opacity-100"
-      leave-active-class="transition duration-200 ease-in"
-      leave-from-class="opacity-100"
-      leave-to-class="opacity-0"
-    >
-      <div v-if="toast.show" class="fixed top-6 left-1/2 -translate-x-1/2 z-100 w-full max-w-sm px-4">
-        <div
-          :class="toast.type === 'success' ? 'bg-emerald-500 ' : 'bg-red-500 '"
-          class="flex items-center gap-3 p-4 rounded-2xl shadow-sm text-white"
-        >
-          <CheckCircle v-if="toast.type === 'success'" :size="20" />
-          <AlertCircle v-else :size="20" />
-          <span class="text-sm font-bold">{{ toast.message }}</span>
-        </div>
-      </div>
-    </Transition>
   </div>
 </template>

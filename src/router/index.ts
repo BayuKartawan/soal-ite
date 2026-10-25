@@ -3,6 +3,7 @@ import Beranda from '../views/Beranda.vue'
 import Pengaturan from '../views/Pengaturan.vue'
 import Login from '../views/Login.vue'
 import { useAuth } from '../auth'
+import { usePageLoading } from '../composables/usePageLoading'
 
 const routes: RouteRecordRaw[] = [
     { path: '/login', name: 'Login', component: Login },
@@ -103,6 +104,10 @@ const routes: RouteRecordRaw[] = [
     }
 ]
 
+const { isPageLoading } = usePageLoading()
+let showTimer: ReturnType<typeof setTimeout> | null = null
+let loadStartTime = 0
+
 const router: Router = createRouter({
     history: createWebHistory(),
     routes,
@@ -116,6 +121,16 @@ const router: Router = createRouter({
 })
 
 router.beforeEach((to, from, next) => {
+    if (to.fullPath !== from.fullPath) {
+        if (showTimer) clearTimeout(showTimer)
+        loadStartTime = 0
+        // Hanya tampilkan skeleton jika pemuatan halaman memerlukan waktu (> 80ms)
+        showTimer = setTimeout(() => {
+            isPageLoading.value = true
+            loadStartTime = Date.now()
+        }, 80)
+    }
+
     const { isAuthenticated } = useAuth()
 
     if (to.name !== 'Login' && to.name !== 'NotFound' && to.name !== 'Beranda' && !isAuthenticated.value) {
@@ -127,4 +142,31 @@ router.beforeEach((to, from, next) => {
     }
 })
 
+router.afterEach(() => {
+    if (showTimer) clearTimeout(showTimer)
+    
+    // Jika halaman ringan (selesai sebelum 80ms), skeleton sama sekali tidak dimunculkan
+    if (!isPageLoading.value) {
+        return
+    }
+
+    // Jika skeleton sudah terlanjur tampil, cegah flickering dengan jeda transisi singkat
+    const elapsed = Date.now() - loadStartTime
+    const remaining = Math.max(0, 120 - elapsed)
+    setTimeout(() => {
+        isPageLoading.value = false
+    }, remaining)
+})
+
+router.onError(() => {
+    if (showTimer) clearTimeout(showTimer)
+    isPageLoading.value = false
+})
+
+router.isReady().then(() => {
+    if (showTimer) clearTimeout(showTimer)
+    isPageLoading.value = false
+})
+
 export default router
+

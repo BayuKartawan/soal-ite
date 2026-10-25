@@ -3,10 +3,13 @@ import { ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import Sidebar from './components/Sidebar.vue'
 import MobileNavbar from './components/MobileNavbar.vue'
+import AppNotification from './components/AppNotification.vue'
+import PageSkeleton from './components/PageSkeleton.vue'
+import { usePageLoading } from './composables/usePageLoading'
 import { useAuth } from './auth'
-import { CheckCircle, AlertCircle, Info } from 'lucide-vue-next'
 
-const { isAuthenticated, toast } = useAuth()
+const { isAuthenticated } = useAuth()
+const { isPageLoading } = usePageLoading()
 const isSidebarOpen = ref(false)
 const isSidebarCollapsed = ref(localStorage.getItem('sidebar_collapsed') === 'true')
 
@@ -48,8 +51,19 @@ watch(() => route.path, () => {
  { 'opacity-50 lg:opacity-100 pointer-events-none lg:pointer-events-auto': isSidebarOpen && isAuthenticated }
  ]">
 
-      <main ref="mainContent" class="flex-1 overflow-y-auto print:overflow-visible flex flex-col"
+      <main ref="mainContent" class="flex-1 overflow-y-auto print:overflow-visible flex flex-col relative"
         :class="isAuthenticated ? (route.meta?.noPadding ? 'p-0 print:p-0' : (route.meta?.hideMobileNav ? 'p-2 pb-6 md:p-8 lg:p-12 print:p-0' : 'p-2 pb-24 md:p-8 lg:p-12 print:p-0')) : ''">
+        <!-- Skeleton Overlay saat memuat / pindah halaman -->
+        <transition name="fade">
+          <div 
+            v-if="isPageLoading" 
+            class="absolute inset-0 z-30 bg-slate-50 dark:bg-slate-950 overflow-y-auto pointer-events-none print:hidden"
+            :class="route.meta?.noPadding ? 'p-0' : (route.meta?.hideMobileNav ? 'p-2 pb-6 md:p-8 lg:p-12' : 'p-2 pb-24 md:p-8 lg:p-12')"
+          >
+            <PageSkeleton :is-auth="isAuthenticated" />
+          </div>
+        </transition>
+
         <router-view v-slot="{ Component, route: currentRoute }">
           <transition name="fade" mode="out-in">
             <component :is="Component" :key="currentRoute.path" />
@@ -69,41 +83,12 @@ watch(() => route.path, () => {
  class="fixed bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-violet-500/10 dark:bg-violet-500/5 opacity-50 rounded-full -z-10 animate-pulse"
  style="animation-delay: 2s"></div>
 
- <!-- Global Toast Notifications -->
- <transition name="toast">
- <div v-if="toast.show"
- class="fixed top-6 right-6 z-200 flex items-center gap-3 px-6 py-4 rounded-2xl shadow-sm border border-slate-300 dark:border-white/10 max-w-sm bg-white dark:bg-slate-900">
- <div class="p-2 rounded-xl" :class="{
- 'bg-green-600 text-white': toast.type === 'success',
- 'bg-red-600 text-white': toast.type === 'error',
- 'bg-blue-600 text-white': toast.type === 'info',
- }">
- <CheckCircle v-if="toast.type === 'success'" :size="20" />
- <AlertCircle v-else-if="toast.type === 'error'" :size="20" />
- <Info v-else :size="20" />
- </div>
- <p class="text-sm font-bold text-slate-700 dark:text-gray-200">{{ toast.message }}</p>
- </div>
- </transition>
+  <!-- Global Notification Toast -->
+  <AppNotification />
  </div>
 </template>
 
 <style>
-.toast-enter-active,
-.toast-leave-active {
- transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-}
-
-.toast-enter-from {
- opacity: 0;
- transform: translateX(40px) scale(0.9);
-}
-
-.toast-leave-to {
- opacity: 0;
- transform: translateX(20px) scale(0.95);
-}
-
 .fade-enter-active,
 .fade-leave-active {
   transition: opacity 0.15s ease;

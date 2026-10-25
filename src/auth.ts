@@ -1,6 +1,7 @@
 import { reactive, computed, type ComputedRef } from 'vue'
+import { useNotification, type NotificationType } from './composables/useNotification'
 
-export type ToastType = 'success' | 'error' | 'info'
+export type ToastType = 'success' | 'error' | 'info' | 'warning'
 
 export interface ToastState {
   show: boolean
@@ -31,6 +32,8 @@ const state = reactive<AuthState>({
 })
 
 export function useAuth(): AuthContext {
+  const { notify } = useNotification()
+
   const login = (): void => {
     state.isAuthenticated = true
     localStorage.setItem('is_authenticated', 'true')
@@ -47,6 +50,7 @@ export function useAuth(): AuthContext {
     state.toast.message = message
     state.toast.type = type
     state.toast.show = true
+    notify(message, type as NotificationType)
     setTimeout(() => {
       state.toast.show = false
     }, 3000)

@@ -2,10 +2,12 @@ import PizZip from 'pizzip'
 import Docxtemplater from 'docxtemplater'
 import { saveAs } from 'file-saver'
 import { useCommonData } from './useCommonData'
+import { useNotification } from './useNotification'
 import type { KisiResultItem, QuizHistoryItem } from '../types/kisiKisi'
 
 export function useKisiKisiDocx() {
   const { getAcademicYear } = useCommonData()
+  const { notify } = useNotification()
 
   const downloadDocx = async (
     selectedQuiz: QuizHistoryItem | null,
@@ -58,9 +60,10 @@ export function useKisiKisiDocx() {
 
       const safeAcademicYear = getAcademicYear().replace(/\//g, '-')
       saveAs(out, `kisi-kisi_${subject}_${grade}_${displayExamName}_${safeAcademicYear}.docx`)
+      notify('Dokumen kisi-kisi (.docx) berhasil diunduh!', 'success')
     } catch (error: any) {
       console.error(error)
-      alert('Gagal mendownload DOCX: ' + (error?.message || 'Error tidak diketahui'))
+      notify('Gagal mendownload DOCX: ' + (error?.message || 'Error tidak diketahui'), 'error')
     }
   }
 
