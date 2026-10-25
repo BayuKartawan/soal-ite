@@ -1,0 +1,79 @@
+#:schema node_modules/wrangler/config-schema.json
+
+name = "sopoqtes-worker"
+main = "src/index.ts"
+compatibility_date = "2024-12-01"
+compatibility_flags = ["nodejs_compat"]
+account_id = "c6fa862285f1ae0afa2b419f3b650119"
+
+# ─── R2 Bucket Binding (File Gambar & Binary) ───
+# Buat bucket via: npx wrangler r2 bucket create sopoqtes
+[[r2_buckets]]
+binding = "SOPOQTES_BUCKET"
+bucket_name = "sopoqtes"
+
+# ─── D1 Database Binding (Data Teks, JSON, Relasional) ───
+# Buat DB via: npx wrangler d1 create sopoqtes
+# Jalankan schema: npx wrangler d1 execute sopoqtes --local --file=src/db/schema.sql
+[[d1_databases]]
+binding = "DB"
+database_name = "sopoqtes"
+database_id = "ddc0e8da-bc77-4cf7-9197-dd706c383c86"
+migrations_dir = "src/db"
+
+# ─── Environment Variables ───
+[vars]
+CORS_ORIGIN = "*"
+# API_SECRET = "" # Uncomment dan isi jika ingin proteksi API key
+
+# ─── Development (lokal) ───
+[env.dev]
+name = "sopoqtes-worker-dev"
+
+[[env.dev.r2_buckets]]
+binding = "SOPOQTES_BUCKET"
+bucket_name = "sopoqtes"
+
+[[env.dev.d1_databases]]
+binding = "DB"
+database_name = "sopoqtes"
+database_id = "ddc0e8da-bc77-4cf7-9197-dd706c383c86"
+migrations_dir = "src/db"
+
+[env.dev.vars]
+CORS_ORIGIN = "http://localhost:5173"
+
+# ─── Staging ───
+[env.staging]
+name = "sopoqtes-worker-staging"
+
+[[env.staging.r2_buckets]]
+binding = "SOPOQTES_BUCKET"
+bucket_name = "sopoqtes"
+
+[[env.staging.d1_databases]]
+binding = "DB"
+database_name = "sopoqtes"
+database_id = "ddc0e8da-bc77-4cf7-9197-dd706c383c86"
+migrations_dir = "src/db"
+
+[env.staging.vars]
+CORS_ORIGIN = "https://staging.sopoqtes.pages.dev"
+
+# ─── Production ───
+[env.production]
+name = "sopoqtes-worker"
+
+[[env.production.r2_buckets]]
+binding = "SOPOQTES_BUCKET"
+bucket_name = "sopoqtes"
+
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "sopoqtes"
+database_id = "ddc0e8da-bc77-4cf7-9197-dd706c383c86"
+migrations_dir = "src/db"
+
+[env.production.vars]
+CORS_ORIGIN = "https://sopoqtes.pages.dev"
+# API_SECRET dikonfigurasi via: npx wrangler secret put API_SECRET --env production

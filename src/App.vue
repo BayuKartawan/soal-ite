@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { ref, watch, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import Sidebar from './components/Sidebar.vue'
 import MobileNavbar from './components/MobileNavbar.vue'
@@ -7,6 +7,12 @@ import AppNotification from './components/AppNotification.vue'
 import PageSkeleton from './components/PageSkeleton.vue'
 import { usePageLoading } from './composables/usePageLoading'
 import { useAuth } from './auth'
+import { loadApiKey, loadGeminiModels } from './composables/useCommonData'
+
+onMounted(() => {
+  loadApiKey()
+  loadGeminiModels()
+})
 
 const { isAuthenticated } = useAuth()
 const { isPageLoading } = usePageLoading()
@@ -58,16 +64,14 @@ watch(() => route.path, () => {
           <div 
             v-if="isPageLoading" 
             class="absolute inset-0 z-30 bg-slate-50 dark:bg-slate-950 overflow-y-auto pointer-events-none print:hidden"
-            :class="route.meta?.noPadding ? 'p-0' : (route.meta?.hideMobileNav ? 'p-2 pb-6 md:p-8 lg:p-12' : 'p-2 pb-24 md:p-8 lg:p-12')"
+            :class="isAuthenticated ? (route.meta?.noPadding ? 'p-0' : (route.meta?.hideMobileNav ? 'p-2 pb-6 md:p-8 lg:p-12' : 'p-2 pb-24 md:p-8 lg:p-12')) : ''"
           >
             <PageSkeleton :is-auth="isAuthenticated" />
           </div>
         </transition>
 
         <router-view v-slot="{ Component, route: currentRoute }">
-          <transition name="fade" mode="out-in">
-            <component :is="Component" :key="currentRoute.path" />
-          </transition>
+          <component :is="Component" :key="currentRoute.path" />
         </router-view>
       </main>
     </div>

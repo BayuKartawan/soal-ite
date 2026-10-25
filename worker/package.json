@@ -1,0 +1,26 @@
+{
+  "name": "sopoqtes-worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --env dev",
+    "deploy": "wrangler deploy --env production",
+    "deploy:staging": "wrangler deploy --env staging",
+    "tail": "wrangler tail --env production",
+    "r2:create": "wrangler r2 bucket create sopoqtes",
+    "r2:list": "wrangler r2 bucket list",
+    "d1:create": "wrangler d1 create sopoqtes",
+    "d1:init:local": "node scripts/execute-schema.js --local",
+    "d1:init:remote": "node scripts/execute-schema.js --remote",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "hono": "^4.13.14"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261025.1",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.152.0"
+  }
+}

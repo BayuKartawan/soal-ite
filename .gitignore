@@ -34,3 +34,8 @@ coverage
 
 # Vitest
 __screenshots__/
+
+# Cloudflare Workers
+.wrangler/
+.dev.vars
+worker/.wrangler/

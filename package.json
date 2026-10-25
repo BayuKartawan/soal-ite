@@ -1,12 +1,21 @@
 {
-  "name": "soal-ite",
-  "version": "0.0.0",
+  "name": "sopoqtes",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "worker:dev": "pnpm --filter sopoqtes-worker dev",
+    "worker:deploy": "pnpm --filter sopoqtes-worker deploy",
+    "worker:deploy:staging": "pnpm --filter sopoqtes-worker deploy:staging",
+    "worker:tail": "pnpm --filter sopoqtes-worker tail",
+    "r2:create": "pnpm --filter sopoqtes-worker r2:create",
+    "r2:list": "pnpm --filter sopoqtes-worker r2:list",
+    "d1:create": "pnpm --filter sopoqtes-worker d1:create",
+    "d1:init:local": "pnpm --filter sopoqtes-worker d1:init:local",
+    "d1:init:remote": "pnpm --filter sopoqtes-worker d1:init:remote"
   },
   "dependencies": {
     "@fontsource/geist-sans": "^5.2.5",

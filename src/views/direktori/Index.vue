@@ -50,18 +50,21 @@ interface ToastState {
   type: 'success' | 'error' | 'info'
 }
 
+import { currentApiKey, loadApiKey } from '../../composables/useCommonData'
+
 const router = useRouter()
 const confirmModal = ref<any>(null)
 const showApiKeyModal = ref<boolean>(false)
 
-const checkApiKey = (): boolean => {
-  const key = localStorage.getItem('gemini_api_key')
+const checkApiKey = async (): Promise<boolean> => {
+  const key = currentApiKey.value || await loadApiKey()
   return !!(key && key.trim())
 }
 
-const handleCreateSoalAi = (): void => {
+const handleCreateSoalAi = async (): Promise<void> => {
   showCreateDropdown.value = false
-  if (!checkApiKey()) {
+  const hasKey = await checkApiKey()
+  if (!hasKey) {
     showApiKeyModal.value = true
     return
   }

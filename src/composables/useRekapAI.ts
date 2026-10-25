@@ -3,6 +3,7 @@ import { GoogleGenAI } from '@google/genai'
 import type { ScanData, QuizHistoryItem } from '../types/rekap'
 import { fileToGenerativePart } from '../utils/imageCompressor'
 import { cleanKeyLetter } from './useRekapHistory'
+import { currentApiKey, loadApiKey } from './useCommonData'
 
 export function useRekapAI(geminiModels: { value: string; label: string }[]) {
   const loading = ref<boolean>(false)
@@ -16,7 +17,7 @@ export function useRekapAI(geminiModels: { value: string; label: string }[]) {
     totalQuestions: number,
     onSaveItem: (item: ScanData) => void
   ): Promise<ScanData> => {
-    const key = localStorage.getItem('gemini_api_key')
+    const key = currentApiKey.value || await loadApiKey()
     if (!key) {
       throw new Error('API_KEY_MISSING')
     }

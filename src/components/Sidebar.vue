@@ -13,7 +13,7 @@ import {
   FolderOpen
 } from 'lucide-vue-next'
 import { useRouter, useRoute } from 'vue-router'
-import { ref, onMounted, onUnmounted, type Component } from 'vue'
+import { ref, computed, onMounted, onUnmounted, type Component } from 'vue'
 
 interface NavItem {
   name: string
@@ -67,19 +67,14 @@ const handleNavClick = (): void => {
   }
 }
 
-const hasApiKey = ref<boolean>(false)
+import { currentApiKey, loadApiKey } from '../composables/useCommonData'
 
-const checkApiKey = (): void => {
-  hasApiKey.value = !!localStorage.getItem('gemini_api_key')
-}
+const hasApiKey = computed<boolean>(() => !!currentApiKey.value)
 
-onMounted(() => {
-  checkApiKey()
-  window.addEventListener('storage', checkApiKey)
-})
-
-onUnmounted(() => {
-  window.removeEventListener('storage', checkApiKey)
+onMounted(async () => {
+  if (!currentApiKey.value) {
+    await loadApiKey()
+  }
 })
 
 const appName = 'sopoqtes'

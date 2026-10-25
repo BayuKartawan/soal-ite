@@ -1,7 +1,7 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { GoogleGenAI } from '@google/genai'
-import { useCommonData } from './useCommonData'
+import { useCommonData, currentApiKey, loadApiKey } from './useCommonData'
 import { useNotification } from './useNotification'
 import type { KisiResultItem, QuizHistoryItem } from '../types/kisiKisi'
 
@@ -155,7 +155,7 @@ export function useKisiKisi() {
       return
     }
 
-    const apiKey = localStorage.getItem('gemini_api_key')
+    const apiKey = currentApiKey.value || await loadApiKey()
     if (!apiKey) {
       showApiKeyModal.value = true
       return

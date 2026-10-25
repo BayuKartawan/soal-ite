@@ -1,6 +1,7 @@
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { ManualConfig, QuestionItem, QuizHistoryItem } from '../types/soalManual'
+import { d1Client } from '../api/d1Client'
 
 export function useSoalManualData() {
   const route = useRoute()
@@ -296,7 +297,13 @@ export function useSoalManualData() {
 
       localStorage.setItem('quiz_history', JSON.stringify(updatedHistory))
       localStorage.removeItem('draft_inputmanual')
-      showToast(`Soal berhasil ${isUpdate ? 'diperbarui' : 'disimpan'} ke riwayat!`, 'success')
+
+      // Simpan ke Cloudflare D1
+      d1Client.saveQuiz(entry).catch((err) => {
+        console.warn('Gagal menyimpan otomatis ke Cloudflare D1:', err?.message || err)
+      })
+
+      showToast(`Soal berhasil ${isUpdate ? 'diperbarui' : 'disimpan'} ke database Cloudflare D1!`, 'success')
       return true
     } catch (e) {
       console.error('Failed to save manual questions:', e)

@@ -25,6 +25,7 @@ import { useSoalAiConfig } from '../../composables/useSoalAiConfig'
 import { useSoalAiGenerator } from '../../composables/useSoalAiGenerator'
 import { useSoalAiDocx } from '../../composables/useSoalAiDocx'
 import { useNotification } from '../../composables/useNotification'
+import { currentApiKey, loadApiKey } from '../../composables/useCommonData'
 import type { QuestionItem } from '../../types/soalAi'
 
 const route = useRoute()
@@ -103,29 +104,31 @@ const goToPage = async (page: number): Promise<void> => {
   }
 }
 
-// Helper untuk memeriksa API Key Gemini
-const checkApiKey = (): boolean => {
-  const key = localStorage.getItem('gemini_api_key')
+// Helper untuk memeriksa API Key Gemini dari D1
+const checkApiKey = async (): Promise<boolean> => {
+  const key = currentApiKey.value || await loadApiKey()
   return !!(key && key.trim())
 }
 
-const handleCloseApiKeyModal = (): void => {
+const handleCloseApiKeyModal = async (): Promise<void> => {
   showApiKeyModal.value = false
   // Jika belum ada API Key, jangan izinkan mengakses halaman soal ai
-  if (!checkApiKey()) {
+  const hasKey = await checkApiKey()
+  if (!hasKey) {
     router.replace('/direktori')
   }
 }
 
 // Helper untuk reset saat buat soal baru
-const initNewQuiz = (): void => {
+const initNewQuiz = async (): Promise<void> => {
   resetConfig()
   currentHistoryId.value = null
   results.value = null
   currentPage.value = 1
   showConfig.value = true
 
-  if (!checkApiKey()) {
+  const hasKey = await checkApiKey()
+  if (!hasKey) {
     showApiKeyModal.value = true
   }
 }
@@ -144,22 +147,23 @@ const syncDownloadConfigToConfig = (): void => {
 }
 
 // Lifecycle & URL Watchers
-onMounted(() => {
+onMounted(async () => {
   const historyId = route.query.id as string | undefined
   if (historyId) {
     const loaded = loadQuizFromHistory(historyId)
     if (!loaded) {
-      initNewQuiz()
+      await initNewQuiz()
     } else {
       currentPage.value = 1
       showConfig.value = false
       syncDateToDownloadConfig()
     }
   } else {
-    initNewQuiz()
+    await initNewQuiz()
   }
 
-  if (!checkApiKey()) {
+  const hasKey = await checkApiKey()
+  if (!hasKey) {
     showApiKeyModal.value = true
   }
 
@@ -172,21 +176,22 @@ onUnmounted(() => {
   window.removeEventListener('scroll', handleScroll, true)
 })
 
-watch(() => route.query.id, (newId) => {
+watch(() => route.query.id, async (newId) => {
   if (newId) {
     const loaded = loadQuizFromHistory(newId as string)
     if (!loaded) {
-      initNewQuiz()
+      await initNewQuiz()
     } else {
       currentPage.value = 1
       showConfig.value = false
       syncDateToDownloadConfig()
     }
   } else {
-    initNewQuiz()
+    await initNewQuiz()
   }
 
-  if (!checkApiKey()) {
+  const hasKey = await checkApiKey()
+  if (!hasKey) {
     showApiKeyModal.value = true
   }
 })

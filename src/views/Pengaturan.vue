@@ -7,9 +7,14 @@ import {
   Save, Key, ShieldCheck, Eye, EyeOff,
   ExternalLink, Settings, LogOut,
   Bot, Plus, Trash2, RotateCcw, ArrowUp, ArrowDown,
-  Info, Check
+  Info, Check, Database, RefreshCw, CheckCircle2, XCircle, CloudUpload
 } from 'lucide-vue-next'
+import { d1Client } from '../api/d1Client'
 import { 
+  loadApiKey,
+  saveApiKeyToD1,
+  loadGeminiModels,
+  saveGeminiModelsToD1,
   getStoredGeminiModels, 
   saveStoredGeminiModels, 
   resetStoredGeminiModels, 
@@ -23,6 +28,43 @@ const saved = ref<boolean>(false)
 const loading = ref<boolean>(false)
 const { notify } = useNotification()
 
+// Cloudflare Worker & D1 Database
+const workerUrl = import.meta.env.VITE_WORKER_URL || 'http://127.0.0.1:8787'
+const dbStatus = ref<'idle' | 'checking' | 'connected' | 'error'>('idle')
+const dbStatusMsg = ref<string>('')
+const syncing = ref<boolean>(false)
+
+const testDbConnection = async (): Promise<void> => {
+  dbStatus.value = 'checking'
+  dbStatusMsg.value = 'Memeriksa koneksi ke worker...'
+  try {
+    const res: any = await d1Client.health()
+    if (res && res.status === 'connected') {
+      dbStatus.value = 'connected'
+      dbStatusMsg.value = `Terhubung ke D1 Database (${res.database || 'sopoqtes'})`
+    } else {
+      dbStatus.value = 'error'
+      dbStatusMsg.value = res?.error || 'Database D1 belum aktif'
+    }
+  } catch (err: any) {
+    dbStatus.value = 'error'
+    dbStatusMsg.value = err.message || 'Worker tidak merespons di ' + workerUrl
+  }
+}
+
+const syncDataToD1 = async (): Promise<void> => {
+  syncing.value = true
+  try {
+    const res = await d1Client.syncFromLocalStorage()
+    notify(`Berhasil menyinkronkan ${res.totalSynced} data ke Cloudflare D1`, 'success')
+    await testDbConnection()
+  } catch (err: any) {
+    notify(`Gagal sinkronisasi: ${err.message}`, 'error')
+  } finally {
+    syncing.value = false
+  }
+}
+
 // Model Gemini Settings
 const geminiModels = ref<GeminiModelOption[]>([])
 const newModelName = ref<string>('')
@@ -30,9 +72,30 @@ const newModelValue = ref<string>('')
 const modelsSaved = ref<boolean>(false)
 const modelsLoading = ref<boolean>(false)
 
-onMounted(() => {
-  apiKey.value = localStorage.getItem('gemini_api_key') || ''
-  geminiModels.value = getStoredGeminiModels()
+onMounted(async () => {
+  // Ambil API Key dari Cloudflare D1
+  try {
+    const remoteKey = await loadApiKey()
+    if (remoteKey) {
+      apiKey.value = remoteKey
+    }
+  } catch (e) {
+    console.warn('Gagal memuat API Key dari D1:', e)
+  }
+
+  // Ambil Model Gemini dari Cloudflare D1
+  try {
+    const remoteModels = await loadGeminiModels()
+    if (remoteModels && remoteModels.length > 0) {
+      geminiModels.value = remoteModels
+    } else {
+      geminiModels.value = getStoredGeminiModels()
+    }
+  } catch {
+    geminiModels.value = getStoredGeminiModels()
+  }
+
+  testDbConnection()
 })
 
 const saveApiKey = async (): Promise<void> => {
@@ -42,9 +105,19 @@ const saveApiKey = async (): Promise<void> => {
   }
   
   loading.value = true
-  localStorage.setItem('gemini_api_key', apiKey.value.trim())
+  const cleanKey = apiKey.value.trim()
+
+  // 1. Simpan ke database Cloudflare D1
+  try {
+    await saveApiKeyToD1(cleanKey)
+    saved.value = true
+    notify('API Key berhasil disimpan ke database Cloudflare D1!', 'success')
+  } catch (err: any) {
+    console.error('Gagal menyimpan API Key ke Cloudflare D1:', err)
+    notify(`Gagal menyimpan ke Cloudflare D1: ${err.message}`, 'error')
+  }
   
-  // Post API Key to Cloud (Google Sheets via Apps Script)
+  // 2. Post API Key ke Cloud (Google Sheets via Apps Script jika ada)
   const scriptUrl = import.meta.env.VITE_APPS_SCRIPT_URL
   if (scriptUrl) {
     try {
@@ -54,16 +127,14 @@ const saveApiKey = async (): Promise<void> => {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ apiKey: apiKey.value.trim() })
+        body: JSON.stringify({ apiKey: cleanKey })
       })
     } catch (error) {
       console.error('Error posting API Key to cloud:', error)
     }
   }
 
-  saved.value = true
   loading.value = false
-  notify('API Key berhasil disimpan secara lokal!', 'success')
   setTimeout(() => {
     saved.value = false
   }, 2000)
@@ -128,7 +199,7 @@ const moveModelDown = (index: number): void => {
   saveStoredGeminiModels(geminiModels.value)
 }
 
-const saveModels = (): void => {
+const saveModels = async (): Promise<void> => {
   const hasEmpty = geminiModels.value.some(m => !m.label.trim() || !m.value.trim())
   if (hasEmpty) {
     notify('Semua model harus memiliki Nama dan Identifier yang valid', 'warning')
@@ -136,10 +207,16 @@ const saveModels = (): void => {
   }
 
   modelsLoading.value = true
-  saveStoredGeminiModels(geminiModels.value)
-  modelsLoading.value = false
-  modelsSaved.value = true
-  notify('Daftar model Gemini berhasil disimpan!', 'success')
+  try {
+    await saveGeminiModelsToD1(geminiModels.value)
+    modelsSaved.value = true
+    notify('Daftar model Gemini berhasil disimpan ke database Cloudflare D1!', 'success')
+  } catch (err: any) {
+    console.error('Gagal menyimpan daftar model ke Cloudflare D1:', err)
+    notify(`Gagal menyimpan ke Cloudflare D1: ${err.message}`, 'error')
+  } finally {
+    modelsLoading.value = false
+  }
   setTimeout(() => {
     modelsSaved.value = false
   }, 2000)
@@ -208,7 +285,7 @@ const handleLogout = (): void => {
           </div>
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <p class="text-xs text-slate-500 dark:text-gray-500">
-              API Key Anda disimpan secara lokal di browser. <a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1">Dapatkan API Key disini <ExternalLink :size="12" /></a>
+              API Key Anda tersimpan aman di database Cloudflare D1. <a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1">Dapatkan API Key disini <ExternalLink :size="12" /></a>
             </p>
             <button
               @click="saveApiKey"
@@ -224,6 +301,69 @@ const handleLogout = (): void => {
           <div v-if="saved" class="flex items-center gap-2 text-green-600 dark:text-green-400 mt-2 animate-in fade-in slide-in-from-top-2">
             <ShieldCheck :size="14" />
             <span class="text-xs font-medium">API Key berhasil disimpan!</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cloudflare D1 & Worker Section (Order 1) -->
+      <div class="order-1 p-6 md:p-8 rounded-3xl border border-slate-300 dark:border-white/10 bg-white/50 dark:bg-slate-900/50 backdrop-blur-xs">
+        <div class="mb-6 flex items-center justify-between border-b border-slate-300 dark:border-white/10 pb-4">
+          <div class="flex items-center gap-3">
+            <div class="p-2 bg-amber-500/10 rounded-lg">
+              <Database class="text-amber-600 dark:text-amber-400" :size="24" />
+            </div>
+            <div>
+              <h2 class="text-lg font-bold text-slate-900 dark:text-white">Cloudflare D1 & Worker</h2>
+              <p class="text-sm text-slate-500 dark:text-gray-400">Status koneksi API backend & database Cloudflare D1</p>
+            </div>
+          </div>
+          <span 
+            class="text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1.5"
+            :class="{
+              'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20': dbStatus === 'connected',
+              'bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20': dbStatus === 'error',
+              'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20': dbStatus === 'checking' || dbStatus === 'idle'
+            }"
+          >
+            <CheckCircle2 v-if="dbStatus === 'connected'" :size="13" />
+            <XCircle v-else-if="dbStatus === 'error'" :size="13" />
+            <RefreshCw v-else class="animate-spin" :size="13" />
+            <span>{{ dbStatus === 'connected' ? 'Terhubung' : (dbStatus === 'error' ? 'Offline' : 'Memeriksa') }}</span>
+          </span>
+        </div>
+
+        <div class="space-y-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-wider mb-1">
+              Worker URL (.env)
+            </label>
+            <div class="p-3 bg-slate-100 dark:bg-slate-950/60 rounded-xl font-mono text-xs text-slate-700 dark:text-gray-300 border border-slate-200 dark:border-white/5 break-all">
+              {{ workerUrl }}
+            </div>
+            <p class="text-xs text-slate-500 dark:text-gray-400 mt-1.5">
+              {{ dbStatusMsg || 'Periksa status worker via tombol di bawah.' }}
+            </p>
+          </div>
+
+          <div class="pt-2 flex flex-wrap gap-2.5">
+            <button
+              @click="testDbConnection"
+              :disabled="dbStatus === 'checking'"
+              class="flex items-center gap-2 bg-slate-200 hover:bg-slate-300 dark:bg-white/10 dark:hover:bg-white/15 text-slate-800 dark:text-white px-4 py-2 rounded-xl font-bold text-xs transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw :size="14" :class="{ 'animate-spin': dbStatus === 'checking' }" />
+              <span>Cek Koneksi</span>
+            </button>
+
+            <button
+              @click="syncDataToD1"
+              :disabled="syncing"
+              class="flex items-center gap-2 bg-amber-600 hover:bg-amber-500 text-white px-4 py-2 rounded-xl font-bold text-xs transition-all shadow-sm active:scale-95 cursor-pointer disabled:opacity-50"
+            >
+              <CloudUpload v-if="!syncing" :size="14" />
+              <div v-else class="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+              <span>{{ syncing ? 'Menyinkronkan...' : 'Migrasi Data ke Cloudflare D1' }}</span>
+            </button>
           </div>
         </div>
       </div>

@@ -1,9 +1,10 @@
 import { ref, type Ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { GoogleGenAI } from '@google/genai'
-import { useCommonData } from './useCommonData'
+import { useCommonData, currentApiKey, loadApiKey } from './useCommonData'
 import { useNotification } from './useNotification'
 import type { BuatSoalConfig, QuestionItem, TopicItem } from '../types/soalAi'
+import { d1Client } from '../api/d1Client'
 
 export function useSoalAiGenerator(
   config: Ref<BuatSoalConfig>,
@@ -93,6 +94,11 @@ export function useSoalAiGenerator(
       const updatedHistory = history.slice(0, 30)
       localStorage.setItem('quiz_history', JSON.stringify(updatedHistory))
       currentHistoryId.value = idToUse
+
+      // Simpan ke Cloudflare D1
+      d1Client.saveQuiz(newEntry).catch((err) => {
+        console.warn('Gagal menyimpan otomatis ke Cloudflare D1:', err?.message || err)
+      })
     } catch (e) {
       console.error('Failed to save history:', e)
     }
@@ -166,7 +172,7 @@ export function useSoalAiGenerator(
   }
 
   const generateQuestions = async (onSuccessPageReset?: () => void) => {
-    const apiKey = localStorage.getItem('gemini_api_key')
+    const apiKey = currentApiKey.value || await loadApiKey()
     if (!apiKey) {
       showApiKeyModal.value = true
       return

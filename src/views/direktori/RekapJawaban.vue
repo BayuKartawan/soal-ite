@@ -16,7 +16,7 @@ import RekapPhotoUploader from './rekap/RekapPhotoUploader.vue'
 import RekapResultDetail from './rekap/RekapResultDetail.vue'
 import RekapHistoryList from './rekap/RekapHistoryList.vue'
 
-import { useCommonData } from '../../composables/useCommonData'
+import { useCommonData, currentApiKey, loadApiKey } from '../../composables/useCommonData'
 import { useRekapAI } from '../../composables/useRekapAI'
 import { useRekapHistory, cleanKeyLetter } from '../../composables/useRekapHistory'
 import { useNotification } from '../../composables/useNotification'
@@ -211,7 +211,7 @@ const resetFiles = (): void => {
 
 // Start AI Analysis
 const startAnalysis = async (): Promise<void> => {
-  const key = localStorage.getItem('gemini_api_key')
+  const key = currentApiKey.value || await loadApiKey()
   if (!key) {
     showApiKeyModal.value = true
     return

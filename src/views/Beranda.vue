@@ -18,16 +18,19 @@ import ApiKeyModal from '../components/ApiKeyModal.vue'
 const router = useRouter()
 const { isAuthenticated } = useAuth()
 
+import { currentApiKey, loadApiKey } from '../composables/useCommonData'
+
 const appName = 'sopoqtes'
 const showApiKeyModal = ref<boolean>(false)
 
-const checkApiKey = (): boolean => {
-  const key = localStorage.getItem('gemini_api_key')
+const checkApiKey = async (): Promise<boolean> => {
+  const key = currentApiKey.value || await loadApiKey()
   return !!(key && key.trim())
 }
 
-const navigateToBuatSoal = (): void => {
-  if (!checkApiKey()) {
+const navigateToBuatSoal = async (): Promise<void> => {
+  const hasKey = await checkApiKey()
+  if (!hasKey) {
     showApiKeyModal.value = true
     return
   }
