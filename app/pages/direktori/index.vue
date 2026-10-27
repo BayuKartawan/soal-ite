@@ -10,6 +10,7 @@ import {
 import ConfirmModal from '../../components/ConfirmModal.vue'
 import ApiKeyModal from '../../components/ApiKeyModal.vue'
 import { useNotification } from '../../composables/useNotification'
+import { d1Client } from '~/api/d1Client'
 
 interface HistoryItem {
   id: string | number
@@ -80,9 +81,68 @@ const quizHistory = ref<HistoryItem[]>([])
 const kisiHistory = ref<HistoryItem[]>([])
 const { showToast, notify } = useNotification()
 
-const loadData = (): void => {
-  quizHistory.value = JSON.parse(localStorage.getItem('quiz_history') || '[]')
-  kisiHistory.value = JSON.parse(localStorage.getItem('kisi_history') || '[]')
+const isLoadingData = ref<boolean>(false)
+
+const loadData = async (): Promise<void> => {
+  isLoadingData.value = true
+  try {
+    const [quizzes, kisi] = await Promise.all([
+      d1Client.getQuizzes(),
+      d1Client.getKisiKisi()
+    ])
+
+    // Auto-sync jika database D1 masih kosong tetapi di localStorage ada data lama
+    if ((!quizzes || quizzes.length === 0) && (!kisi || kisi.length === 0)) {
+      const localQ = typeof localStorage !== 'undefined' ? localStorage.getItem('quiz_history') : null
+      const localK = typeof localStorage !== 'undefined' ? localStorage.getItem('kisi_history') : null
+      if (localQ || localK) {
+        await d1Client.syncFromLocalStorage().catch(() => {})
+        const [refreshedQ, refreshedK] = await Promise.all([
+          d1Client.getQuizzes(),
+          d1Client.getKisiKisi()
+        ])
+        quizHistory.value = (refreshedQ || []).map((q: any) => ({
+          ...q,
+          examName: q.exam_name || q.examName,
+          examNameCustom: q.exam_name_custom || q.examNameCustom,
+          date: q.created_at || q.date || new Date().toISOString(),
+          count: q.total_count ?? q.count ?? (q.results ? q.results.length : 0)
+        }))
+        kisiHistory.value = (refreshedK || []).map((k: any) => ({
+          ...k,
+          examName: k.exam_name || k.examName,
+          examNameCustom: k.exam_name_custom || k.examNameCustom,
+          date: k.created_at || k.date || new Date().toISOString(),
+          count: k.total_soal ?? k.count ?? (k.results ? k.results.length : 0)
+        }))
+        isLoadingData.value = false
+        return
+      }
+    }
+
+    quizHistory.value = (quizzes || []).map((q: any) => ({
+      ...q,
+      examName: q.exam_name || q.examName,
+      examNameCustom: q.exam_name_custom || q.examNameCustom,
+      date: q.created_at || q.date || new Date().toISOString(),
+      count: q.total_count ?? q.count ?? (q.results ? q.results.length : 0)
+    }))
+    kisiHistory.value = (kisi || []).map((k: any) => ({
+      ...k,
+      examName: k.exam_name || k.examName,
+      examNameCustom: k.exam_name_custom || k.examNameCustom,
+      date: k.created_at || k.date || new Date().toISOString(),
+      count: k.total_soal ?? k.count ?? (k.results ? k.results.length : 0)
+    }))
+  } catch (err: any) {
+    console.error('Gagal mengambil data dari Cloudflare D1:', err)
+    if (typeof localStorage !== 'undefined') {
+      quizHistory.value = JSON.parse(localStorage.getItem('quiz_history') || '[]')
+      kisiHistory.value = JSON.parse(localStorage.getItem('kisi_history') || '[]')
+    }
+  } finally {
+    isLoadingData.value = false
+  }
 }
 
 const toggleMenu = (file: DirectoryFile, event: MouseEvent): void => {
@@ -286,17 +346,28 @@ const deleteFile = async (file: DirectoryFile): Promise<void> => {
   )
   if (!result) return
 
-  if (file.storageKey === 'quiz_history') {
-    const history: HistoryItem[] = JSON.parse(localStorage.getItem('quiz_history') || '[]')
-    const updated = history.filter(h => h.id !== file.id)
-    localStorage.setItem('quiz_history', JSON.stringify(updated))
-  } else if (file.storageKey === 'kisi_history') {
-    const history: HistoryItem[] = JSON.parse(localStorage.getItem('kisi_history') || '[]')
-    const updated = history.filter(h => h.id !== file.id)
-    localStorage.setItem('kisi_history', JSON.stringify(updated))
+  try {
+    if (file.storageKey === 'quiz_history') {
+      await d1Client.deleteQuiz(file.id)
+    } else if (file.storageKey === 'kisi_history') {
+      await d1Client.deleteKisiKisi(file.id)
+    }
+  } catch (err) {
+    console.warn('Gagal menghapus di D1:', err)
   }
-  loadData()
-  showToast('File berhasil dihapus!', 'success')
+
+  // Bersihkan juga dari localStorage jika ada data lama
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const qh = JSON.parse(localStorage.getItem('quiz_history') || '[]')
+      localStorage.setItem('quiz_history', JSON.stringify(qh.filter((h: any) => h.id.toString() !== file.id.toString())))
+      const kh = JSON.parse(localStorage.getItem('kisi_history') || '[]')
+      localStorage.setItem('kisi_history', JSON.stringify(kh.filter((h: any) => h.id.toString() !== file.id.toString())))
+    }
+  } catch {}
+
+  await loadData()
+  showToast('File berhasil dihapus dari database!', 'success')
 }
 
 const navigateToBuatSoal = (): void => {

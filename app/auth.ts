@@ -23,7 +23,7 @@ export interface AuthContext {
 }
 
 const state = reactive<AuthState>({
-  isAuthenticated: localStorage.getItem('is_authenticated') === 'true',
+  isAuthenticated: typeof window !== 'undefined' && typeof localStorage !== 'undefined' ? localStorage.getItem('is_authenticated') === 'true' : false,
   toast: {
     show: false,
     message: '',

@@ -1,6 +1,7 @@
 import { ref, computed } from 'vue'
 import type { ScanData, QuizHistoryItem } from '../types/rekap'
 import { formatExamTitle } from '../utils/rekapExport'
+import { d1Client } from '../api/d1Client'
 
 export const cleanKeyLetter = (val: any): string => {
   if (!val) return ''
@@ -14,9 +15,38 @@ export function useRekapHistory() {
   const scanHistory = ref<ScanData[]>([])
   const filterCurrentQuizOnly = ref<boolean>(true)
 
-  const loadScanHistory = (): void => {
+  const loadScanHistory = async (): Promise<void> => {
     try {
-      scanHistory.value = JSON.parse(localStorage.getItem('scan_history') || '[]')
+      const scans = await d1Client.getScans()
+      if (Array.isArray(scans) && scans.length > 0) {
+        scanHistory.value = scans.map((s: any) => ({
+          id: s.id,
+          date: s.created_at || s.date || new Date().toISOString(),
+          quizId: s.quiz_id || s.quizId,
+          quizTitle: s.quiz_title || s.quizTitle,
+          siswa: {
+            nama: s.student_name || s.studentName || s.siswa?.nama || '',
+            nomor: s.student_number || s.studentNumber || s.siswa?.nomor || '',
+            mapel: s.student_mapel || s.studentMapel || s.siswa?.mapel || ''
+          },
+          hasil: Array.isArray(s.results) ? s.results : (typeof s.results === 'string' ? JSON.parse(s.results || '[]') : []),
+          ringkasan: {
+            total_soal: s.total_soal ?? s.ringkasan?.total_soal ?? 0,
+            benar: s.benar ?? s.ringkasan?.benar ?? 0,
+            salah: s.salah ?? s.ringkasan?.salah ?? 0,
+            nilai_persentase: s.nilai_persentase ?? s.ringkasan?.nilai_persentase ?? 0
+          }
+        }))
+        return
+      }
+    } catch (e) {
+      console.warn('Gagal load scan history dari D1:', e)
+    }
+
+    try {
+      if (typeof localStorage !== 'undefined') {
+        scanHistory.value = JSON.parse(localStorage.getItem('scan_history') || '[]')
+      }
     } catch {
       scanHistory.value = []
     }
@@ -34,7 +64,26 @@ export function useRekapHistory() {
       ...data
     }
     scanHistory.value = [historyEntry, ...scanHistory.value].slice(0, 30)
-    localStorage.setItem('scan_history', JSON.stringify(scanHistory.value))
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('scan_history', JSON.stringify(scanHistory.value))
+    }
+
+    // Simpan langsung ke Cloudflare D1
+    const d1Payload = {
+      id: String(historyEntry.id),
+      quiz_id: historyEntry.quizId ? String(historyEntry.quizId) : undefined,
+      quiz_title: historyEntry.quizTitle,
+      student_name: historyEntry.siswa?.nama,
+      student_number: historyEntry.siswa?.nomor,
+      student_mapel: historyEntry.siswa?.mapel,
+      total_soal: historyEntry.ringkasan?.total_soal,
+      benar: historyEntry.ringkasan?.benar,
+      salah: historyEntry.ringkasan?.salah,
+      nilai_persentase: historyEntry.ringkasan?.nilai_persentase,
+      results: historyEntry.hasil
+    }
+    d1Client.saveScan(d1Payload).catch(e => console.warn('Gagal simpan scan ke D1:', e))
+
     return historyEntry
   }
 
@@ -76,7 +125,10 @@ export function useRekapHistory() {
 
   const deleteHistoryItem = (id: number | string): void => {
     scanHistory.value = scanHistory.value.filter((h) => h.id !== id)
-    localStorage.setItem('scan_history', JSON.stringify(scanHistory.value))
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('scan_history', JSON.stringify(scanHistory.value))
+    }
+    d1Client.deleteScan(id).catch(e => console.warn('Gagal hapus scan di D1:', e))
   }
 
   const clearAllHistory = (selectedQuizId?: string | number | null): void => {

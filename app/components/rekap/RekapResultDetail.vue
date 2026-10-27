@@ -3,8 +3,8 @@ import {
   User, BookOpen, CheckCircle2, XCircle, ClipboardList, 
   RefreshCw, Download 
 } from 'lucide-vue-next'
-import type { ScanData, QuizHistoryItem } from '../../../types/rekap'
-import { formatExamTitle } from '../../../utils/rekapExport'
+import type { ScanData, QuizHistoryItem } from '~/types/rekap'
+import { formatExamTitle } from '~/utils/rekapExport'
 
 interface Props {
   results: ScanData

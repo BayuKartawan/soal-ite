@@ -11,16 +11,17 @@ import AppButton from '../../components/AppButton.vue'
 import ApiKeyModal from '../../components/ApiKeyModal.vue'
 import ConfirmModal from '../../components/ConfirmModal.vue'
 
-import RekapKeyPreview from './rekap/RekapKeyPreview.vue'
-import RekapPhotoUploader from './rekap/RekapPhotoUploader.vue'
-import RekapResultDetail from './rekap/RekapResultDetail.vue'
-import RekapHistoryList from './rekap/RekapHistoryList.vue'
+import RekapKeyPreview from '~/components/rekap/RekapKeyPreview.vue'
+import RekapPhotoUploader from '~/components/rekap/RekapPhotoUploader.vue'
+import RekapResultDetail from '~/components/rekap/RekapResultDetail.vue'
+import RekapHistoryList from '~/components/rekap/RekapHistoryList.vue'
 
 import { useCommonData, currentApiKey, loadApiKey } from '../../composables/useCommonData'
 import { useRekapAI } from '../../composables/useRekapAI'
 import { useRekapHistory, cleanKeyLetter } from '../../composables/useRekapHistory'
 import { useNotification } from '../../composables/useNotification'
 import { compressImage } from '../../utils/imageCompressor'
+import { d1Client } from '~/api/d1Client'
 import { 
   downloadDetailExcel, 
   downloadAllHistoryExcel, 
@@ -63,9 +64,29 @@ const imagePreviews = ref<string[]>([])
 const selectedFiles = ref<File[]>([])
 const activePreviewIndex = ref<number>(0)
 
-const loadData = (): void => {
-  quizHistory.value = JSON.parse(localStorage.getItem('quiz_history') || '[]')
-  loadScanHistory()
+const loadData = async (): Promise<void> => {
+  try {
+    const quizzes = await d1Client.getQuizzes()
+    if (Array.isArray(quizzes) && quizzes.length > 0) {
+      quizHistory.value = quizzes.map((q: any) => ({
+        ...q,
+        examName: q.exam_name || q.examName,
+        examNameCustom: q.exam_name_custom || q.examNameCustom,
+        examDate: q.exam_date || q.examDate,
+        date: q.created_at || q.date || new Date().toISOString(),
+        count: q.total_count ?? q.count ?? (q.results ? q.results.length : 0),
+        results: q.results || []
+      }))
+    } else if (typeof localStorage !== 'undefined') {
+      quizHistory.value = JSON.parse(localStorage.getItem('quiz_history') || '[]')
+    }
+  } catch {
+    if (typeof localStorage !== 'undefined') {
+      quizHistory.value = JSON.parse(localStorage.getItem('quiz_history') || '[]')
+    }
+  }
+
+  await loadScanHistory()
 
   const targetId = (route.query.quizId || route.query.id)?.toString()
   if (targetId) {

@@ -150,7 +150,7 @@ const syncDownloadConfigToConfig = (): void => {
 onMounted(async () => {
   const historyId = route.query.id as string | undefined
   if (historyId) {
-    const loaded = loadQuizFromHistory(historyId)
+    const loaded = await loadQuizFromHistory(historyId)
     if (!loaded) {
       await initNewQuiz()
     } else {
@@ -178,7 +178,7 @@ onUnmounted(() => {
 
 watch(() => route.query.id, async (newId) => {
   if (newId) {
-    const loaded = loadQuizFromHistory(newId as string)
+    const loaded = await loadQuizFromHistory(newId as string)
     if (!loaded) {
       await initNewQuiz()
     } else {

@@ -192,10 +192,10 @@ const onSaveData = (): void => {
   executeSaveData(showToast)
 }
 
-onMounted(() => {
+onMounted(async () => {
   const queryId = route.query.id as string | undefined
   if (queryId) {
-    const loaded = loadHistoryToEditor(queryId)
+    const loaded = await loadHistoryToEditor(queryId)
     if (!loaded) {
       resetToNew()
     }
@@ -212,9 +212,9 @@ onUnmounted(() => {
   window.removeEventListener('scroll', handleScroll, true)
 })
 
-watch(() => route.query.id, (newId) => {
+watch(() => route.query.id, async (newId) => {
   if (newId) {
-    const loaded = loadHistoryToEditor(newId as string)
+    const loaded = await loadHistoryToEditor(newId as string)
     if (!loaded) {
       resetToNew()
     }

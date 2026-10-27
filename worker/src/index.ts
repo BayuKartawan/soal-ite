@@ -18,7 +18,7 @@ app.use('*', logger())
 app.use('*', cors({
   origin: (origin, c) => {
     const allowedOrigin = c.env.CORS_ORIGIN || '*'
-    if (allowedOrigin === '*') return '*'
+    if (allowedOrigin === '*' || !origin) return '*'
     // Support multiple origins dipisah koma
     const origins = allowedOrigin.split(',').map((o: string) => o.trim())
     return origins.includes(origin) ? origin : origins[0]

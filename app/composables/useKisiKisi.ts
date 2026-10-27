@@ -4,6 +4,7 @@ import { GoogleGenAI } from '@google/genai'
 import { useCommonData, currentApiKey, loadApiKey } from './useCommonData'
 import { useNotification } from './useNotification'
 import type { KisiResultItem, QuizHistoryItem } from '../types/kisiKisi'
+import { d1Client } from '../api/d1Client'
 
 export function useKisiKisi() {
   const route = useRoute()
@@ -144,6 +145,11 @@ export function useKisiKisi() {
 
       const updatedHistory = [newEntry, ...history.filter(h => h.quizId?.toString() !== selectedQuiz.value!.id.toString())].slice(0, 15)
       localStorage.setItem('kisi_history', JSON.stringify(updatedHistory))
+
+      // Simpan langsung ke Cloudflare D1
+      d1Client.saveKisiKisi(newEntry).catch((err) => {
+        console.warn('Gagal menyimpan kisi-kisi ke Cloudflare D1:', err)
+      })
     } catch (e) {
       console.error('Failed to save history:', e)
     }
@@ -260,36 +266,47 @@ Format output WAJIB HANYA berupa JSON Array objek:
     }
   }
 
-  onMounted(() => {
-    const history: QuizHistoryItem[] = JSON.parse(localStorage.getItem('quiz_history') || '[]')
-    quizHistory.value = history
-
-    // Backfill kisiKisi ke quizHistory jika pernah dibuat di kisi_history
+  onMounted(async () => {
     try {
-      const kisiHist: any[] = JSON.parse(localStorage.getItem('kisi_history') || '[]')
-      let backfilled = false
-      quizHistory.value.forEach(quiz => {
-        if (!quiz.kisiKisi) {
+      const [quizzes, kisiHist] = await Promise.all([
+        d1Client.getQuizzes(),
+        d1Client.getKisiKisi()
+      ])
+
+      const parsedQuizzes: QuizHistoryItem[] = (quizzes || []).map((q: any) => ({
+        ...q,
+        examName: q.exam_name || q.examName,
+        examNameCustom: q.exam_name_custom || q.examNameCustom,
+        examDate: q.exam_date || q.examDate,
+        date: q.created_at || q.date || new Date().toISOString(),
+        count: q.total_count ?? q.count ?? (q.results ? q.results.length : 0),
+        results: q.results || []
+      }))
+
+      quizHistory.value = parsedQuizzes
+
+      // Hubungkan kisi-kisi dengan quiz
+      if (Array.isArray(kisiHist)) {
+        quizHistory.value.forEach(quiz => {
           const match = kisiHist.find(k =>
+            (k.quiz_id && k.quiz_id.toString() === quiz.id.toString()) ||
             (k.quizId && k.quizId.toString() === quiz.id.toString()) ||
-            (k.id && k.id.toString() === quiz.id.toString()) ||
-            (k.subject === quiz.subject && k.grade === quiz.grade && (k.examName === quiz.examName || !k.examName || quiz.examName === 'Input Manual'))
+            (k.id && k.id.toString() === quiz.id.toString())
           )
           if (match && Array.isArray(match.results) && match.results.length > 0) {
             quiz.kisiKisi = {
               results: match.results,
-              date: match.date || new Date().toISOString(),
-              totalSoal: match.count || match.results.length
+              date: match.created_at || match.date || new Date().toISOString(),
+              totalSoal: match.total_soal ?? match.count ?? match.results.length
             }
-            backfilled = true
           }
-        }
-      })
-      if (backfilled) {
-        localStorage.setItem('quiz_history', JSON.stringify(quizHistory.value))
+        })
       }
-    } catch (e) {
-      console.error('Error during onMounted kisi backfill:', e)
+    } catch (err) {
+      console.warn('Gagal membaca dari D1 di useKisiKisi:', err)
+      if (typeof localStorage !== 'undefined') {
+        quizHistory.value = JSON.parse(localStorage.getItem('quiz_history') || '[]')
+      }
     }
 
     // Cek parameter query URL (quizId, id, soalId)
@@ -299,11 +316,12 @@ Format output WAJIB HANYA berupa JSON Array objek:
       if (qIdx !== -1) {
         handleSelectQuiz(qIdx)
       } else {
-        const kisiHistory: any[] = JSON.parse(localStorage.getItem('kisi_history') || '[]')
-        const item = kisiHistory.find(h => h.id.toString() === targetId.toString() || (h.quizId && h.quizId.toString() === targetId.toString()))
-        if (item) {
-          results.value = item.results
-        }
+        try {
+          const kisi = await d1Client.getKisiKisi(targetId)
+          if (kisi && kisi.length > 0) {
+            results.value = kisi[0].results
+          }
+        } catch {}
       }
     } else if (quizHistory.value.length > 0) {
       handleSelectQuiz(0)

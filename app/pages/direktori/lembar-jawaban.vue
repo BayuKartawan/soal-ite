@@ -11,6 +11,7 @@ import type {
   MadrasahInfo, 
   QuizHistoryItem 
 } from '../../components/lembar-jawaban/types'
+import { d1Client } from '~/api/d1Client'
 
 const route = useRoute()
 
@@ -134,7 +135,7 @@ const resetManualConfig = (): void => {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
   if (typeof window !== 'undefined') {
     windowWidth.value = window.innerWidth
     if (previewContainerRef.value) {
@@ -153,9 +154,28 @@ onMounted(() => {
     window.addEventListener('resize', handleResize)
   }
 
-  quizHistory.value = JSON.parse(localStorage.getItem('quiz_history') || '[]')
-  
-  const savedKop = localStorage.getItem('custom_kop_config')
+  try {
+    const quizzes = await d1Client.getQuizzes()
+    if (Array.isArray(quizzes) && quizzes.length > 0) {
+      quizHistory.value = quizzes.map((q: any) => ({
+        ...q,
+        examName: q.exam_name || q.examName,
+        examNameCustom: q.exam_name_custom || q.examNameCustom,
+        examDate: q.exam_date || q.examDate,
+        date: q.created_at || q.date || new Date().toISOString(),
+        count: q.total_count ?? q.count ?? (q.results ? q.results.length : 0),
+        results: q.results || []
+      }))
+    } else if (typeof localStorage !== 'undefined') {
+      quizHistory.value = JSON.parse(localStorage.getItem('quiz_history') || '[]')
+    }
+  } catch {
+    if (typeof localStorage !== 'undefined') {
+      quizHistory.value = JSON.parse(localStorage.getItem('quiz_history') || '[]')
+    }
+  }
+
+  const savedKop = typeof localStorage !== 'undefined' ? localStorage.getItem('custom_kop_config') : null
   if (savedKop) customKop.value = JSON.parse(savedKop)
 
   const queryId = (route.query.id || route.query.quizId) as string | undefined

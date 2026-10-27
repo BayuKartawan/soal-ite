@@ -41,7 +41,7 @@ database_id = "ddc0e8da-bc77-4cf7-9197-dd706c383c86"
 migrations_dir = "src/db"
 
 [env.dev.vars]
-CORS_ORIGIN = "http://localhost:5173"
+CORS_ORIGIN = "http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173"
 
 # ─── Staging ───
 [env.staging]
@@ -75,5 +75,5 @@ database_id = "ddc0e8da-bc77-4cf7-9197-dd706c383c86"
 migrations_dir = "src/db"
 
 [env.production.vars]
-CORS_ORIGIN = "https://sopoqtes.pages.dev"
+CORS_ORIGIN = "https://sopoqtes.pages.dev,http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173"
 # API_SECRET dikonfigurasi via: npx wrangler secret put API_SECRET --env production

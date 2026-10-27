@@ -123,9 +123,40 @@ export function useSoalAiGenerator(
     notify('Soal berhasil dibuat dengan AI!', 'success')
   }
 
-  const loadQuizFromHistory = (historyId: string | number): boolean => {
-    const history: any[] = JSON.parse(localStorage.getItem('quiz_history') || '[]')
-    const item = history.find(h => h.id.toString() === historyId.toString())
+  const loadQuizFromHistory = async (historyId: string | number): Promise<boolean> => {
+    let item: any = null
+
+    // Ambil langsung dari Cloudflare D1
+    try {
+      const d1Quiz = await d1Client.getQuizById(historyId)
+      if (d1Quiz) {
+        item = {
+          ...d1Quiz,
+          examName: d1Quiz.exam_name || d1Quiz.examName,
+          examNameCustom: d1Quiz.exam_name_custom || d1Quiz.examNameCustom,
+          examDate: d1Quiz.exam_date || d1Quiz.examDate,
+          examStartTime: d1Quiz.exam_start_time || d1Quiz.examStartTime,
+          examEndTime: d1Quiz.exam_end_time || d1Quiz.examEndTime,
+          results: d1Quiz.results,
+          topics: d1Quiz.topics,
+          gradePercentages: d1Quiz.grade_percentages || d1Quiz.gradePercentages,
+          pilganCount: d1Quiz.pilgan_count ?? d1Quiz.pilganCount,
+          pilganOptions: d1Quiz.pilgan_options ?? d1Quiz.pilganOptions,
+          isianCount: d1Quiz.isian_count ?? d1Quiz.isianCount,
+          uraianCount: d1Quiz.uraian_count ?? d1Quiz.uraianCount,
+          includeWacana: d1Quiz.include_wacana ?? d1Quiz.includeWacana,
+          includeGambar: d1Quiz.include_gambar ?? d1Quiz.includeGambar
+        }
+      }
+    } catch (e) {
+      console.warn('Gagal membaca quiz dari D1, mencoba localStorage:', e)
+    }
+
+    if (!item && typeof localStorage !== 'undefined') {
+      const history: any[] = JSON.parse(localStorage.getItem('quiz_history') || '[]')
+      item = history.find(h => h.id.toString() === historyId.toString())
+    }
+
     if (!item) return false
 
     currentHistoryId.value = item.id

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ClipboardList, FileSpreadsheet, Trash2 } from 'lucide-vue-next'
-import type { ScanData } from '../../../types/rekap'
+import type { ScanData } from '~/types/rekap'
 
 interface Props {
   historyList: ScanData[]

@@ -101,9 +101,32 @@ export function useSoalManualData() {
     })
   }
 
-  const loadHistoryToEditor = (id: string | number): boolean => {
-    const history: QuizHistoryItem[] = JSON.parse(localStorage.getItem('quiz_history') || '[]')
-    const historyItem = history.find(h => h.id.toString() === id.toString())
+  const loadHistoryToEditor = async (id: string | number): Promise<boolean> => {
+    let historyItem: any = null
+
+    // Ambil langsung dari Cloudflare D1
+    try {
+      const d1Quiz = await d1Client.getQuizById(id)
+      if (d1Quiz) {
+        historyItem = {
+          ...d1Quiz,
+          examName: d1Quiz.exam_name || d1Quiz.examName,
+          examNameCustom: d1Quiz.exam_name_custom || d1Quiz.examNameCustom,
+          examDate: d1Quiz.exam_date || d1Quiz.examDate,
+          examStartTime: d1Quiz.exam_start_time || d1Quiz.examStartTime,
+          examEndTime: d1Quiz.exam_end_time || d1Quiz.examEndTime,
+          results: d1Quiz.results
+        }
+      }
+    } catch (e) {
+      console.warn('Gagal membaca dari D1, mencoba localStorage:', e)
+    }
+
+    if (!historyItem && typeof localStorage !== 'undefined') {
+      const history: QuizHistoryItem[] = JSON.parse(localStorage.getItem('quiz_history') || '[]')
+      historyItem = history.find(h => h.id.toString() === id.toString())
+    }
+
     if (!historyItem) return false
 
     config.value = {
