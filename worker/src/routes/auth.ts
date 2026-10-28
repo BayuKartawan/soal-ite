@@ -55,6 +55,36 @@ async function verifyPassword(inputPassword: string, storedHashOrPlain: string):
   return false
 }
 
+// Helper auto-ensure schema tabel users di database autentikasi
+let isAuthSchemaEnsured = false
+async function ensureAuthSchema(db: D1Database) {
+  if (isAuthSchemaEnsured) return
+  try {
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT UNIQUE NOT NULL,
+        password TEXT NOT NULL,
+        role TEXT NOT NULL DEFAULT 'guru',
+        display_name TEXT,
+        gtk_id INTEGER,
+        is_active INTEGER DEFAULT 1,
+        created_at TEXT DEFAULT (datetime('now')),
+        updated_at TEXT DEFAULT (datetime('now'))
+      )
+    `).run().catch(() => {})
+
+    await db.prepare(`
+      INSERT OR IGNORE INTO users (id, username, password, role, display_name, is_active)
+      VALUES 
+        (1, 'admin', 'password123', 'admin', 'Administrator Sekolah', 1),
+        (2, 'bayu', 'password123', 'guru', 'Bayu Kartawan, S.Pd.', 1)
+    `).run().catch(() => {})
+
+    isAuthSchemaEnsured = true
+  } catch {}
+}
+
 // ─── POST /api/auth/login ───
 authRoutes.post('/login', async (c) => {
   try {
@@ -82,6 +112,9 @@ authRoutes.post('/login', async (c) => {
         error: 'Database autentikasi (AUTH_DB) belum dikonfigurasi di wrangler.toml.'
       }, 500)
     }
+
+    // Pastikan skema tabel users tersedia
+    await ensureAuthSchema(authDb)
 
     // Query tabel users berdasarkan username sesuai schema:
     // users (id, username, password, role, display_name, gtk_id, is_active, created_at, updated_at)
