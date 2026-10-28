@@ -1,10 +1,11 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { GoogleGenAI } from '@google/genai'
-import { useCommonData, currentApiKey, loadApiKey } from './useCommonData'
+import { useCommonData, loadApiKeys, loadApiKey } from './useCommonData'
 import { useNotification } from './useNotification'
-import type { KisiResultItem, QuizHistoryItem } from '../types/kisiKisi'
-import { d1Client } from '../api/d1Client'
+import type { KisiResultItem } from '../types/kisiKisi'
+import type { QuizHistoryItem } from '~/types/quiz'
+import { d1Client } from '~/services/d1Client'
 
 export function useKisiKisi() {
   const route = useRoute()
@@ -161,8 +162,8 @@ export function useKisiKisi() {
       return
     }
 
-    const apiKey = currentApiKey.value || await loadApiKey()
-    if (!apiKey) {
+    const keys = await loadApiKeys()
+    if (!keys || keys.length === 0) {
       showApiKeyModal.value = true
       return
     }
@@ -206,47 +207,54 @@ Format output WAJIB HANYA berupa JSON Array objek:
   { "no": 1, "materi": "...", "indikator": "...", "level": "L1", "bentuk": "PG", "no_soal": "1, 2", "jumlah": 2 }
 ]`
 
-      const genAI = new GoogleGenAI({ apiKey })
       let success = false
       let lastError: any = null
 
-      for (const modelInfo of geminiModels) {
+      // Rolling per API Key jika limit atau error
+      for (let kIdx = 0; kIdx < keys.length; kIdx++) {
         if (success) break
+        const currentKey = keys[kIdx]
+        const keyIndicator = keys.length > 1 ? ` (Key #${kIdx + 1})` : ''
+        const genAI = new GoogleGenAI({ apiKey: currentKey })
 
-        try {
-          console.log(`Mencoba model ${modelInfo.label} (${modelInfo.value})...`)
-          loadingMessage.value = `Menyusun kisi-kisi dengan ${modelInfo.label}...`
-          const response = await genAI.models.generateContent({
-            model: modelInfo.value,
-            contents: prompt,
-            config: {
-              responseMimeType: "application/json",
-              maxOutputTokens: 8192,
-              temperature: 0.3
+        for (const modelInfo of geminiModels) {
+          if (success) break
+
+          try {
+            console.log(`Mencoba model ${modelInfo.label} (${modelInfo.value})${keyIndicator}...`)
+            loadingMessage.value = `Menyusun kisi-kisi dengan ${modelInfo.label}${keyIndicator}...`
+            const response = await genAI.models.generateContent({
+              model: modelInfo.value,
+              contents: prompt,
+              config: {
+                responseMimeType: "application/json",
+                maxOutputTokens: 8192,
+                temperature: 0.3
+              }
+            })
+            const text = response.text || ''
+
+            const jsonMatch = text.match(/\[[\s\S]*\]/)
+            if (jsonMatch) {
+              const parsedResults: KisiResultItem[] = JSON.parse(jsonMatch[0])
+              results.value = parsedResults
+              saveToHistory(parsedResults)
+              notify('Kisi-kisi berhasil dibuat dengan AI!', 'success')
+              success = true
+              break
+            } else {
+              throw new Error(`Gagal memproses format response AI dari ${modelInfo.label}.`)
             }
-          })
-          const text = response.text || ''
+          } catch (error: any) {
+            console.warn(`Gagal menggunakan model ${modelInfo.label}${keyIndicator}:`, error)
+            lastError = error
 
-          const jsonMatch = text.match(/\[[\s\S]*\]/)
-          if (jsonMatch) {
-            const parsedResults: KisiResultItem[] = JSON.parse(jsonMatch[0])
-            results.value = parsedResults
-            saveToHistory(parsedResults)
-            notify('Kisi-kisi berhasil dibuat dengan AI!', 'success')
-            success = true
-            break
-          } else {
-            throw new Error(`Gagal memproses format response AI dari ${modelInfo.label}.`)
-          }
-        } catch (error: any) {
-          console.warn(`Gagal menggunakan model ${modelInfo.label}:`, error)
-          lastError = error
-
-          const errorMsg = error?.message || String(error)
-          const isRateLimit = errorMsg.includes('429') || errorMsg.includes('RESOURCE_EXHAUSTED') || errorMsg.includes('quota')
-          if (isRateLimit) {
-            // Beri jeda 2 detik sebelum mencoba fallback model jika terkena pembatasan frekuensi
-            await new Promise(resolve => setTimeout(resolve, 2000))
+            const errorMsg = error?.message || String(error)
+            const isRateLimit = errorMsg.includes('429') || errorMsg.includes('RESOURCE_EXHAUSTED') || errorMsg.includes('quota')
+            if (isRateLimit) {
+              // Beri jeda singkat sebelum mencoba fallback
+              await new Promise(resolve => setTimeout(resolve, 1500))
+            }
           }
         }
       }
@@ -254,9 +262,9 @@ Format output WAJIB HANYA berupa JSON Array objek:
       if (!success) {
         const errorMsg = lastError?.message || String(lastError)
         if (errorMsg.includes('429') || errorMsg.includes('RESOURCE_EXHAUSTED') || errorMsg.includes('quota')) {
-          throw new Error('Batas kuota Gemini per menit (Rate Limit 429) tercapai. Silakan tunggu sekitar 10–15 detik lalu klik tombol "Buat Kisi-kisi" lagi.')
+          throw new Error('Batas kuota Gemini (Rate Limit 429) tercapai di semua API Key. Tambahkan API Key cadangan di Pengaturan atau tunggu sebentar.')
         }
-        throw lastError || new Error('Semua model Gemini gagal memproses permintaan, mungkin karena limit kuota. Silakan coba lagi nanti.')
+        throw lastError || new Error('Semua model Gemini dan API Key gagal memproses permintaan. Silakan coba lagi nanti.')
       }
     } catch (error: any) {
       console.error(error)

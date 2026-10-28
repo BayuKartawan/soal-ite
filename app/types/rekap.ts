@@ -1,28 +1,4 @@
-export interface QuestionItem {
-  no?: number
-  tipe?: string
-  pertanyaan?: string
-  pilihan?: string[]
-  opsi?: string[]
-  kunci?: string
-  jawaban?: string
-  kunci_jawaban?: string
-  [key: string]: any
-}
 
-export interface QuizHistoryItem {
-  id: string | number
-  subject?: string
-  grade?: string
-  curriculum?: string
-  examName?: string
-  examNameCustom?: string
-  results?: QuestionItem[]
-  count?: number
-  date?: string
-  model?: string
-  [key: string]: any
-}
 
 export interface StudentInfo {
   nama: string

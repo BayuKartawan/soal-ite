@@ -4,8 +4,11 @@ export interface Env {
   // Cloudflare R2 Bucket binding (untuk file gambar & binary)
   SOPOQTES_BUCKET: R2Bucket
 
-  // Cloudflare D1 Database binding (untuk data teks, JSON, relasional)
+  // Cloudflare D1 Database binding (untuk data teks, JSON, relasional SOPOQTES)
   DB: D1Database
+
+  // Cloudflare D1 Database binding kedua (untuk data user/akun lain)
+  AUTH_DB?: D1Database
 
   // Environment variables
   CORS_ORIGIN: string
@@ -14,8 +17,28 @@ export interface Env {
 
 // ─── D1 Entity Models ───
 
+export interface AuthUserPayload {
+  id: number
+  username: string
+  role: string
+  name?: string
+}
+
+export interface UserRecord {
+  id: number
+  username: string
+  password?: string
+  role: string
+  display_name?: string
+  gtk_id?: number | null
+  is_active?: number
+  created_at?: string
+  updated_at?: string
+}
+
 export interface QuizRecord {
   id: string
+  user_id?: number
   subject: string
   grade: string
   curriculum?: string
@@ -37,10 +60,13 @@ export interface QuizRecord {
   results?: string // JSON string (array butir soal)
   created_at?: string
   updated_at?: string
+  creator_name?: string
+  creator_username?: string
 }
 
 export interface KisiKisiRecord {
   id: string
+  user_id?: number
   quiz_id: string
   subject?: string
   grade?: string
@@ -50,10 +76,13 @@ export interface KisiKisiRecord {
   results: string // JSON string
   total_soal?: number
   created_at?: string
+  creator_name?: string
+  creator_username?: string
 }
 
 export interface ScanRecord {
   id: string
+  user_id?: number
   quiz_id?: string
   quiz_title?: string
   student_name?: string
@@ -65,6 +94,8 @@ export interface ScanRecord {
   salah?: number
   nilai_persentase?: number
   created_at?: string
+  creator_name?: string
+  creator_username?: string
 }
 
 export interface SettingRecord {
@@ -73,8 +104,16 @@ export interface SettingRecord {
   updated_at?: string
 }
 
+export interface UserSettingRecord {
+  user_id: number
+  key: string
+  value: string
+  updated_at?: string
+}
+
 export interface ImageRecord {
   id: string
+  user_id?: number
   quiz_id?: string
   scan_id?: string
   r2_key: string

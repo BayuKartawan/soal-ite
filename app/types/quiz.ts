@@ -1,0 +1,47 @@
+/**
+ * Shared Quiz Types
+ */
+
+export interface QuestionItem {
+  id?: number | string
+  no?: number
+  tipe?: 'pilgan' | 'isian' | 'uraian' | string
+  pertanyaan?: string
+  pilihan?: string[]
+  opsi?: string[]
+  kunci?: string
+  jawaban?: string
+  kunci_jawaban?: string
+  jawaban_singkat?: string
+  jawaban_referensi?: string
+  jawaban_lengkap?: string
+  penjelasan?: string
+  gambar?: string | null
+  gambarName?: string
+  gambarWidth?: number
+  gambarHeight?: number
+  originalIndex?: number
+  [key: string]: any
+}
+
+export interface QuizHistoryItem {
+  id: string | number
+  subject?: string
+  grade?: string
+  curriculum?: string
+  examName?: string
+  examNameCustom?: string
+  examDate?: string
+  examStartTime?: string
+  examEndTime?: string
+  model?: string
+  date?: string
+  count?: number
+  results?: any[]
+  kisiKisi?: {
+    results: any[]
+    date: string
+    totalSoal?: number
+  }
+  [key: string]: any
+}

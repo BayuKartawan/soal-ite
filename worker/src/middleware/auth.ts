@@ -1,28 +1,107 @@
 import type { Context, Next } from 'hono'
-import type { Env } from '../types'
+import { Jwt } from 'hono/utils/jwt'
+import type { Env, AuthUserPayload } from '../types'
+
+const DEFAULT_JWT_SECRET = 'sopoqtes-jwt-secret-key-2025'
 
 /**
- * Middleware: API Key Authentication (optional)
- * 
- * Jika environment variable API_SECRET di-set, maka semua request
- * harus menyertakan header `X-Api-Key` yang cocok.
- * 
- * Jika API_SECRET tidak di-set, middleware ini dilewati (no-op).
+ * Buat JWT session token bertanda tangan untuk user yang berhasil login.
+ * Token berlaku selama 1 hari (24 jam = 86400 detik).
+ */
+export async function createAuthToken(user: AuthUserPayload, secret?: string): Promise<string> {
+  const jwtSecret = secret || DEFAULT_JWT_SECRET
+  const payload = {
+    id: user.id,
+    username: user.username,
+    role: user.role || 'guru',
+    name: user.name || user.username,
+    exp: Math.floor(Date.now() / 1000) + (60 * 60 * 24) // Kadaluarsa login 1 hari
+  }
+  return await Jwt.sign(payload, jwtSecret)
+}
+
+/**
+ * Ekstrak & verifikasi data user dari header request:
+ * 1. Header `Authorization: Bearer <jwt>`
+ * 2. Fallback header `X-User-Id`, `X-User-Role` (hanya jika tanpa token Authorization dan mode dev/demo)
+ */
+export async function getCurrentUser(c: Context<{ Bindings: Env }>): Promise<AuthUserPayload | null> {
+  const jwtSecret = c.env.API_SECRET || DEFAULT_JWT_SECRET
+
+  // 1. Cek Authorization Header (Bearer JWT)
+  const authHeader = c.req.header('authorization') || c.req.header('Authorization')
+  if (authHeader && authHeader.toLowerCase().startsWith('bearer ')) {
+    const token = authHeader.substring(7).trim()
+    if (token && token !== 'null' && token !== 'undefined') {
+      try {
+        const decoded = await Jwt.verify(token, jwtSecret, 'HS256') as any
+        if (decoded && decoded.id) {
+          return {
+            id: Number(decoded.id),
+            username: String(decoded.username || ''),
+            role: String(decoded.role || 'guru'),
+            name: decoded.name ? String(decoded.name) : undefined
+          }
+        }
+      } catch (err: any) {
+        // Token JWT tidak valid atau sudah kadaluarsa (1 hari).
+        // Jangan izinkan fallback ke header X-User-Id jika token gagal diverifikasi.
+        console.warn('JWT verify failed (token kadaluarsa / invalid):', err?.message)
+        return null
+      }
+    }
+  }
+
+  // 2. Fallback untuk header X-User-Id (hanya berlaku jika tanpa token dan API_SECRET belum diset / mode dev terbuka)
+  const xUserId = c.req.header('x-user-id')
+  if (xUserId && !c.env.API_SECRET) {
+    const idNum = parseInt(xUserId, 10)
+    if (!isNaN(idNum)) {
+      return {
+        id: idNum,
+        username: c.req.header('x-user-username') || 'user',
+        role: c.req.header('x-user-role') || 'guru',
+        name: c.req.header('x-user-name')
+      }
+    }
+  }
+
+  return null
+}
+
+/**
+ * Middleware: API Key Authentication (wajib cocok dengan API_SECRET di env / wrangler.toml)
+ * Melindungi semua akses endpoint Worker (Auth & CRUD Database)
  */
 export async function authMiddleware(c: Context<{ Bindings: Env }>, next: Next) {
   const apiSecret = c.env.API_SECRET
 
-  // Jika tidak ada API_SECRET, skip autentikasi
+  // Jika tidak ada API_SECRET, skip autentikasi API secret
   if (!apiSecret) {
     return next()
   }
 
-  const providedKey = c.req.header('x-api-key')
+  const providedKey = c.req.header('x-api-key') || c.req.header('X-Api-Key')
 
   if (!providedKey || providedKey !== apiSecret) {
     return c.json({
       success: false,
-      error: 'Unauthorized — API key tidak valid atau tidak diberikan'
+      error: 'Unauthorized — Token API key tidak valid atau tidak cocok dengan konfigurasi server worker'
+    }, 401)
+  }
+
+  return next()
+}
+
+/**
+ * Middleware: Mewajibkan user terautentikasi (guru atau admin).
+ */
+export async function requireAuth(c: Context<{ Bindings: Env }>, next: Next) {
+  const user = await getCurrentUser(c)
+  if (!user) {
+    return c.json({
+      success: false,
+      error: 'Unauthorized — Anda harus masuk (login) untuk mengakses fitur ini.'
     }, 401)
   }
 
@@ -31,9 +110,6 @@ export async function authMiddleware(c: Context<{ Bindings: Env }>, next: Next) 
 
 /**
  * Middleware: Rate limiting sederhana (per-request log)
- * 
- * Cloudflare Workers memiliki built-in rate limiting via `wrangler.toml`.
- * Middleware ini hanya untuk logging / monitoring basic.
  */
 export async function requestLogger(c: Context<{ Bindings: Env }>, next: Next) {
   const start = Date.now()

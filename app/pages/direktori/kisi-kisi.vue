@@ -1,4 +1,14 @@
 <script setup lang="ts">
+definePageMeta({
+  name: 'Kisi-kisi (AI)',
+  alias: ['/kisi-kisi'],
+  hideMobileNav: true,
+  breadcrumbs: [
+    { label: 'Direktori', to: '/direktori' },
+    { label: 'Kisi-kisi (AI)' }
+  ]
+})
+
 import {
   Sparkles,
   Download,

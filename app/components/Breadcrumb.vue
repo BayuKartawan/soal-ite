@@ -42,7 +42,7 @@ const getDefaultIcon = (item: BreadcrumbItem, index: number) => {
   >
     <template v-for="(item, index) in breadcrumbs" :key="index">
       <!-- Clickable ancestor link -->
-      <router-link
+      <NuxtLink
         v-if="item.to && index < breadcrumbs.length - 1"
         :to="item.to"
         class="inline-flex items-center gap-1 sm:gap-1.5 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg sm:rounded-xl font-medium text-slate-600 dark:text-gray-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50/70 dark:hover:bg-indigo-500/10 transition-all shrink-0 group border border-transparent hover:border-indigo-100 dark:hover:border-indigo-500/20"
@@ -54,7 +54,7 @@ const getDefaultIcon = (item: BreadcrumbItem, index: number) => {
           class="text-slate-400 dark:text-gray-500 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors"
         />
         <span>{{ item.label }}</span>
-      </router-link>
+      </NuxtLink>
 
       <!-- Active current leaf -->
       <div

@@ -1,7 +1,11 @@
 import { Hono } from 'hono'
 import type { Env, ApiResponse, R2FileMetadata, R2ListResponse, R2UploadResponse, R2DeleteResponse } from '../types'
+import { authMiddleware } from '../middleware/auth'
 
 export const r2Routes = new Hono<{ Bindings: Env }>()
+
+// Proteksi akses R2 dengan API key
+r2Routes.use('*', authMiddleware)
 
 // ─── Helper: Convert R2Object to metadata ───
 

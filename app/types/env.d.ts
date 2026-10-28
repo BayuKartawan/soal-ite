@@ -1,9 +1,9 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  readonly VITE_APPS_SCRIPT_URL: string
   readonly VITE_WORKER_URL: string
   readonly VITE_WORKER_API_KEY?: string
+  readonly API_SECRET?: string
 }
 
 interface ImportMeta {

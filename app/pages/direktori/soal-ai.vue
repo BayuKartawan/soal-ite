@@ -1,4 +1,15 @@
 <script setup lang="ts">
+definePageMeta({
+  name: 'Soal AI',
+  alias: ['/soal-ai', '/direktori/buat-soal', '/buat-soal'],
+  requiresApiKey: true,
+  hideMobileNav: true,
+  breadcrumbs: [
+    { label: 'Direktori', to: '/direktori' },
+    { label: 'Soal AI' }
+  ]
+})
+
 import { ref, onMounted, onUnmounted, computed, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -26,7 +37,7 @@ import { useSoalAiGenerator } from '../../composables/useSoalAiGenerator'
 import { useSoalAiDocx } from '../../composables/useSoalAiDocx'
 import { useNotification } from '../../composables/useNotification'
 import { currentApiKey, loadApiKey } from '../../composables/useCommonData'
-import type { QuestionItem } from '../../types/soalAi'
+import type { QuestionItem } from '~/types/quiz'
 
 const route = useRoute()
 const router = useRouter()

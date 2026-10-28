@@ -3,7 +3,8 @@ import Docxtemplater from 'docxtemplater'
 import { saveAs } from 'file-saver'
 import { useCommonData } from './useCommonData'
 import { useNotification } from './useNotification'
-import type { KisiResultItem, QuizHistoryItem } from '../types/kisiKisi'
+import type { KisiResultItem } from '../types/kisiKisi'
+import type { QuizHistoryItem } from '~/types/quiz'
 
 export function useKisiKisiDocx() {
   const { getAcademicYear } = useCommonData()

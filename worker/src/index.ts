@@ -6,6 +6,7 @@ import { r2Routes } from './routes/r2'
 import { d1Routes } from './routes/d1'
 import { imageRoutes } from './routes/images'
 import { healthRoutes } from './routes/health'
+import { authRoutes } from './routes/auth'
 
 const app = new Hono<{ Bindings: Env }>()
 
@@ -24,7 +25,18 @@ app.use('*', cors({
     return origins.includes(origin) ? origin : origins[0]
   },
   allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowHeaders: ['Content-Type', 'Authorization', 'X-Api-Key'],
+  allowHeaders: [
+    'Content-Type',
+    'Authorization',
+    'X-Api-Key',
+    'X-User-Id',
+    'X-User-Role',
+    'X-User-Username',
+    'X-Filename',
+    'X-Quiz-Id',
+    'X-Scan-Id',
+    'X-Category'
+  ],
   exposeHeaders: ['Content-Length', 'Content-Type', 'ETag'],
   maxAge: 86400,
 }))
@@ -42,6 +54,9 @@ app.route('/api/r2', r2Routes)
 
 // Kombinasi D1 + R2: Upload Gambar ke R2 + Simpan Metadata ke D1
 app.route('/api/images', imageRoutes)
+
+// Autentikasi User (D1 Akun User kedua)
+app.route('/api/auth', authRoutes)
 
 // ─── Fallback 404 ───
 

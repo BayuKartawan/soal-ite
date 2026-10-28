@@ -91,7 +91,7 @@ const computedIconSize = computed<number>(() => {
 </script>
 
 <template>
-  <router-link v-if="to && !disabled" :to="to" :title="computedTitle" class="btn" :class="[
+  <NuxtLink v-if="to && !disabled" :to="to" :title="computedTitle" class="btn" :class="[
     variantClass,
     sizeClass,
     { 'w-full': block, 'pointer-events-none opacity-50': loading }
@@ -109,7 +109,7 @@ const computedIconSize = computed<number>(() => {
     <slot name="icon-right">
       <component :is="iconRight" v-if="iconRight" :size="computedIconSize" :class="['shrink-0', iconRightClass]" />
     </slot>
-  </router-link>
+  </NuxtLink>
 
   <button v-else :type="type" :disabled="disabled || loading" :title="computedTitle" class="btn" :class="[
     variantClass,

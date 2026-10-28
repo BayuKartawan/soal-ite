@@ -15,18 +15,5 @@ export interface KisiResultItem {
   [key: string]: any
 }
 
-export interface QuizHistoryItem {
-  id: string | number
-  subject: string
-  grade: string
-  curriculum: string
-  examName?: string
-  examNameCustom?: string
-  results: any[]
-  kisiKisi?: {
-    results: KisiResultItem[]
-    date: string
-    totalSoal?: number
-  }
-  [key: string]: any
-}
+
+

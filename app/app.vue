@@ -6,7 +6,7 @@ import MobileNavbar from './components/MobileNavbar.vue'
 import AppNotification from './components/AppNotification.vue'
 import PageSkeleton from './components/PageSkeleton.vue'
 import { usePageLoading } from './composables/usePageLoading'
-import { useAuth } from './auth'
+import { useAuth } from '~/composables/useAuth'
 import { loadApiKey, loadGeminiModels } from './composables/useCommonData'
 
 onMounted(() => {
@@ -43,6 +43,9 @@ watch(() => route.path, () => {
 <template>
   <div
     class="flex h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-50 relative overflow-hidden transition-colors duration-300 print:h-auto print:overflow-visible print:block">
+    <!-- Top Progress Indicator on route change -->
+    <NuxtLoadingIndicator color="#4f46e5" :height="3" :duration="2000" :throttle="0" />
+
     <!-- Sidebar -->
     <Sidebar v-if="isAuthenticated" :is-open="isSidebarOpen" :is-collapsed="isSidebarCollapsed"
       @close="isSidebarOpen = false" @toggle-collapse="toggleCollapse" />

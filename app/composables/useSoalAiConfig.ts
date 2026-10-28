@@ -19,7 +19,7 @@ export function useSoalAiConfig() {
     pilganOptions: 4,
     isianCount: null,
     uraianCount: null,
-    model: geminiModels[0]?.value || 'gemini-3-flash-preview',
+    model: geminiModels[0]?.value || 'gemini-2.5-flash',
     includeWacana: false,
     includeGambar: false,
     gradePercentages: { '4': 20, '5': 30, '6': 50 }
@@ -122,7 +122,7 @@ export function useSoalAiConfig() {
       pilganOptions: 4,
       isianCount: null,
       uraianCount: null,
-      model: geminiModels[0]?.value || 'gemini-3-flash-preview',
+      model: geminiModels[0]?.value || 'gemini-2.5-flash',
       includeWacana: false,
       includeGambar: false,
       gradePercentages: { '4': 20, '5': 30, '6': 50 }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Trash2, ImagePlus, X } from 'lucide-vue-next'
 import { vAutoresize } from '../../composables/useTypography'
-import type { QuestionItem } from '../../types/soalManual'
+import type { QuestionItem } from '~/types/quiz'
 
 const props = defineProps<{
   question: QuestionItem

@@ -12,19 +12,24 @@ account_id = "c6fa862285f1ae0afa2b419f3b650119"
 binding = "SOPOQTES_BUCKET"
 bucket_name = "sopoqtes"
 
-# ─── D1 Database Binding (Data Teks, JSON, Relasional) ───
-# Buat DB via: npx wrangler d1 create sopoqtes
-# Jalankan schema: npx wrangler d1 execute sopoqtes --local --file=src/db/schema.sql
+# ─── D1 Database Binding 1 (Data Teks, JSON, Relasional SOPOQTES) ───
 [[d1_databases]]
 binding = "DB"
 database_name = "sopoqtes"
 database_id = "ddc0e8da-bc77-4cf7-9197-dd706c383c86"
 migrations_dir = "src/db"
 
+# ─── D1 Database Binding 2 (Database Akun User Lain di Akun Cloudflare yang Sama) ───
+# Untuk mengaktifkan, uncomment baris di bawah dan isi database_name & database_id dari dashboard Cloudflare Anda:
+[[d1_databases]]
+binding = "AUTH_DB"
+database_name = "sopokdate-db"
+database_id = "69393a59-4a24-4035-aff3-3cea05d5f9f9"
+
 # ─── Environment Variables ───
 [vars]
 CORS_ORIGIN = "*"
-# API_SECRET = "" # Uncomment dan isi jika ingin proteksi API key
+API_SECRET = "sopoqtes_sec_5642161ed6ad676e53e5aa74532c6c4a4c01d417d6c94ab0caee42f20eae21e7"
 
 # ─── Development (lokal) ───
 [env.dev]
@@ -40,8 +45,14 @@ database_name = "sopoqtes"
 database_id = "ddc0e8da-bc77-4cf7-9197-dd706c383c86"
 migrations_dir = "src/db"
 
+[[env.dev.d1_databases]]
+binding = "AUTH_DB"
+database_name = "sopokdate-db"
+database_id = "69393a59-4a24-4035-aff3-3cea05d5f9f9"
+
 [env.dev.vars]
 CORS_ORIGIN = "http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173"
+API_SECRET = "sopoqtes_sec_5642161ed6ad676e53e5aa74532c6c4a4c01d417d6c94ab0caee42f20eae21e7"
 
 # ─── Staging ───
 [env.staging]
@@ -57,8 +68,14 @@ database_name = "sopoqtes"
 database_id = "ddc0e8da-bc77-4cf7-9197-dd706c383c86"
 migrations_dir = "src/db"
 
+[[env.staging.d1_databases]]
+binding = "AUTH_DB"
+database_name = "sopokdate-db"
+database_id = "69393a59-4a24-4035-aff3-3cea05d5f9f9"
+
 [env.staging.vars]
 CORS_ORIGIN = "https://staging.sopoqtes.pages.dev"
+API_SECRET = "sopoqtes_sec_5642161ed6ad676e53e5aa74532c6c4a4c01d417d6c94ab0caee42f20eae21e7"
 
 # ─── Production ───
 [env.production]
@@ -74,6 +91,13 @@ database_name = "sopoqtes"
 database_id = "ddc0e8da-bc77-4cf7-9197-dd706c383c86"
 migrations_dir = "src/db"
 
+[[env.production.d1_databases]]
+binding = "AUTH_DB"
+database_name = "sopokdate-db"
+database_id = "69393a59-4a24-4035-aff3-3cea05d5f9f9"
+
 [env.production.vars]
 CORS_ORIGIN = "https://sopoqtes.pages.dev,http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173"
-# API_SECRET dikonfigurasi via: npx wrangler secret put API_SECRET --env production
+API_SECRET = "sopoqtes_sec_5642161ed6ad676e53e5aa74532c6c4a4c01d417d6c94ab0caee42f20eae21e7"
+# Catatan Production: Bisa juga di-override via wrangler secret:
+# npx wrangler secret put API_SECRET --env production

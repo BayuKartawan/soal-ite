@@ -35,6 +35,7 @@ const isActive = (path: string): boolean => {
            route.path === '/print-soal' ||
            route.path === '/rekap-jawaban'
   }
+  if (path === '/pengaturan') return route.path.startsWith('/pengaturan')
   return route.path === path
 }
 </script>
@@ -42,7 +43,7 @@ const isActive = (path: string): boolean => {
 <template>
   <nav v-if="!route.meta?.hideMobileNav" class="fixed bottom-0 left-0 right-0 z-50 lg:hidden bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-t border-slate-200 dark:border-white/10 px-2 py-1.5 shadow-lg shadow-black/5 print:hidden">
     <div class="grid grid-cols-3 gap-1 items-center max-w-sm mx-auto">
-      <router-link
+      <NuxtLink
         v-for="item in navItems"
         :key="item.path"
         :to="item.path"
@@ -75,7 +76,7 @@ const isActive = (path: string): boolean => {
         <span class="text-[10px] tracking-tight mt-1 truncate max-w-17.5">
           {{ item.name }}
         </span>
-      </router-link>
+      </NuxtLink>
     </div>
   </nav>
 </template>

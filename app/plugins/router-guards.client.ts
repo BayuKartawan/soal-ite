@@ -1,57 +1,70 @@
-import { useAuth } from '~/auth'
 import { usePageLoading } from '~/composables/usePageLoading'
 
 export default defineNuxtPlugin(() => {
   const router = useRouter()
-  const { isPageLoading } = usePageLoading()
+  const { isPageLoading, startLoading, stopLoading } = usePageLoading()
   let showTimer: ReturnType<typeof setTimeout> | null = null
   let loadStartTime = 0
 
   router.beforeEach((to, from, next) => {
     if (to.fullPath !== from.fullPath) {
-      if (showTimer) clearTimeout(showTimer)
-      loadStartTime = 0
-      // Hanya tampilkan skeleton jika pemuatan halaman memerlukan waktu (> 80ms)
+      if (showTimer) {
+        clearTimeout(showTimer)
+        showTimer = null
+      }
+
+      loadStartTime = Date.now()
+
+      // Tampilkan skeleton hanya jika navigasi memerlukan waktu (> 130ms)
+      // Jika halaman sudah di-cache / selesai cepat, cukup progress bar yang aktif (tanpa glitch skeleton)
       showTimer = setTimeout(() => {
-        isPageLoading.value = true
-        loadStartTime = Date.now()
-      }, 80)
+        startLoading(to.path, String(to.name || ''))
+        showTimer = null
+      }, 130)
     }
 
-    const { isAuthenticated } = useAuth()
-
-    if (to.name !== 'Login' && to.name !== 'NotFound' && to.name !== 'Beranda' && !isAuthenticated.value) {
-      next({ name: 'Login' })
-    } else if (to.name === 'Login' && isAuthenticated.value) {
-      next({ name: 'Beranda' })
-    } else {
-      next()
-    }
+    next()
   })
 
   router.afterEach(() => {
-    if (showTimer) clearTimeout(showTimer)
+    // Jika halaman selesai cepat sebelum 130ms, batalkan skeleton seketika
+    if (showTimer) {
+      clearTimeout(showTimer)
+      showTimer = null
+    }
 
-    // Jika halaman ringan (selesai sebelum 80ms), skeleton sama sekali tidak dimunculkan
+    // Jika skeleton belum sempat muncul (halaman cepat), tidak perlu tampilkan skeleton
     if (!isPageLoading.value) {
       return
     }
 
-    // Jika skeleton sudah terlanjur tampil, cegah flickering dengan jeda transisi singkat
+    // Jika skeleton sudah terlanjur muncul (karena pemuatan berat > 130ms),
+    // tutup dengan jeda transisi halus agar tidak putus mendadak
     const elapsed = Date.now() - loadStartTime
-    const remaining = Math.max(0, 120 - elapsed)
+    const remaining = Math.max(0, 80 - elapsed)
     setTimeout(() => {
-      isPageLoading.value = false
+      stopLoading()
     }, remaining)
   })
 
   router.onError(() => {
-    if (showTimer) clearTimeout(showTimer)
-    isPageLoading.value = false
+    if (showTimer) {
+      clearTimeout(showTimer)
+      showTimer = null
+    }
+    stopLoading()
   })
 
   router.isReady().then(() => {
-    if (showTimer) clearTimeout(showTimer)
-    isPageLoading.value = false
+    if (showTimer) {
+      clearTimeout(showTimer)
+      showTimer = null
+    }
+    // Tutup skeleton awal setelah aplikasi Nuxt siap di-mount
+    setTimeout(() => {
+      stopLoading()
+    }, 50)
   })
 })
+
+

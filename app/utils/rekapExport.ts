@@ -1,5 +1,6 @@
 import * as XLSX from 'xlsx'
-import type { ScanData, QuizHistoryItem } from '../types/rekap'
+import type { ScanData } from '../types/rekap'
+import type { QuizHistoryItem } from '~/types/quiz'
 
 export const formatExamTitle = (quiz?: QuizHistoryItem | null): string => {
   if (!quiz) return 'Soal Tanpa Judul'

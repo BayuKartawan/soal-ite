@@ -5,7 +5,8 @@ import ImageModule from 'docxtemplater-image-module-free'
 import { saveAs } from 'file-saver'
 import { useCommonData } from './useCommonData'
 import { useNotification } from './useNotification'
-import type { BuatSoalConfig, DownloadConfig, QuestionItem } from '../types/soalAi'
+import type { BuatSoalConfig, DownloadConfig } from '../types/soalAi'
+import type { QuestionItem } from '~/types/quiz'
 
 export function useSoalAiDocx() {
   const { getAcademicYear } = useCommonData()

@@ -1,7 +1,8 @@
 import { ref, computed } from 'vue'
-import type { ScanData, QuizHistoryItem } from '../types/rekap'
+import type { ScanData } from '../types/rekap'
+import type { QuizHistoryItem } from '~/types/quiz'
 import { formatExamTitle } from '../utils/rekapExport'
-import { d1Client } from '../api/d1Client'
+import { d1Client } from '~/services/d1Client'
 
 export const cleanKeyLetter = (val: any): string => {
   if (!val) return ''

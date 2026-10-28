@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import type { Env, ImageRecord } from '../types'
-import { authMiddleware } from '../middleware/auth'
+import { authMiddleware, getCurrentUser } from '../middleware/auth'
 
 export const imageRoutes = new Hono<{ Bindings: Env }>()
 
@@ -11,14 +11,34 @@ imageRoutes.use('*', authMiddleware)
 // KOMBINASI D1 (Metadata Relasional) + R2 (Binary Gambar)
 // ══════════════════════════════════════════════════════════════
 
-// 1. GET /api/images - List metadata gambar dari D1 (bisa filter quiz_id / category)
+// 1. GET /api/images - List metadata gambar dari D1 (filter per user_id, admin bisa akses semua)
 imageRoutes.get('/', async (c) => {
   try {
     const db = c.env.DB
-    const { quiz_id, scan_id, category } = c.req.query()
+    if (!db) {
+      return c.json({ success: false, error: 'Database D1 belum terkonfigurasi' }, 500)
+    }
+
+    const currentUser = await getCurrentUser(c)
+    const { quiz_id, scan_id, category, user_id } = c.req.query()
 
     let query = 'SELECT * FROM images WHERE 1=1'
-    const params: string[] = []
+    const params: (string | number)[] = []
+
+    // Filter kepemilikan user: admin dapat melihat semua atau memfilter user_id tertentu
+    if (currentUser?.role === 'admin') {
+      if (user_id) {
+        query += ' AND user_id = ?'
+        params.push(Number(user_id))
+      }
+    } else if (currentUser) {
+      // Guru / user biasa hanya melihat gambar miliknya sendiri
+      query += ' AND user_id = ?'
+      params.push(currentUser.id)
+    } else {
+      // Belum login
+      return c.json({ success: true, data: [], count: 0 })
+    }
 
     if (quiz_id) {
       query += ' AND quiz_id = ?'
@@ -48,7 +68,7 @@ imageRoutes.get('/', async (c) => {
   }
 })
 
-// 2. POST /api/images/upload - Upload file gambar ke R2 & catat metadata di D1
+// 2. POST /api/images/upload - Upload file gambar ke R2 & catat metadata di D1 (dengan user_id)
 imageRoutes.post('/upload', async (c) => {
   try {
     const bucket = c.env.SOPOQTES_BUCKET
@@ -58,6 +78,7 @@ imageRoutes.post('/upload', async (c) => {
       return c.json({ success: false, error: 'Binding R2 atau D1 belum siap' }, 500)
     }
 
+    const currentUser = await getCurrentUser(c)
     const contentType = c.req.header('Content-Type') || ''
     let fileBuffer: ArrayBuffer
     let filename = 'image.png'
@@ -93,9 +114,10 @@ imageRoutes.post('/upload', async (c) => {
 
     // Buat unique key di R2
     const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, '_')
+    const userIdPrefix = currentUser ? `u_${currentUser.id}/` : ''
     const r2Key = quizId
-      ? `quizzes/${quizId}/images/${Date.now()}_${safeName}`
-      : (scanId ? `scans/${scanId}/images/${Date.now()}_${safeName}` : `images/${category}/${Date.now()}_${safeName}`)
+      ? `${userIdPrefix}quizzes/${quizId}/images/${Date.now()}_${safeName}`
+      : (scanId ? `${userIdPrefix}scans/${scanId}/images/${Date.now()}_${safeName}` : `${userIdPrefix}images/${category}/${Date.now()}_${safeName}`)
 
     // 1. Simpan file binary ke Cloudflare R2
     await bucket.put(r2Key, fileBuffer, {
@@ -106,18 +128,21 @@ imageRoutes.post('/upload', async (c) => {
       customMetadata: {
         filename,
         quizId: quizId || '',
-        category
+        category,
+        userId: currentUser ? String(currentUser.id) : ''
       }
     })
 
     // 2. Simpan metadata gambar ke Cloudflare D1
     const imageId = `img_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`
+    const ownerId = currentUser ? currentUser.id : null
+
     await db.prepare(`
       INSERT INTO images (
-        id, quiz_id, scan_id, r2_key, filename, content_type, size_bytes, category, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+        id, user_id, quiz_id, scan_id, r2_key, filename, content_type, size_bytes, category, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
     `).bind(
-      imageId, quizId, scanId, r2Key, filename, mimeType, fileBuffer.byteLength, category
+      imageId, ownerId, quizId, scanId, r2Key, filename, mimeType, fileBuffer.byteLength, category
     ).run()
 
     return c.json({
@@ -125,6 +150,7 @@ imageRoutes.post('/upload', async (c) => {
       message: 'Gambar berhasil disimpan ke R2 dan metadata dicatat di D1',
       data: {
         id: imageId,
+        user_id: ownerId,
         r2_key: r2Key,
         filename,
         content_type: mimeType,
@@ -173,8 +199,22 @@ imageRoutes.delete('/:id', async (c) => {
     const db = c.env.DB
     const id = c.req.param('id')
 
+    const currentUser = await getCurrentUser(c)
+
     // Cari metadata di D1 terlebih dahulu
-    const record = await db.prepare('SELECT r2_key FROM images WHERE id = ?').bind(id).first<{ r2_key: string }>()
+    const record = await db.prepare('SELECT id, user_id, r2_key FROM images WHERE id = ?').bind(id).first<{ id: string; user_id: number; r2_key: string }>()
+
+    if (!record) {
+      return c.json({ success: false, error: 'Gambar tidak ditemukan' }, 404)
+    }
+
+    // Verifikasi hak akses: jika bukan admin dan bukan pemilik, tolak
+    if (currentUser?.role !== 'admin' && record.user_id && record.user_id !== currentUser?.id) {
+      return c.json({
+        success: false,
+        error: 'Akses ditolak: Anda tidak memiliki hak untuk menghapus gambar ini'
+      }, 403)
+    }
 
     if (record?.r2_key) {
       // Hapus dari R2

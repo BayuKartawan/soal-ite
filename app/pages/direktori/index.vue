@@ -1,16 +1,21 @@
 <script setup lang="ts">
+definePageMeta({
+  name: 'Direktori'
+})
+
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { 
   FolderOpen, FileText, FileSpreadsheet, Sparkles, Trash2, Search, 
   Filter, Plus, Clock, ChevronRight, MoreVertical, 
   PenLine, Download, FilePlus,
-  ClipboardList, ChevronDown, ListChecks
+  ClipboardList, ChevronDown, ListChecks, ShieldCheck, User
 } from 'lucide-vue-next'
 import ConfirmModal from '../../components/ConfirmModal.vue'
 import ApiKeyModal from '../../components/ApiKeyModal.vue'
 import { useNotification } from '../../composables/useNotification'
-import { d1Client } from '~/api/d1Client'
+import { useAuth } from '~/composables/useAuth'
+import { d1Client } from '~/services/d1Client'
 
 interface HistoryItem {
   id: string | number
@@ -23,6 +28,9 @@ interface HistoryItem {
   results?: any[]
   date: string
   model?: string
+  creatorName?: string
+  creatorUsername?: string
+  userId?: number
   [key: string]: any
 }
 
@@ -43,6 +51,8 @@ interface DirectoryFile {
   badgeClass: string
   iconClass: string
   hasKisiKisi?: boolean
+  creatorName?: string
+  userId?: number
 }
 
 interface ToastState {
@@ -77,6 +87,14 @@ const sortBy = ref<'newest' | 'oldest' | 'name'>('newest') // 'newest', 'oldest'
 const showCreateDropdown = ref<boolean>(false)
 const activeMenu = ref<{ file: DirectoryFile; top: number; right: number } | null>(null)
 
+const { user } = useAuth()
+const isAdmin = computed<boolean>(() => {
+  const role = user.value?.role?.toLowerCase()
+  const uname = user.value?.username?.toLowerCase()
+  return role === 'admin' || uname === 'admin'
+})
+const selectedTeacherFilter = ref<string>('all')
+
 const quizHistory = ref<HistoryItem[]>([])
 const kisiHistory = ref<HistoryItem[]>([])
 const { showToast, notify } = useNotification()
@@ -91,55 +109,27 @@ const loadData = async (): Promise<void> => {
       d1Client.getKisiKisi()
     ])
 
-    // Auto-sync jika database D1 masih kosong tetapi di localStorage ada data lama
-    if ((!quizzes || quizzes.length === 0) && (!kisi || kisi.length === 0)) {
-      const localQ = typeof localStorage !== 'undefined' ? localStorage.getItem('quiz_history') : null
-      const localK = typeof localStorage !== 'undefined' ? localStorage.getItem('kisi_history') : null
-      if (localQ || localK) {
-        await d1Client.syncFromLocalStorage().catch(() => {})
-        const [refreshedQ, refreshedK] = await Promise.all([
-          d1Client.getQuizzes(),
-          d1Client.getKisiKisi()
-        ])
-        quizHistory.value = (refreshedQ || []).map((q: any) => ({
-          ...q,
-          examName: q.exam_name || q.examName,
-          examNameCustom: q.exam_name_custom || q.examNameCustom,
-          date: q.created_at || q.date || new Date().toISOString(),
-          count: q.total_count ?? q.count ?? (q.results ? q.results.length : 0)
-        }))
-        kisiHistory.value = (refreshedK || []).map((k: any) => ({
-          ...k,
-          examName: k.exam_name || k.examName,
-          examNameCustom: k.exam_name_custom || k.examNameCustom,
-          date: k.created_at || k.date || new Date().toISOString(),
-          count: k.total_soal ?? k.count ?? (k.results ? k.results.length : 0)
-        }))
-        isLoadingData.value = false
-        return
-      }
-    }
-
     quizHistory.value = (quizzes || []).map((q: any) => ({
       ...q,
       examName: q.exam_name || q.examName,
       examNameCustom: q.exam_name_custom || q.examNameCustom,
       date: q.created_at || q.date || new Date().toISOString(),
-      count: q.total_count ?? q.count ?? (q.results ? q.results.length : 0)
+      count: q.total_count ?? q.count ?? (q.results ? q.results.length : 0),
+      creatorName: q.creator_name || q.creator_username,
+      userId: q.user_id
     }))
+
     kisiHistory.value = (kisi || []).map((k: any) => ({
       ...k,
       examName: k.exam_name || k.examName,
       examNameCustom: k.exam_name_custom || k.examNameCustom,
       date: k.created_at || k.date || new Date().toISOString(),
-      count: k.total_soal ?? k.count ?? (k.results ? k.results.length : 0)
+      count: k.total_soal ?? k.count ?? (k.results ? k.results.length : 0),
+      creatorName: k.creator_name || k.creator_username,
+      userId: k.user_id
     }))
   } catch (err: any) {
     console.error('Gagal mengambil data dari Cloudflare D1:', err)
-    if (typeof localStorage !== 'undefined') {
-      quizHistory.value = JSON.parse(localStorage.getItem('quiz_history') || '[]')
-      kisiHistory.value = JSON.parse(localStorage.getItem('kisi_history') || '[]')
-    }
   } finally {
     isLoadingData.value = false
   }
@@ -271,15 +261,32 @@ const allFiles = computed<DirectoryFile[]>(() => {
       iconClass: isManual
         ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
         : 'bg-purple-500/10 text-purple-600 dark:text-purple-400',
-      hasKisiKisi: checkHasKisiKisi(item)
+      hasKisiKisi: checkHasKisiKisi(item),
+      creatorName: item.creatorName,
+      userId: item.userId
     })
   })
 
   return files
 })
 
+const teacherList = computed(() => {
+  const teachers = new Map<string, string>()
+  allFiles.value.forEach(f => {
+    if (f.userId) {
+      teachers.set(String(f.userId), f.creatorName || `Guru ID: ${f.userId}`)
+    }
+  })
+  return Array.from(teachers.entries()).map(([id, name]) => ({ id, name }))
+})
+
 const filteredFiles = computed<DirectoryFile[]>(() => {
   let result = [...allFiles.value]
+
+  // Filter Guru spesifik (untuk Admin)
+  if (isAdmin.value && selectedTeacherFilter.value !== 'all') {
+    result = result.filter(f => String(f.userId) === selectedTeacherFilter.value)
+  }
 
   // Search
   if (searchQuery.value.trim()) {
@@ -288,7 +295,8 @@ const filteredFiles = computed<DirectoryFile[]>(() => {
       f.title.toLowerCase().includes(q) || 
       f.subtitle.toLowerCase().includes(q) ||
       f.curriculum?.toLowerCase().includes(q) ||
-      f.academicYear?.toLowerCase().includes(q)
+      f.academicYear?.toLowerCase().includes(q) ||
+      f.creatorName?.toLowerCase().includes(q)
     )
   }
 
@@ -377,6 +385,24 @@ const navigateToBuatSoal = (): void => {
 
 <template>
   <div class="space-y-8 animate-in fade-in duration-500 pb-20">
+
+    <!-- Admin Notice & Teacher Filter -->
+    <div v-if="isAdmin" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-800/40">
+      <div class="flex items-center gap-2.5 text-xs text-indigo-900 dark:text-indigo-200 font-semibold">
+        <ShieldCheck :size="18" class="text-indigo-600 dark:text-indigo-400 shrink-0" />
+        <span>Mode Administrator: Menampilkan data soal dan kisi-kisi dari seluruh pengguna</span>
+      </div>
+      <div v-if="teacherList.length > 0" class="flex items-center gap-2 text-xs">
+        <span class="text-slate-500 dark:text-gray-400 font-medium">Filter Guru:</span>
+        <select
+          v-model="selectedTeacherFilter"
+          class="bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800/60 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-gray-200 outline-none cursor-pointer"
+        >
+          <option value="all">Semua Guru ({{ allFiles.length }})</option>
+          <option v-for="t in teacherList" :key="t.id" :value="t.id">{{ t.name }}</option>
+        </select>
+      </div>
+    </div>
 
     <!-- Action & Search Toolbar -->
     <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
@@ -493,6 +519,7 @@ const navigateToBuatSoal = (): void => {
                 <th class="py-4 px-4 text-center w-24">Kelas</th>
                 <th class="py-4 px-4 text-center w-32">Tahun Ajaran</th>
                 <th class="py-4 px-5">Ujian</th>
+                <th v-if="isAdmin" class="py-4 px-4 text-center w-36">Pembuat</th>
                 <th class="py-4 px-5 w-40">Tanggal Dibuat</th>
                 <th class="py-4 px-4 text-center w-28">Aksi</th>
               </tr>
@@ -531,6 +558,13 @@ const navigateToBuatSoal = (): void => {
                 <td class="py-3.5 px-5">
                   <span class="font-medium text-slate-700 dark:text-gray-300 truncate max-w-xs block text-xs">
                     {{ file.subtitle || '-' }}
+                  </span>
+                </td>
+
+                <!-- Pembuat (Khusus Admin) -->
+                <td v-if="isAdmin" class="py-3.5 px-4 text-center">
+                  <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-50 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/40 truncate max-w-32">
+                    {{ file.creatorName || (file.userId ? 'Guru #' + file.userId : 'Sistem') }}
                   </span>
                 </td>
 
@@ -587,6 +621,10 @@ const navigateToBuatSoal = (): void => {
               <p v-if="file.subtitle" class="text-xs text-slate-500 dark:text-gray-400 truncate mt-0.5">
                 {{ file.subtitle }}
               </p>
+              <div v-if="isAdmin && (file.creatorName || file.userId)" class="mt-1 flex items-center gap-1.5 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
+                <User :size="12" class="shrink-0" />
+                <span class="truncate">Guru: {{ file.creatorName || ('ID #' + file.userId) }}</span>
+              </div>
             </div>
 
             <!-- Trigger Button -->

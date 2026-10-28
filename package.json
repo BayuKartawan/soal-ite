@@ -27,6 +27,7 @@
     "docxtemplater": "^3.67.6",
     "docxtemplater-image-module-free": "^1.1.1",
     "file-saver": "^2.0.5",
+    "html5-qrcode": "^2.3.8",
     "jszip": "^3.10.1",
     "lucide-vue-next": "^0.563.0",
     "pizzip": "^3.2.0",
@@ -39,11 +40,8 @@
   "devDependencies": {
     "@nuxt/schema": "^4.6.3",
     "@types/file-saver": "^2.0.7",
-    "@vitejs/plugin-vue": "^6.0.3",
     "nuxt": "^4.6.3",
-    "typescript": "^7.0.2",
-    "vite": "^7.3.1",
-    "vite-plugin-vue-devtools": "^8.0.5"
+    "typescript": "^7.0.2"
   },
   "engines": {
     "node": "^20.19.0 || >=22.12.0"

@@ -1,9 +1,10 @@
 import { ref } from 'vue'
 import { GoogleGenAI } from '@google/genai'
-import type { ScanData, QuizHistoryItem } from '../types/rekap'
+import type { ScanData } from '../types/rekap'
+import type { QuizHistoryItem } from '~/types/quiz'
 import { fileToGenerativePart } from '../utils/imageCompressor'
 import { cleanKeyLetter } from './useRekapHistory'
-import { currentApiKey, loadApiKey } from './useCommonData'
+import { loadApiKeys, loadApiKey } from './useCommonData'
 
 export function useRekapAI(geminiModels: { value: string; label: string }[]) {
   const loading = ref<boolean>(false)
@@ -17,8 +18,8 @@ export function useRekapAI(geminiModels: { value: string; label: string }[]) {
     totalQuestions: number,
     onSaveItem: (item: ScanData) => void
   ): Promise<ScanData> => {
-    const key = currentApiKey.value || await loadApiKey()
-    if (!key) {
+    const keys = await loadApiKeys()
+    if (!keys || keys.length === 0) {
       throw new Error('API_KEY_MISSING')
     }
 
@@ -62,82 +63,88 @@ STRUKTUR JSON:
 }
 `
 
-        const genAI = new GoogleGenAI({ apiKey: key })
         let success = false
         let lastError: any = null
 
-        for (const modelInfo of geminiModels) {
+        for (let kIdx = 0; kIdx < keys.length; kIdx++) {
           if (success) break
+          const currentKey = keys[kIdx]
+          const keyIndicator = keys.length > 1 ? ` (Key #${kIdx + 1})` : ''
+          const genAI = new GoogleGenAI({ apiKey: currentKey })
 
-          try {
-            loadingMessage.value = `Gambar ${i + 1}/${files.length}: Memproses dengan AI (${modelInfo.label})...`
-            const response = await genAI.models.generateContent({
-              model: modelInfo.value,
-              contents: [
-                {
-                  role: 'user',
-                  parts: [{ text: prompt }, imagePart]
-                }
-              ],
-              config: {
-                responseMimeType: 'application/json'
-              }
-            })
+          for (const modelInfo of geminiModels) {
+            if (success) break
 
-            const text = response.text || ''
-            const resultObj: ScanData = JSON.parse(text)
-
-            // Fallback / sanitize student info with connected quiz metadata
-            if (resultObj.siswa) {
-              if (
-                !resultObj.siswa.mapel ||
-                resultObj.siswa.mapel === 'string' ||
-                resultObj.siswa.mapel.trim() === ''
-              ) {
-                resultObj.siswa.mapel = currentQuiz.subject || 'Umum'
-              }
-              if (!resultObj.siswa.nama || resultObj.siswa.nama === 'string') {
-                resultObj.siswa.nama = `Siswa Lembar ${i + 1}`
-              }
-            }
-
-            // Strict Client-Side Key Verification against connected quiz answer key
-            let correctCount = 0
-            let wrongCount = 0
-
-            if (Array.isArray(resultObj.hasil)) {
-              resultObj.hasil.forEach((item) => {
-                const expectedKey = keyMap[item.no]
-                if (expectedKey) {
-                  item.kunci = expectedKey
-                  const studentAns = cleanKeyLetter(item.jawaban_siswa)
-                  item.jawaban_siswa = studentAns
-                  if (studentAns && studentAns === expectedKey) {
-                    item.status = 'benar'
-                    correctCount++
-                  } else {
-                    item.status = 'salah'
-                    wrongCount++
+            try {
+              loadingMessage.value = `Gambar ${i + 1}/${files.length}: Memproses dengan AI (${modelInfo.label})${keyIndicator}...`
+              const response = await genAI.models.generateContent({
+                model: modelInfo.value,
+                contents: [
+                  {
+                    role: 'user',
+                    parts: [{ text: prompt }, imagePart]
                   }
+                ],
+                config: {
+                  responseMimeType: 'application/json'
                 }
               })
-            }
 
-            const totalEvalSoal = resultObj.hasil?.length || totalQuestions || 1
-            resultObj.ringkasan = {
-              total_soal: totalEvalSoal,
-              benar: correctCount,
-              salah: wrongCount,
-              nilai_persentase: Math.round((correctCount / totalEvalSoal) * 100)
-            }
+              const text = response.text || ''
+              const resultObj: ScanData = JSON.parse(text)
 
-            onSaveItem(resultObj)
-            lastResult = resultObj
-            success = true
-            break
-          } catch (error) {
-            console.warn(`Gagal menggunakan model ${modelInfo.label}:`, error)
-            lastError = error
+              // Fallback / sanitize student info with connected quiz metadata
+              if (resultObj.siswa) {
+                if (
+                  !resultObj.siswa.mapel ||
+                  resultObj.siswa.mapel === 'string' ||
+                  resultObj.siswa.mapel.trim() === ''
+                ) {
+                  resultObj.siswa.mapel = currentQuiz.subject || 'Umum'
+                }
+                if (!resultObj.siswa.nama || resultObj.siswa.nama === 'string') {
+                  resultObj.siswa.nama = `Siswa Lembar ${i + 1}`
+                }
+              }
+
+              // Strict Client-Side Key Verification against connected quiz answer key
+              let correctCount = 0
+              let wrongCount = 0
+
+              if (Array.isArray(resultObj.hasil)) {
+                resultObj.hasil.forEach((item) => {
+                  const expectedKey = keyMap[item.no]
+                  if (expectedKey) {
+                    item.kunci = expectedKey
+                    const studentAns = cleanKeyLetter(item.jawaban_siswa)
+                    item.jawaban_siswa = studentAns
+                    if (studentAns && studentAns === expectedKey) {
+                      item.status = 'benar'
+                      correctCount++
+                    } else {
+                      item.status = 'salah'
+                      wrongCount++
+                    }
+                  }
+                })
+              }
+
+              const totalEvalSoal = resultObj.hasil?.length || totalQuestions || 1
+              resultObj.ringkasan = {
+                total_soal: totalEvalSoal,
+                benar: correctCount,
+                salah: wrongCount,
+                nilai_persentase: Math.round((correctCount / totalEvalSoal) * 100)
+              }
+
+              onSaveItem(resultObj)
+              lastResult = resultObj
+              success = true
+              break
+            } catch (error) {
+              console.warn(`Gagal menggunakan model ${modelInfo.label}${keyIndicator}:`, error)
+              lastError = error
+            }
           }
         }
 

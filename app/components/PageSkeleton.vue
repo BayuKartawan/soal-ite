@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
+import { usePageLoading } from '~/composables/usePageLoading'
 
 const props = withDefaults(defineProps<{
   isAuth?: boolean
@@ -9,15 +10,16 @@ const props = withDefaults(defineProps<{
 })
 
 const route = useRoute()
+const { targetPath, targetName } = usePageLoading()
 
-// Tentukan archetype skeleton berdasarkan rute saat ini
+// Tentukan archetype skeleton berdasarkan rute saat ini atau target navigasi
 const pageType = computed<'login' | 'beranda' | 'direktori' | 'soal-ai' | 'soal-manual' | 'kisi-kisi' | 'print' | 'rekap' | 'pengaturan' | 'default'>(() => {
-  if (!props.isAuth || route.path === '/login' || route.name === 'Login') {
+  const p = targetPath.value || route.path || ''
+  const name = String(targetName.value || route.name || '').toLowerCase()
+
+  if (!props.isAuth || p === '/login' || name === 'login') {
     return 'login'
   }
-  
-  const p = route.path
-  const name = String(route.name || '').toLowerCase()
 
   if (p === '/' || name === 'beranda') {
     return 'beranda'

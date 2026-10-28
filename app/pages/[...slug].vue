@@ -1,8 +1,13 @@
 <script setup lang="ts">
+definePageMeta({
+  name: 'NotFound',
+  hideMobileNav: true
+})
+
 import { computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { Home, ArrowLeft } from 'lucide-vue-next'
-import { useAuth } from '../auth'
+import { useAuth } from '~/composables/useAuth'
 
 const router = useRouter()
 const route = useRoute()
@@ -45,7 +50,7 @@ const goHome = (): void => {
 
       <!-- URL Path Chip -->
       <div v-if="currentPath" class="pt-1.5">
-        <span class="inline-block px-2.5 py-1 text-[11px] font-mono text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-900/80 rounded-lg border border-slate-200 dark:border-slate-800 max-w-[260px] sm:max-w-xs truncate align-middle">
+        <span class="inline-block px-2.5 py-1 text-[11px] font-mono text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-900/80 rounded-lg border border-slate-200 dark:border-slate-800 max-w-65 sm:max-w-xs truncate align-middle">
           {{ currentPath }}
         </span>
       </div>

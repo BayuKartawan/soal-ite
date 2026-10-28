@@ -1,4 +1,8 @@
 <script setup lang="ts">
+definePageMeta({
+  name: 'Beranda'
+})
+
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { 
@@ -12,7 +16,7 @@ import {
   Zap,
   Github
 } from 'lucide-vue-next'
-import { useAuth } from '../auth'
+import { useAuth } from '~/composables/useAuth'
 import ApiKeyModal from '../components/ApiKeyModal.vue'
 
 const router = useRouter()

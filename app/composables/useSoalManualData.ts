@@ -1,7 +1,8 @@
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import type { ManualConfig, QuestionItem, QuizHistoryItem } from '../types/soalManual'
-import { d1Client } from '../api/d1Client'
+import type { ManualConfig } from '../types/soalManual'
+import type { QuestionItem, QuizHistoryItem } from '~/types/quiz'
+import { d1Client } from '~/services/d1Client'
 
 export function useSoalManualData() {
   const route = useRoute()

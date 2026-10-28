@@ -3,7 +3,8 @@ import Docxtemplater from 'docxtemplater'
 import ImageModule from 'docxtemplater-image-module-free'
 import { saveAs } from 'file-saver'
 import { useCommonData } from './useCommonData'
-import type { ManualConfig, QuestionItem } from '../types/soalManual'
+import type { ManualConfig } from '../types/soalManual'
+import type { QuestionItem } from '~/types/quiz'
 
 export function useSoalManualDocx() {
   const { getAcademicYear } = useCommonData()

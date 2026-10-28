@@ -1,10 +1,11 @@
 import { ref, type Ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { GoogleGenAI } from '@google/genai'
-import { useCommonData, currentApiKey, loadApiKey } from './useCommonData'
+import { useCommonData, loadApiKeys, loadApiKey } from './useCommonData'
 import { useNotification } from './useNotification'
-import type { BuatSoalConfig, QuestionItem, TopicItem } from '../types/soalAi'
-import { d1Client } from '../api/d1Client'
+import type { BuatSoalConfig, TopicItem } from '../types/soalAi'
+import type { QuestionItem } from '~/types/quiz'
+import { d1Client } from '~/services/d1Client'
 
 export function useSoalAiGenerator(
   config: Ref<BuatSoalConfig>,
@@ -203,8 +204,8 @@ export function useSoalAiGenerator(
   }
 
   const generateQuestions = async (onSuccessPageReset?: () => void) => {
-    const apiKey = currentApiKey.value || await loadApiKey()
-    if (!apiKey) {
+    const keys = await loadApiKeys()
+    if (!keys || keys.length === 0) {
       showApiKeyModal.value = true
       return
     }
@@ -301,63 +302,70 @@ Format jawaban harus dalam JSON array dengan struktur:
 
 PENTING: Berikan HANYA JSON array tanpa penjelasan tambahan, tanpa markdown code block, tanpa backtick.`
 
-      const genAI = new GoogleGenAI({ apiKey })
       let success = false
       let lastError: any = null
 
-      for (const modelInfo of geminiModels) {
+      // Rolling per API Key jika limit atau error
+      for (let kIdx = 0; kIdx < keys.length; kIdx++) {
         if (success) break
+        const currentKey = keys[kIdx]
+        const keyIndicator = keys.length > 1 ? ` (Key #${kIdx + 1})` : ''
+        const genAI = new GoogleGenAI({ apiKey: currentKey })
 
-        try {
-          console.log(`Mencoba model ${modelInfo.label} (${modelInfo.value})...`)
-          loadingMessage.value = `Menyusun soal menggunakan ${modelInfo.label}...`
-          const response = await genAI.models.generateContent({
-            model: modelInfo.value,
-            contents: prompt,
-            config: {
-              responseMimeType: "application/json",
-              maxOutputTokens: 8192,
-              temperature: 0.7,
-            }
-          })
-          const text = response.text || ''
-
-          const jsonMatch = text.match(/\[[\s\S]*\]/)
-          const jsonToParse = jsonMatch ? jsonMatch[0] : text
+        for (const modelInfo of geminiModels) {
+          if (success) break
 
           try {
-            const parsedResults = JSON.parse(jsonToParse)
-            handleParsedResults(parsedResults, modelInfo)
-            success = true
-            break
-          } catch (parseError) {
-            console.warn(`Gagal parse JSON langsung dari ${modelInfo.label}, mencoba sanitasi...`, parseError)
+            console.log(`Mencoba model ${modelInfo.label} (${modelInfo.value})${keyIndicator}...`)
+            loadingMessage.value = `Menyusun soal menggunakan ${modelInfo.label}${keyIndicator}...`
+            const response = await genAI.models.generateContent({
+              model: modelInfo.value,
+              contents: prompt,
+              config: {
+                responseMimeType: "application/json",
+                maxOutputTokens: 8192,
+                temperature: 0.7,
+              }
+            })
+            const text = response.text || ''
+
+            const jsonMatch = text.match(/\[[\s\S]*\]/)
+            const jsonToParse = jsonMatch ? jsonMatch[0] : text
 
             try {
-              const sanitizedJson = jsonToParse.replace(/"((?:[^"\\]|\\.)*)"/g, (match, content) => {
-                const cleanedContent = content
-                  .replace(/\n/g, '\\n')
-                  .replace(/\r/g, '\\r')
-                  .replace(/\t/g, '\\t')
-                return `"${cleanedContent}"`
-              })
-
-              const parsedResults = JSON.parse(sanitizedJson)
+              const parsedResults = JSON.parse(jsonToParse)
               handleParsedResults(parsedResults, modelInfo)
               success = true
               break
-            } catch (sanitizedError: any) {
-              throw new Error(`Format JSON dari ${modelInfo.label} tetap tidak valid setelah sanitasi: ${sanitizedError?.message || 'Error tidak diketahui'}`)
+            } catch (parseError) {
+              console.warn(`Gagal parse JSON langsung dari ${modelInfo.label}, mencoba sanitasi...`, parseError)
+
+              try {
+                const sanitizedJson = jsonToParse.replace(/"((?:[^"\\]|\\.)*)"/g, (match, content) => {
+                  const cleanedContent = content
+                    .replace(/\n/g, '\\n')
+                    .replace(/\r/g, '\\r')
+                    .replace(/\t/g, '\\t')
+                  return `"${cleanedContent}"`
+                })
+
+                const parsedResults = JSON.parse(sanitizedJson)
+                handleParsedResults(parsedResults, modelInfo)
+                success = true
+                break
+              } catch (sanitizedError: any) {
+                throw new Error(`Format JSON dari ${modelInfo.label} tetap tidak valid setelah sanitasi: ${sanitizedError?.message || 'Error tidak diketahui'}`)
+              }
             }
+          } catch (error) {
+            console.warn(`Gagal menggunakan model ${modelInfo.label}${keyIndicator}:`, error)
+            lastError = error
           }
-        } catch (error) {
-          console.warn(`Gagal menggunakan model ${modelInfo.label}:`, error)
-          lastError = error
         }
       }
 
       if (!success) {
-        throw lastError || new Error('Semua model Gemini gagal memproses permintaan, mungkin karena limit kuota atau error format. Silakan coba lagi nanti.')
+        throw lastError || new Error('Semua model Gemini dan API Key yang tersedia gagal memproses permintaan. Silakan periksa kuota atau token API Anda.')
       }
     } catch (error: any) {
       console.error(error)

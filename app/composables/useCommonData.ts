@@ -8,6 +8,11 @@ export interface GeminiModelOption {
   label: string
 }
 
+export interface ApiKeyItem {
+  key: string
+  label?: string
+}
+
 export interface CommonData {
   curricula: string[]
   subjects: string[]
@@ -18,64 +23,106 @@ export interface CommonData {
 }
 
 export const DEFAULT_GEMINI_MODELS: GeminiModelOption[] = [
-  { value: 'gemini-3-flash-preview', label: 'Gemini 3 Flash' },
-  { value: 'gemini-3.1-flash-lite-preview', label: 'Gemini 3.1 Flash Lite' },
   { value: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' },
   { value: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash Lite' }
 ]
 
 export const SUGGESTED_GEMINI_MODELS: GeminiModelOption[] = [
-  { value: 'gemini-3-flash-preview', label: 'Gemini 3 Flash' },
-  { value: 'gemini-3.1-flash-lite-preview', label: 'Gemini 3.1 Flash Lite' },
   { value: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' },
   { value: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash Lite' },
   { value: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro' },
   { value: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash' },
-  { value: 'gemini-1.5-flash', label: 'Gemini 1.5 Flash' },
-  { value: 'gemini-1.5-pro', label: 'Gemini 1.5 Pro' }
+  { value: 'gemini-1.5-flash', label: 'Gemini 1.5 Flash' }
 ]
 
 import { ref } from 'vue'
-import { d1Client } from '../api/d1Client'
+import { d1Client } from '~/services/d1Client'
 
+// State reaktif
 export const currentApiKey = ref<string>('')
+export const currentApiKeys = ref<string[]>([])
 export const currentGeminiModels = ref<GeminiModelOption[]>([...DEFAULT_GEMINI_MODELS])
 
-export async function loadApiKey(): Promise<string> {
-  if (currentApiKey.value) return currentApiKey.value
+/**
+ * Muat daftar API Key (mendukung backward compatible string tunggal maupun array)
+ */
+export async function loadApiKeys(): Promise<string[]> {
   try {
-    const key = await d1Client.getSetting<string>('gemini_api_key')
-    if (key) {
-      currentApiKey.value = key
-      return key
+    const raw = await d1Client.getSetting<any>('gemini_api_key')
+    if (raw) {
+      if (Array.isArray(raw)) {
+        const cleaned = raw.map(k => (typeof k === 'string' ? k : k?.key || '')).filter(Boolean)
+        currentApiKeys.value = cleaned
+        currentApiKey.value = cleaned[0] || ''
+        return cleaned
+      } else if (typeof raw === 'string' && raw.trim()) {
+        currentApiKeys.value = [raw.trim()]
+        currentApiKey.value = raw.trim()
+        return [raw.trim()]
+      }
     }
   } catch (error) {
     console.error('Error reading gemini_api_key from Cloudflare D1:', error)
   }
-  return ''
+  return currentApiKeys.value
 }
 
-export async function saveApiKeyToD1(key: string): Promise<void> {
-  currentApiKey.value = key
-  await d1Client.saveSetting('gemini_api_key', key)
+/**
+ * Backward compatible: memuat API Key aktif pertama
+ */
+export async function loadApiKey(): Promise<string> {
+  if (currentApiKey.value) return currentApiKey.value
+  const keys = await loadApiKeys()
+  return keys[0] || ''
+}
+
+/**
+ * Simpan daftar API Key ke Cloudflare D1
+ */
+export async function saveApiKeysToD1(keys: string[], isGlobal: boolean = false): Promise<void> {
+  const cleaned = keys.map(k => k.trim()).filter(Boolean)
+  currentApiKeys.value = cleaned
+  currentApiKey.value = cleaned[0] || ''
+  await d1Client.saveSetting('gemini_api_key', cleaned, isGlobal)
+}
+
+/**
+ * Backward compatible: simpan single API key (ditransformasikan menjadi array 1 item)
+ */
+export async function saveApiKeyToD1(key: string, isGlobal: boolean = false): Promise<void> {
+  const list = key.trim() ? [key.trim()] : []
+  await saveApiKeysToD1(list, isGlobal)
+}
+
+/**
+ * Dapatkan semua API key yang tersimpan di state saat ini
+ */
+export function getStoredApiKeys(): string[] {
+  if (currentApiKeys.value.length > 0) return currentApiKeys.value
+  if (currentApiKey.value) return [currentApiKey.value]
+  return []
 }
 
 export async function loadGeminiModels(): Promise<GeminiModelOption[]> {
   try {
     const models = await d1Client.getSetting<GeminiModelOption[]>('gemini_models')
     if (models && Array.isArray(models) && models.length > 0) {
-      currentGeminiModels.value = models
-      return models
+      const cleaned = models.filter(m => !m.value.includes('preview') && !m.value.includes('gemini-3'))
+      if (cleaned.length > 0) {
+        currentGeminiModels.value = cleaned
+        return cleaned
+      }
     }
   } catch (error) {
     console.error('Error reading gemini_models from Cloudflare D1:', error)
   }
+  currentGeminiModels.value = [...DEFAULT_GEMINI_MODELS]
   return currentGeminiModels.value
 }
 
-export async function saveGeminiModelsToD1(models: GeminiModelOption[]): Promise<void> {
+export async function saveGeminiModelsToD1(models: GeminiModelOption[], isGlobal: boolean = false): Promise<void> {
   currentGeminiModels.value = models
-  await d1Client.saveSetting('gemini_models', models)
+  await d1Client.saveSetting('gemini_models', models, isGlobal)
 }
 
 export function getStoredGeminiModels(): GeminiModelOption[] {
@@ -148,4 +195,3 @@ export function useCommonData(): CommonData {
     getAcademicYear
   }
 }
-

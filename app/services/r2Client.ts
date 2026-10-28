@@ -2,7 +2,7 @@
  * R2 API Client — Modul frontend untuk berinteraksi dengan Cloudflare Worker + R2
  *
  * Import:
- *   import { r2Client } from '@/api/r2Client'
+ *   import { r2Client } from '~/services/r2Client'
  *
  * Penggunaan:
  *   const files = await r2Client.list('quiz/')
@@ -47,6 +47,20 @@ function getHeaders(extra: Record<string, string> = {}): Record<string, string> 
   const headers: Record<string, string> = { ...extra }
   if (API_KEY) {
     headers['X-Api-Key'] = API_KEY
+  }
+  if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
+    const expiresAt = localStorage.getItem('auth_expires_at')
+    if (expiresAt && Date.now() > Number(expiresAt)) {
+      localStorage.removeItem('is_authenticated')
+      localStorage.removeItem('auth_user')
+      localStorage.removeItem('auth_token')
+      localStorage.removeItem('auth_expires_at')
+    } else {
+      const token = localStorage.getItem('auth_token')
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`
+      }
+    }
   }
   return headers
 }

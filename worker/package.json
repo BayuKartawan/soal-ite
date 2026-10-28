@@ -13,13 +13,17 @@
     "d1:create": "wrangler d1 create sopoqtes",
     "d1:init:local": "node scripts/execute-schema.js --local",
     "d1:init:remote": "node scripts/execute-schema.js --remote",
+    "d1:seed:users": "node scripts/seed-users.js --local",
+    "d1:seed:users:remote": "node scripts/seed-users.js --remote",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "bcryptjs": "^3.0.3",
     "hono": "^4.13.14"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261025.1",
+    "@types/bcryptjs": "^3.0.0",
     "typescript": "^7.0.2",
     "wrangler": "^4.152.0"
   }

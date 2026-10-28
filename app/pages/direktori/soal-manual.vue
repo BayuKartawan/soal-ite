@@ -1,4 +1,14 @@
 <script setup lang="ts">
+definePageMeta({
+  name: 'Soal Manual',
+  alias: ['/soal-manual', '/direktori/input-manual', '/input-manual'],
+  hideMobileNav: true,
+  breadcrumbs: [
+    { label: 'Direktori', to: '/direktori' },
+    { label: 'Soal Manual' }
+  ]
+})
+
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -27,7 +37,7 @@ import { useNotification } from '../../composables/useNotification'
 import { useSoalManualData } from '../../composables/useSoalManualData'
 import { useTypography } from '../../composables/useTypography'
 import { useSoalManualDocx } from '../../composables/useSoalManualDocx'
-import type { QuestionItem } from '../../types/soalManual'
+import type { QuestionItem } from '~/types/quiz'
 
 const route = useRoute()
 const router = useRouter()

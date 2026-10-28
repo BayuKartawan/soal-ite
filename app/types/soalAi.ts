@@ -29,23 +29,4 @@ export interface DownloadConfig {
   examEndTime: string
 }
 
-export interface QuestionItem {
-  id?: number | string
-  no?: number
-  tipe: 'pilgan' | 'isian' | 'uraian' | string
-  pertanyaan: string
-  pilihan?: string[]
-  opsi?: string[]
-  kunci?: string
-  jawaban?: string
-  kunci_jawaban?: string
-  jawaban_singkat?: string
-  jawaban_referensi?: string
-  jawaban_lengkap?: string
-  penjelasan?: string
-  gambar?: string | null
-  gambarName?: string
-  gambarWidth?: number
-  gambarHeight?: number
-  [key: string]: any
-}
+

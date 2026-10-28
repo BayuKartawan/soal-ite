@@ -43,6 +43,7 @@ const isActive = (path: string): boolean => {
            route.path === '/print-soal' ||
            route.path === '/rekap-jawaban'
   }
+  if (path === '/pengaturan') return route.path.startsWith('/pengaturan')
   return route.path === path
 }
 
@@ -106,7 +107,7 @@ const appName = 'sopoqtes'
  </div>
 
  <nav class="flex-1 px-3 space-y-2 mt-4 overflow-x-hidden">
- <router-link
+ <NuxtLink
  v-for="item in navItems"
  :key="item.path"
  :to="item.path"
@@ -144,7 +145,7 @@ const appName = 'sopoqtes'
         AI
       </span>
     </span>
- </router-link>
+ </NuxtLink>
  </nav>
 
  <div class="p-4 border-t border-slate-300 dark:border-white/5 overflow-hidden">

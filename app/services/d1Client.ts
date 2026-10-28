@@ -1,30 +1,6 @@
 /**
  * Cloudflare D1 API Client — Modul frontend untuk data teks, JSON, dan relasional
- *
- * Import:
- *   import { d1Client } from '@/api/d1Client'
- *
- * Penggunaan:
- *   // Quizzes
- *   const quizzes = await d1Client.getQuizzes({ subject: 'Matematika' })
- *   const quiz = await d1Client.getQuizById('123')
- *   await d1Client.saveQuiz(quizData)
- *   await d1Client.deleteQuiz('123')
- *
- *   // Kisi-Kisi
- *   const kisi = await d1Client.getKisiKisi('quiz_123')
- *   await d1Client.saveKisiKisi(kisiData)
- *
- *   // Scans / Rekap LJK
- *   const scans = await d1Client.getScans('quiz_123')
- *   await d1Client.saveScan(scanData)
- *
- *   // Settings
- *   const apiKey = await d1Client.getSetting('gemini_api_key')
- *   await d1Client.saveSetting('gemini_api_key', 'AIzaSy...')
- *
- *   // Sinkronisasi bulk dari localStorage
- *   await d1Client.syncFromLocalStorage()
+ * Terintegrasi dengan otentikasi akun & isolasi data per user (role guru & admin).
  */
 
 export interface ApiResponse<T = unknown> {
@@ -48,6 +24,37 @@ function getHeaders(extra: Record<string, string> = {}): Record<string, string> 
   if (API_KEY) {
     headers['X-Api-Key'] = API_KEY
   }
+
+  // Sisipkan kredensial user untuk memastikan otorisasi per-user di D1
+  if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
+    // Validasi apakah batas waktu login (1 hari) sudah kadaluarsa
+    const expiresAt = localStorage.getItem('auth_expires_at')
+    if (expiresAt && Date.now() > Number(expiresAt)) {
+      localStorage.removeItem('is_authenticated')
+      localStorage.removeItem('auth_user')
+      localStorage.removeItem('auth_token')
+      localStorage.removeItem('auth_expires_at')
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login?expired=1'
+      }
+      return headers
+    }
+
+    const token = localStorage.getItem('auth_token')
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`
+    }
+    try {
+      const rawUser = localStorage.getItem('auth_user')
+      if (rawUser) {
+        const user = JSON.parse(rawUser)
+        if (user?.id) headers['X-User-Id'] = String(user.id)
+        if (user?.role) headers['X-User-Role'] = String(user.role)
+        if (user?.username) headers['X-User-Username'] = String(user.username)
+      }
+    } catch {}
+  }
+
   return headers
 }
 
@@ -58,6 +65,15 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   })
 
   if (!res.ok) {
+    if (res.status === 401 && typeof window !== 'undefined') {
+      localStorage.removeItem('is_authenticated')
+      localStorage.removeItem('auth_user')
+      localStorage.removeItem('auth_token')
+      localStorage.removeItem('auth_expires_at')
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login?expired=1'
+      }
+    }
     const err = await res.json().catch(() => ({ error: res.statusText }))
     throw new Error((err as any).error || `HTTP ${res.status}: ${res.statusText}`)
   }
@@ -77,15 +93,24 @@ export const d1Client = {
   },
 
   // ─── Quizzes (Soal Teks) ───
-  async getQuizzes(params?: { subject?: string; grade?: string; search?: string; limit?: number; offset?: number }) {
+  async getQuizzes(params?: {
+    subject?: string
+    grade?: string
+    search?: string
+    userId?: string | number
+    limit?: number
+    offset?: number
+  }) {
     const sp = new URLSearchParams()
     if (params?.subject) sp.set('subject', params.subject)
     if (params?.grade) sp.set('grade', params.grade)
     if (params?.search) sp.set('search', params.search)
+    if (params?.userId) sp.set('user_id', String(params.userId))
     if (params?.limit) sp.set('limit', String(params.limit))
     if (params?.offset) sp.set('offset', String(params.offset))
 
-    return request<any[]>(`/api/db/quizzes?${sp.toString()}`)
+    const qs = sp.toString() ? `?${sp.toString()}` : ''
+    return request<any[]>(`/api/db/quizzes${qs}`)
   },
 
   async getQuizById(id: string | number) {
@@ -93,7 +118,7 @@ export const d1Client = {
   },
 
   async saveQuiz(quizData: any) {
-    return request<{ success: boolean; id: string }>('/api/db/quizzes', {
+    return request<{ success: boolean; id: string; user_id?: number }>('/api/db/quizzes', {
       method: 'POST',
       body: JSON.stringify(quizData)
     })
@@ -106,13 +131,16 @@ export const d1Client = {
   },
 
   // ─── Kisi-Kisi ───
-  async getKisiKisi(quizId?: string | number) {
-    const path = quizId ? `/api/db/kisi-kisi?quiz_id=${quizId}` : '/api/db/kisi-kisi'
-    return request<any[]>(path)
+  async getKisiKisi(quizId?: string | number, userId?: string | number) {
+    const sp = new URLSearchParams()
+    if (quizId) sp.set('quiz_id', String(quizId))
+    if (userId) sp.set('user_id', String(userId))
+    const qs = sp.toString() ? `?${sp.toString()}` : ''
+    return request<any[]>(`/api/db/kisi-kisi${qs}`)
   },
 
   async saveKisiKisi(kisiData: any) {
-    return request<{ success: boolean; id: string }>('/api/db/kisi-kisi', {
+    return request<{ success: boolean; id: string; user_id?: number }>('/api/db/kisi-kisi', {
       method: 'POST',
       body: JSON.stringify(kisiData)
     })
@@ -125,13 +153,16 @@ export const d1Client = {
   },
 
   // ─── Scans (Rekap Lembar Jawaban) ───
-  async getScans(quizId?: string | number) {
-    const path = quizId ? `/api/db/scans?quiz_id=${quizId}` : '/api/db/scans'
-    return request<any[]>(path)
+  async getScans(quizId?: string | number, userId?: string | number) {
+    const sp = new URLSearchParams()
+    if (quizId) sp.set('quiz_id', String(quizId))
+    if (userId) sp.set('user_id', String(userId))
+    const qs = sp.toString() ? `?${sp.toString()}` : ''
+    return request<any[]>(`/api/db/scans${qs}`)
   },
 
   async saveScan(scanData: any) {
-    return request<{ success: boolean; id: string }>('/api/db/scans', {
+    return request<{ success: boolean; id: string; user_id?: number }>('/api/db/scans', {
       method: 'POST',
       body: JSON.stringify(scanData)
     })
@@ -157,10 +188,10 @@ export const d1Client = {
     }
   },
 
-  async saveSetting(key: string, value: any) {
+  async saveSetting(key: string, value: any, isGlobal: boolean = false) {
     return request<{ success: boolean }>('/api/db/settings', {
       method: 'POST',
-      body: JSON.stringify({ key, value })
+      body: JSON.stringify({ key, value, is_global: isGlobal })
     })
   },
 

@@ -1,4 +1,14 @@
 <script setup lang="ts">
+definePageMeta({
+  name: 'Lembar Jawaban',
+  alias: ['/lembar-jawaban'],
+  noPadding: true,
+  breadcrumbs: [
+    { label: 'Direktori', to: '/direktori' },
+    { label: 'Lembar Jawaban' }
+  ]
+})
+
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useCommonData } from '../../composables/useCommonData'
@@ -11,7 +21,7 @@ import type {
   MadrasahInfo, 
   QuizHistoryItem 
 } from '../../components/lembar-jawaban/types'
-import { d1Client } from '~/api/d1Client'
+import { d1Client } from '~/services/d1Client'
 
 const route = useRoute()
 

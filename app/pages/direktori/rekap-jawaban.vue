@@ -1,4 +1,13 @@
 <script setup lang="ts">
+definePageMeta({
+  name: 'Rekap Jawaban',
+  alias: ['/rekap-jawaban'],
+  breadcrumbs: [
+    { label: 'Direktori', to: '/direktori' },
+    { label: 'Rekap Jawaban' }
+  ]
+})
+
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import { 
@@ -21,13 +30,14 @@ import { useRekapAI } from '../../composables/useRekapAI'
 import { useRekapHistory, cleanKeyLetter } from '../../composables/useRekapHistory'
 import { useNotification } from '../../composables/useNotification'
 import { compressImage } from '../../utils/imageCompressor'
-import { d1Client } from '~/api/d1Client'
+import { d1Client } from '~/services/d1Client'
 import { 
   downloadDetailExcel, 
   downloadAllHistoryExcel, 
   formatExamTitle 
 } from '../../utils/rekapExport'
-import type { QuizHistoryItem, ScanData } from '../../types/rekap'
+import type { ScanData } from '../../types/rekap'
+import type { QuizHistoryItem } from '~/types/quiz'
 
 const route = useRoute()
 const router = useRouter()

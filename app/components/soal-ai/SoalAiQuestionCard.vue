@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { ImagePlus, Image as ImageIcon } from 'lucide-vue-next'
-import type { QuestionItem } from '../../types/soalAi'
+import type { QuestionItem } from '~/types/quiz'
 
 interface Props {
   question: QuestionItem

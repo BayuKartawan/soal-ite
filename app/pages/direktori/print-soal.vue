@@ -1,4 +1,15 @@
 <script setup lang="ts">
+definePageMeta({
+  name: 'Cetak Soal',
+  alias: ['/print-soal'],
+  noPadding: true,
+  breadcrumbs: [
+    { label: 'Direktori', to: '/direktori' },
+    { label: 'Soal Manual', to: '/direktori/soal-manual' },
+    { label: 'Cetak Soal' }
+  ]
+})
+
 import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { Printer, ChevronLeft } from 'lucide-vue-next'
