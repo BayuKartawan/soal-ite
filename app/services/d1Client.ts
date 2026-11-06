@@ -11,10 +11,10 @@ export interface ApiResponse<T = unknown> {
   count?: number
 }
 
-const WORKER_BASE_URL = import.meta.env.VITE_USE_DIRECT_WORKER === 'true'
-  ? (import.meta.env.VITE_WORKER_URL || 'http://localhost:8787')
+const WORKER_BASE_URL = (import.meta as any).env?.VITE_USE_DIRECT_WORKER === 'true'
+  ? ((import.meta as any).env?.VITE_WORKER_URL || 'http://localhost:8787')
   : ''
-const API_KEY = import.meta.env.VITE_WORKER_API_KEY || ''
+const API_KEY = (import.meta as any).env?.VITE_WORKER_API_KEY || ''
 
 function getHeaders(extra: Record<string, string> = {}): Record<string, string> {
   const headers: Record<string, string> = {
@@ -181,17 +181,31 @@ export const d1Client = {
 
   async getSetting<T = any>(key: string): Promise<T | null> {
     try {
-      const res = await request<{ key: string; value: T }>(`/api/db/settings/${key}`)
+      const res = await request<{ key: string; value: T; is_global?: boolean }>(`/api/db/settings/${key}`)
       return res.value
     } catch {
       return null
     }
   },
 
+  async getSettingDetails<T = any>(key: string): Promise<{ key: string; value: T; is_global: boolean } | null> {
+    try {
+      return await request<{ key: string; value: T; is_global: boolean }>(`/api/db/settings/${key}`)
+    } catch {
+      return null
+    }
+  },
+
   async saveSetting(key: string, value: any, isGlobal: boolean = false) {
-    return request<{ success: boolean }>('/api/db/settings', {
+    return request<{ success: boolean; scope?: string }>('/api/db/settings', {
       method: 'POST',
       body: JSON.stringify({ key, value, is_global: isGlobal })
+    })
+  },
+
+  async deleteSetting(key: string, isGlobal: boolean = false) {
+    return request<{ success: boolean }>(`/api/db/settings/${key}${isGlobal ? '?global=true' : ''}`, {
+      method: 'DELETE'
     })
   },
 

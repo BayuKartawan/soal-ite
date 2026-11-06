@@ -44,6 +44,14 @@ export const currentApiKeys = ref<string[]>([])
 export const currentGeminiModels = ref<GeminiModelOption[]>([...DEFAULT_GEMINI_MODELS])
 
 /**
+ * Bersihkan state API Key di memori saat logout atau ganti user
+ */
+export function resetApiKeysState(): void {
+  currentApiKey.value = ''
+  currentApiKeys.value = []
+}
+
+/**
  * Muat daftar API Key (mendukung backward compatible string tunggal maupun array)
  */
 export async function loadApiKeys(): Promise<string[]> {
@@ -61,10 +69,14 @@ export async function loadApiKeys(): Promise<string[]> {
         return [raw.trim()]
       }
     }
+    // Jika tidak ada key di database (baik personal maupun global), kosongkan cache di memori
+    resetApiKeysState()
+    return []
   } catch (error) {
     console.error('Error reading gemini_api_key from Cloudflare D1:', error)
+    resetApiKeysState()
+    return []
   }
-  return currentApiKeys.value
 }
 
 /**

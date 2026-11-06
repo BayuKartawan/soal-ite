@@ -16,6 +16,7 @@ import {
   saveApiKeysToD1, 
   currentApiKeys 
 } from '~/composables/useCommonData'
+import { d1Client } from '~/services/d1Client'
 
 interface KeyEntry {
   value: string
@@ -39,18 +40,32 @@ const newKeyLabel = ref<string>('')
 const saved = ref<boolean>(false)
 const loading = ref<boolean>(false)
 const saveAsGlobal = ref<boolean>(false)
+const isUsingGlobal = ref<boolean>(false)
 
 onMounted(async () => {
   try {
-    const remoteKeys = await loadApiKeys()
-    if (remoteKeys && remoteKeys.length > 0) {
-      apiKeys.value = remoteKeys.map((k, idx) => ({
-        value: k,
-        label: `Key #${idx + 1}`,
-        show: false
-      }))
+    const details = await d1Client.getSettingDetails<any>('gemini_api_key')
+    if (details && details.value) {
+      const isGlobal = !!details.is_global
+      isUsingGlobal.value = isGlobal && !isAdmin.value
+      saveAsGlobal.value = isGlobal && isAdmin.value
+
+      // Jika user adalah guru dan key berasal dari fallback global sekolah:
+      // Jangan ekspos plaintext key sekolah ke form pribadi guru!
+      if (isGlobal && !isAdmin.value) {
+        apiKeys.value = []
+      } else {
+        const raw = details.value
+        const remoteKeys: any[] = Array.isArray(raw) ? raw : [raw]
+        apiKeys.value = remoteKeys.filter(Boolean).map((k, idx) => ({
+          value: typeof k === 'string' ? k : k?.key || '',
+          label: `Key #${idx + 1}`,
+          show: false
+        }))
+      }
     } else {
       apiKeys.value = []
+      isUsingGlobal.value = false
     }
   } catch (e) {
     console.warn('Gagal memuat API Key dari D1:', e)
@@ -124,6 +139,20 @@ const saveAllKeys = async (): Promise<void> => {
     saved.value = false
   }, 2500)
 }
+
+const clearAllKeys = async (): Promise<void> => {
+  if (!confirm('Apakah Anda yakin ingin menghapus semua API Key yang tersimpan?')) return
+  loading.value = true
+  try {
+    await d1Client.deleteSetting('gemini_api_key', isAdmin.value && saveAsGlobal.value)
+    apiKeys.value = []
+    notify('Daftar API Key berhasil dihapus dari Cloudflare D1', 'info')
+  } catch (err: any) {
+    notify(`Gagal menghapus API Key: ${err.message}`, 'error')
+  } finally {
+    loading.value = false
+  }
+}
 </script>
 
 <template>
@@ -159,10 +188,28 @@ const saveAllKeys = async (): Promise<void> => {
         </span>
       </div>
 
+      <!-- Banner Menggunakan Global Key Sekolah -->
+      <div v-if="isUsingGlobal" class="p-4 rounded-2xl bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200/60 dark:border-indigo-800/40 flex items-start gap-3">
+        <div class="p-2 bg-indigo-500/10 rounded-xl text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5">
+          <Layers class="w-5 h-5" />
+        </div>
+        <div class="space-y-1 text-xs">
+          <div class="font-bold text-indigo-900 dark:text-indigo-200">
+            Menggunakan Konfigurasi API Key Sekolah
+          </div>
+          <p class="text-indigo-700/80 dark:text-indigo-300/80 leading-relaxed">
+            Administrator telah menyediakan API Key Gemini untuk sekolah. Anda sudah dapat langsung membuat soal dan kisi-kisi dengan AI tanpa perlu memasukkan key sendiri. 
+            Jika Anda ingin menggunakan kuota API Key Google pribadi, silakan tambahkan di formulir di bawah ini.
+          </p>
+        </div>
+      </div>
+
       <!-- Empty State -->
       <div v-if="apiKeys.length === 0" class="p-6 text-center rounded-2xl bg-slate-50 dark:bg-slate-950/40 border border-dashed border-slate-300 dark:border-white/10 space-y-2">
         <p class="text-xs sm:text-sm text-slate-500 dark:text-gray-400">
-          Belum ada API Key yang tersimpan. Tambahkan satu atau beberapa API Key di bawah ini.
+          {{ isUsingGlobal 
+            ? 'Belum ada API Key pribadi. Anda saat ini menggunakan kuota API Key default sekolah.' 
+            : 'Belum ada API Key yang tersimpan. Tambahkan satu atau beberapa API Key di bawah ini.' }}
         </p>
       </div>
 
@@ -295,11 +342,22 @@ const saveAllKeys = async (): Promise<void> => {
 
       <!-- Action Button -->
       <div class="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-4 border-t border-slate-100 dark:border-white/5">
-        <div v-if="saved" class="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 text-xs font-semibold animate-in fade-in">
-          <ShieldCheck :size="16" />
-          <span>Daftar API Key berhasil disimpan!</span>
+        <div class="flex items-center gap-2">
+          <div v-if="saved" class="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 text-xs font-semibold animate-in fade-in">
+            <ShieldCheck :size="16" />
+            <span>Daftar API Key berhasil disimpan!</span>
+          </div>
+          <button
+            v-if="apiKeys.length > 0"
+            type="button"
+            @click="clearAllKeys"
+            :disabled="loading"
+            class="text-xs text-rose-500 hover:text-rose-600 dark:hover:text-rose-400 font-semibold flex items-center gap-1.5 px-3 py-2 rounded-xl hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+          >
+            <Trash2 :size="14" />
+            <span>Hapus Semua Key</span>
+          </button>
         </div>
-        <div v-else></div>
 
         <button
           @click="saveAllKeys"

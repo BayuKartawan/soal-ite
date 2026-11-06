@@ -1,5 +1,6 @@
 import { reactive, computed, type ComputedRef } from 'vue'
 import { useNotification, type NotificationType } from './useNotification'
+import { resetApiKeysState } from './useCommonData'
 
 export type ToastType = 'success' | 'error' | 'info' | 'warning'
 
@@ -61,6 +62,13 @@ export function isSessionValid(): boolean {
   const isAuth = localStorage.getItem('is_authenticated') === 'true'
   if (!isAuth) return false
 
+  // Sesi wajib memiliki auth_token (JWT session dari D1 / Sopokdate)
+  const token = localStorage.getItem('auth_token')
+  if (!token) {
+    clearAuthStorage()
+    return false
+  }
+
   // 1. Cek timestamp batas kadaluarsa yang tersimpan
   const expiresAt = localStorage.getItem('auth_expires_at')
   if (expiresAt) {
@@ -72,8 +80,7 @@ export function isSessionValid(): boolean {
   }
 
   // 2. Cek token JWT payload exp jika tersedia
-  const token = localStorage.getItem('auth_token')
-  if (token && token.includes('.')) {
+  if (token.includes('.')) {
     try {
       const parts = token.split('.')
       if (parts.length === 3) {
@@ -190,6 +197,7 @@ export function useAuth(): AuthContext {
         localStorage.removeItem('kisi_history')
         localStorage.removeItem('scan_history')
         localStorage.removeItem('draft_inputmanual')
+        resetApiKeysState()
       }
 
       // Tetapkan masa aktif login (1 hari = 24 jam)
@@ -258,6 +266,7 @@ export function useAuth(): AuthContext {
       localStorage.removeItem('kisi_history')
       localStorage.removeItem('scan_history')
       localStorage.removeItem('draft_inputmanual')
+      resetApiKeysState()
     }
 
     if (reason) {
