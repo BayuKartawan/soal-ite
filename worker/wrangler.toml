@@ -67,5 +67,5 @@ database_name = "sopokdate-db"
 database_id = "69393a59-4a24-4035-aff3-3cea05d5f9f9"
 
 [env.production.vars]
-CORS_ORIGIN = "https://sopoqtes.pages.dev,http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173"
+CORS_ORIGIN = "https://sopoqtes.vercel.app,https://sopoqtes.pages.dev,http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173"
 API_SECRET = "sopoqtes_sec_5642161ed6ad676e53e5aa74532c6c4a4c01d417d6c94ab0caee42f20eae21e7"
