@@ -84,9 +84,12 @@ export async function authMiddleware(c: Context<{ Bindings: Env }>, next: Next) 
   const providedKey = c.req.header('x-api-key') || c.req.header('X-Api-Key')
 
   if (!providedKey || providedKey !== apiSecret) {
+    // Detail teknis dicatat di log server worker (wrangler tail)
+    console.warn(`[AUTH] Akses API ditolak: header X-Api-Key ${providedKey ? 'tidak cocok' : 'hilang/kosong'}`)
+
     return c.json({
       success: false,
-      error: 'Unauthorized — Token API key tidak valid atau tidak cocok dengan konfigurasi server worker'
+      error: 'Unauthorized — Akses ke layanan tidak diizinkan.'
     }, 401)
   }
 

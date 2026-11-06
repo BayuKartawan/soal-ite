@@ -175,7 +175,16 @@ export function useAuth(): AuthContext {
       const data = await res.json()
 
       if (!res.ok || !data.success) {
-        const errorMsg = data.error || 'Login gagal. Periksa kembali username dan kata sandi.'
+        // Jika error penolakan akses tingkat gateway/API secret (bukan salah password)
+        const isGatewayAuthError = res.status === 401 && (
+          data.error?.includes('Unauthorized') ||
+          data.error?.includes('Akses ke layanan tidak diizinkan') ||
+          data.error?.includes('Token API key')
+        )
+        const errorMsg = isGatewayAuthError
+          ? 'Gagal terhubung ke layanan autentikasi server. Silakan hubungi administrator.'
+          : (data.error || 'Login gagal. Periksa kembali username dan kata sandi Anda.')
+
         showToast(errorMsg, 'error')
         return { success: false, error: errorMsg }
       }
@@ -220,7 +229,7 @@ export function useAuth(): AuthContext {
       return { success: true, user: state.user }
     } catch (err: any) {
       const errorMsg = err.message?.includes('Failed to fetch')
-        ? 'Tidak dapat terhubung ke server Worker. Pastikan worker aktif di port 8787.'
+        ? 'Tidak dapat terhubung ke server backend. Periksa koneksi atau pastikan server aktif.'
         : (err.message || 'Terjadi kesalahan saat menghubungi server.')
       
       showToast(errorMsg, 'error')
