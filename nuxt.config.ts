@@ -51,8 +51,8 @@ export default defineNuxtConfig({
   },
 
   runtimeConfig: {
-    workerUrl: process.env.VITE_WORKER_URL || 'http://127.0.0.1:8787',
-    workerApiKey: process.env.VITE_WORKER_API_KEY || '',
+    workerUrl: process.env.WORKER_URL || process.env.VITE_WORKER_URL || 'http://127.0.0.1:8787',
+    workerApiKey: process.env.WORKER_API_KEY || process.env.VITE_WORKER_API_KEY || '',
     public: {
       workerUrl: process.env.VITE_WORKER_URL || '',
       workerApiKey: process.env.VITE_WORKER_API_KEY || '',

@@ -7,8 +7,8 @@
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig(event)
   const configuredUrl = typeof config.workerUrl === 'string' ? config.workerUrl : ''
-  const workerBaseUrl = (configuredUrl || process.env.VITE_WORKER_URL || 'http://127.0.0.1:8787').replace(/\/$/, '')
-  const apiKey = (config.workerApiKey as string) || (config.public?.workerApiKey as string) || process.env.VITE_WORKER_API_KEY || ''
+  const workerBaseUrl = (configuredUrl || process.env.WORKER_URL || process.env.VITE_WORKER_URL || 'http://127.0.0.1:8787').replace(/\/$/, '')
+  const apiKey = (config.workerApiKey as string) || process.env.WORKER_API_KEY || (config.public?.workerApiKey as string) || process.env.VITE_WORKER_API_KEY || ''
 
   const url = getRequestURL(event)
   const target = `${workerBaseUrl}${url.pathname}${url.search}`

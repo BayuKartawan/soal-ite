@@ -14,8 +14,9 @@ import { d1Client } from '~/services/d1Client'
 
 const router = useRouter()
 const { notify } = useNotification()
+const config = useRuntimeConfig()
 
-const workerUrl = import.meta.env.VITE_WORKER_URL || 'http://127.0.0.1:8787'
+const workerUrl = (config.public?.workerUrl as string) || (import.meta as any).env?.VITE_WORKER_URL || 'http://127.0.0.1:8787'
 const dbStatus = ref<'idle' | 'checking' | 'connected' | 'error'>('idle')
 const dbStatusMsg = ref<string>('')
 const syncing = ref<boolean>(false)
