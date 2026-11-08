@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import type { Env, KisiKisiRecord } from '../../types'
 import { getCurrentUser } from '../../middleware/auth'
 import { requireDb } from '../../middleware/db'
+import { enrichWithCreatorInfo } from '../../utils/user'
 
 export const kisiRoutes = new Hono<{ Bindings: Env }>()
 kisiRoutes.use('*', requireDb)
@@ -14,9 +15,8 @@ kisiRoutes.get('/', async (c) => {
     const { quiz_id, user_id } = c.req.query()
 
     let query = `
-      SELECT k.*, u.display_name AS creator_name, u.username AS creator_username
+      SELECT k.*
       FROM kisi_kisi k
-      LEFT JOIN users u ON k.user_id = u.id
       WHERE 1=1
     `
     const params: (string | number)[] = []
@@ -34,14 +34,17 @@ kisiRoutes.get('/', async (c) => {
     }
 
     if (quiz_id) {
-      query += ' AND k.quiz_id = ?'
-      params.push(quiz_id)
+      query += ' AND (k.quiz_id = ? OR k.id = ?)'
+      params.push(quiz_id, quiz_id)
     }
 
     query += ' ORDER BY k.created_at DESC'
 
     const stmt = params.length ? db.prepare(query).bind(...params) : db.prepare(query)
     const { results } = await stmt.all<KisiKisiRecord>()
+
+    const authDb = c.env.AUTH_DB || c.env.DB
+    await enrichWithCreatorInfo(results, authDb)
 
     const parsed = results.map(k => ({
       ...k,

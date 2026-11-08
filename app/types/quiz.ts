@@ -6,6 +6,8 @@ export interface QuestionItem {
   id?: number | string
   no?: number
   tipe?: 'pilgan' | 'isian' | 'uraian' | string
+  level?: 'L1' | 'L2' | 'L3' | string
+  materi?: string
   pertanyaan?: string
   pilihan?: string[]
   opsi?: string[]

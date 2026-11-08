@@ -3,7 +3,7 @@ definePageMeta({
   name: 'Beranda'
 })
 
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { 
   FileText, 
@@ -20,7 +20,11 @@ import { useAuth } from '~/composables/useAuth'
 import ApiKeyModal from '../components/ApiKeyModal.vue'
 
 const router = useRouter()
-const { isAuthenticated } = useAuth()
+const { isAuthenticated, user } = useAuth()
+
+const userName = computed<string>(() => {
+  return user.value?.display_name || user.value?.name || user.value?.username || ''
+})
 
 import { currentApiKey, loadApiKey } from '../composables/useCommonData'
 
@@ -67,14 +71,13 @@ const goToLogin = (): void => {
       <!-- Content (Heading & Button) -->
       <div class="relative z-10 flex flex-col items-center">
         <div class="space-y-1.5 mb-8">
-          <h1 class="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight leading-tight">
-            <span class="text-slate-900 dark:text-slate-50">Selamat Datang di </span>
-            <span class="bg-linear-to-r from-indigo-600 via-purple-600 to-rose-500 dark:from-indigo-400 dark:via-purple-300 dark:to-pink-400 bg-clip-text text-transparent font-black">
-              {{ appName }}
+          <h1 class="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight leading-tight">
+            <span class="bg-linear-to-r from-indigo-600 via-purple-600 to-rose-500 dark:from-indigo-400 dark:via-purple-300 dark:to-pink-400 bg-clip-text text-transparent">
+              Selamat Datang
             </span>
           </h1>
-          <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium tracking-wide">
-            oleh bayu kartawan
+          <p v-if="userName" class="text-sm sm:text-base text-slate-600 dark:text-slate-300 font-semibold tracking-wide">
+            {{ userName }}
           </p>
         </div>
 
@@ -85,7 +88,7 @@ const goToLogin = (): void => {
             class="group inline-flex items-center gap-2.5 px-8 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold text-sm sm:text-base shadow-lg shadow-indigo-600/25 hover:shadow-indigo-600/35 border border-indigo-500/50 hover:border-indigo-400 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 cursor-pointer"
           >
             <FileText :size="18" class="text-indigo-200 group-hover:scale-110 transition-transform duration-200" />
-            <span>Buat Soal</span>
+            <span>Buat Soal dengan AI</span>
           </button>
         </div>
       </div>

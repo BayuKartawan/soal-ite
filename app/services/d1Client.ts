@@ -203,6 +203,26 @@ export const d1Client = {
     })
   },
 
+  async checkDuplicateApiKey(key: string | string[], isGlobal: boolean = false): Promise<{ isDuplicate: boolean; message?: string; owner?: string }> {
+    try {
+      const res = await request<{ success: boolean; isDuplicate: boolean; message?: string; owner?: string }>('/api/db/settings/check-duplicate-key', {
+        method: 'POST',
+        body: JSON.stringify({ key, isGlobal })
+      })
+      if (res) {
+        return {
+          isDuplicate: !!res.isDuplicate,
+          message: res.message,
+          owner: res.owner
+        }
+      }
+      return { isDuplicate: false }
+    } catch {
+      // Fallback toleran jika offline/unreachable
+      return { isDuplicate: false }
+    }
+  },
+
   async deleteSetting(key: string, isGlobal: boolean = false) {
     return request<{ success: boolean }>(`/api/db/settings/${key}${isGlobal ? '?global=true' : ''}`, {
       method: 'DELETE'

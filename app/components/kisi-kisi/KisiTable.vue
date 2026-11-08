@@ -43,6 +43,13 @@ const isArabicText = (text?: string): boolean => {
   return /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(text)
 }
 
+const isSameMateriAsPrev = (index: number): boolean => {
+  if (index === 0) return false
+  const current = (paginatedResults.value[index]?.materi || paginatedResults.value[index]?.Materi || '').trim().toLowerCase()
+  const prev = (paginatedResults.value[index - 1]?.materi || paginatedResults.value[index - 1]?.Materi || '').trim().toLowerCase()
+  return current !== '' && current === prev
+}
+
 
 const goToPage = async (page: number): Promise<void> => {
   if (page >= 1 && page <= totalPages.value) {
@@ -125,7 +132,8 @@ onMounted(() => {
               <th class="px-5 py-4 text-xs sm:text-sm font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider whitespace-nowrap min-w-72 sm:min-w-80">
                 Indikator Soal
               </th>
-              <th class="px-5 py-4 text-xs sm:text-sm font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider whitespace-nowrap text-center">
+              <th class="px-5 py-4 text-xs sm:text-sm font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider whitespace-nowrap text-center cursor-help"
+                title="Level Kognitif Asesmen Standar Nasional: L1 (Pemahaman), L2 (Aplikasi), L3 (Penalaran / HOTS)">
                 Level
               </th>
               <th class="px-5 py-4 text-xs sm:text-sm font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider whitespace-nowrap text-center">
@@ -140,12 +148,18 @@ onMounted(() => {
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-200 dark:divide-white/5">
-            <tr v-for="item in paginatedResults" :key="item.no"
-              class="hover:bg-slate-50 dark:hover:bg-white/5 transition-colors">
+            <tr v-for="(item, idx) in paginatedResults" :key="item.no"
+              class="hover:bg-slate-50 dark:hover:bg-white/5 transition-colors"
+              :class="{ 'border-t-2 border-slate-300 dark:border-white/20': !isSameMateriAsPrev(idx) && idx > 0 }">
               <td class="px-5 py-4 text-sm sm:text-base font-bold text-slate-900 dark:text-indigo-200 align-top">{{ item.no }}</td>
               <td class="px-5 py-4 text-sm sm:text-base font-medium text-slate-800 dark:text-gray-200 text-left align-top leading-relaxed"
                 :class="isArabicText(item.materi || item.Materi) ? 'font-arabic-ui' : 'font-sans'">
-                {{ item.materi || item.Materi }}
+                <div class="flex items-start gap-1.5">
+                  <span v-if="isSameMateriAsPrev(idx)" class="text-xs text-indigo-500 dark:text-indigo-400 font-bold select-none shrink-0" title="Kelompok materi pokok sama">↳</span>
+                  <span :class="{ 'text-slate-600 dark:text-slate-400': isSameMateriAsPrev(idx) }">
+                    {{ item.materi || item.Materi }}
+                  </span>
+                </div>
               </td>
               <td class="px-5 py-4 text-sm sm:text-base text-slate-700 dark:text-gray-300 leading-relaxed text-left align-top"
                 :class="isArabicText(item.indikator || item.IndikatorSoal) ? 'font-arabic-ui' : 'font-sans'">
@@ -156,7 +170,9 @@ onMounted(() => {
                   'bg-blue-500/10 text-blue-600 dark:text-blue-400': (item.level || item.LevelKognitif) === 'L1',
                   'bg-green-500/10 text-green-600 dark:text-green-400': (item.level || item.LevelKognitif) === 'L2',
                   'bg-rose-500/10 text-rose-600 dark:text-rose-400': (item.level || item.LevelKognitif) === 'L3',
-                }" class="text-xs sm:text-[13px] font-bold px-2.5 py-1 rounded-lg border border-current opacity-90 inline-block">
+                }" 
+                :title="(item.level || item.LevelKognitif) === 'L1' ? 'Level 1: Pengetahuan & Pemahaman (C1 - C2)' : (item.level || item.LevelKognitif) === 'L3' ? 'Level 3: Penalaran / HOTS (C4 - C6)' : 'Level 2: Aplikasi & Penerapan (C3)'"
+                class="text-xs sm:text-[13px] font-bold px-2.5 py-1 rounded-lg border border-current opacity-90 inline-block cursor-help shadow-2xs">
                   {{ item.level || item.LevelKognitif }}
                 </span>
               </td>

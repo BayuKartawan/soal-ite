@@ -10,10 +10,11 @@ import {
   ChevronRight,
   FileSpreadsheet,
   PenLine,
-  FolderOpen
+  FolderOpen,
+  Heart
 } from 'lucide-vue-next'
 import { useRouter, useRoute } from 'vue-router'
-import { ref, computed, onMounted, onUnmounted, type Component } from 'vue'
+import { ref, computed, type Component } from 'vue'
 
 interface NavItem {
   name: string
@@ -68,104 +69,91 @@ const handleNavClick = (): void => {
   }
 }
 
-import { currentApiKey, loadApiKey } from '../composables/useCommonData'
-
-const hasApiKey = computed<boolean>(() => !!currentApiKey.value)
-
-onMounted(async () => {
-  if (!currentApiKey.value) {
-    await loadApiKey()
-  }
-})
-
 const appName = 'sopoqtes'
 </script>
 
 <template>
   <aside 
-  class="hidden lg:flex h-screen bg-white dark:bg-slate-900 border-r border-slate-300 dark:border-slate-800 flex-col fixed left-0 top-0 z-60 transition-all duration-300 ease-in-out print:hidden"
-  :class="isCollapsed ? 'w-20' : 'w-64'"
+    class="hidden lg:flex h-screen bg-white dark:bg-slate-900 border-r border-slate-300 dark:border-slate-800 flex-col fixed left-0 top-0 z-60 transition-all duration-300 ease-in-out print:hidden"
+    :class="isCollapsed ? 'w-20' : 'w-64'"
   >
- <div class="p-6 flex items-center justify-between overflow-hidden">
- <div class="flex items-center gap-3 min-w-max">
+    <div class="p-6 flex items-center justify-between overflow-hidden">
+      <div class="flex items-center gap-3 min-w-max">
+        <h1 
+          v-show="!isCollapsed"
+          class="text-xl font-bold text-slate-900 dark:text-white transition-opacity duration-300"
+        >
+          {{ appName }}
+        </h1>
+      </div>
+      
+      <button 
+        @click="$emit('toggle-collapse')"
+        class="hidden lg:flex p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-white/10 text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+        :title="isCollapsed ? 'Perluas Sidebar' : 'Ciutkan Sidebar'"
+      >
+        <ChevronLeft v-if="!isCollapsed" :size="18" />
+        <ChevronRight v-else :size="18" />
+      </button>
+    </div>
 
- <h1 
- v-show="!isCollapsed"
- class="text-xl font-bold text-slate-900 dark:text-white transition-opacity duration-300"
- >
- {{ appName }}
- </h1>
- </div>
- 
- <button 
- @click="$emit('toggle-collapse')"
- class="hidden lg:flex p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-white/10 text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white transition-colors"
- >
- <ChevronLeft v-if="!isCollapsed" :size="18" />
- <ChevronRight v-else :size="18" />
- </button>
- </div>
-
- <nav class="flex-1 px-3 space-y-2 mt-4 overflow-x-hidden">
- <NuxtLink
- v-for="item in navItems"
- :key="item.path"
- :to="item.path"
- @click="handleNavClick"
- class="flex items-center gap-3 px-3 py-3 rounded-xl transition-all duration-200 group border"
-  :class="[
-  isActive(item.path) 
-  ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/40 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800' 
-  : 'text-slate-600 dark:text-gray-400 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 border-transparent',
-  isCollapsed ? 'justify-center' : ''
-  ]"
- >
- <component 
- :is="item.icon" 
- :size="20" 
- :class="[
- isActive(item.path) ? 'text-indigo-600 dark:text-indigo-400' : 'group-hover:scale-110 transition-transform',
- 'shrink-0'
- ]" 
- />
-    <span 
-      v-show="!isCollapsed"
-      class="font-medium whitespace-nowrap transition-opacity duration-300 inline-flex items-start"
-    >
-      {{ item.name }}
-      <span 
-        v-if="item.isAi" 
-        class="ml-1 -mt-1 text-[7px] px-1 rounded-sm font-bold transition-all duration-200"
+    <nav class="flex-1 px-3 space-y-2 mt-4 overflow-x-hidden">
+      <NuxtLink
+        v-for="item in navItems"
+        :key="item.path"
+        :to="item.path"
+        @click="handleNavClick"
+        class="flex items-center gap-3 px-3 py-3 rounded-xl transition-all duration-200 group border cursor-pointer"
         :class="[
-          isActive(item.path)
-          ? 'bg-indigo-600 text-white shadow-sm'
-          : 'bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-500 group-hover:bg-slate-950 dark:group-hover:bg-white group-hover:text-white dark:group-hover:text-slate-900'
+          isActive(item.path) 
+            ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/40 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800 font-semibold' 
+            : 'text-slate-600 dark:text-gray-400 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 border-transparent',
+          isCollapsed ? 'justify-center' : ''
         ]"
       >
-        AI
-      </span>
-    </span>
- </NuxtLink>
- </nav>
+        <component 
+          :is="item.icon" 
+          :size="20" 
+          :class="[
+            isActive(item.path) ? 'text-indigo-600 dark:text-indigo-400' : 'group-hover:scale-110 transition-transform',
+            'shrink-0'
+          ]" 
+        />
+        <span 
+          v-show="!isCollapsed"
+          class="font-medium whitespace-nowrap transition-opacity duration-300 inline-flex items-start"
+        >
+          {{ item.name }}
+          <span 
+            v-if="item.isAi" 
+            class="ml-1 -mt-1 text-[7px] px-1 rounded-sm font-bold transition-all duration-200"
+            :class="[
+              isActive(item.path)
+                ? 'bg-indigo-600 text-white shadow-sm'
+                : 'bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-500 group-hover:bg-slate-950 dark:group-hover:bg-white group-hover:text-white dark:group-hover:text-slate-900'
+            ]"
+          >
+            AI
+          </span>
+        </span>
+      </NuxtLink>
+    </nav>
 
- <div class="p-4 border-t border-slate-300 dark:border-white/5 overflow-hidden">
-  <div 
-  class="p-4 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 transition-all duration-300"
-  :class="isCollapsed ? 'p-2' : 'p-4'"
-  >
- <template v-if="!isCollapsed">
- <p class="text-xs text-slate-500 dark:text-gray-400 mb-2 uppercase tracking-wider font-bold">Status API</p>
- <div class="flex items-center gap-2">
- <div class="w-2 h-2 rounded-full" :class="hasApiKey ? 'bg-green-500' : 'bg-red-500'"></div>
- <span class="text-sm text-slate-700 dark:text-gray-300 font-medium whitespace-nowrap">{{ hasApiKey ? 'Terhubung' : 'Belum Dikonfigurasi' }}</span>
- </div>
- </template>
- <template v-else>
- <div class="flex justify-center">
- <div class="w-2.5 h-2.5 rounded-full" :class="hasApiKey ? 'bg-green-500' : 'bg-red-500'"></div>
- </div>
- </template>
- </div>
- </div>
- </aside>
+    <!-- Footer Sidebar: Info Pembuat -->
+    <div class="p-4 border-t border-slate-200 dark:border-white/5 overflow-hidden">
+      <div v-if="!isCollapsed" class="flex flex-col items-center justify-center text-center gap-0.5 py-1 select-none">
+        <span class="text-[11px] text-slate-400 dark:text-gray-400">
+          Dibuat oleh
+        </span>
+        <span class="text-xs font-semibold text-slate-700 dark:text-gray-200 flex items-center justify-center gap-1">
+          <span class="font-bold text-slate-800 dark:text-white">Bayu Kartawan</span>
+          <span class="text-[11px] font-normal text-slate-400 dark:text-gray-400">dengan</span>
+          <Heart :size="12" class="text-rose-500 fill-rose-500 shrink-0 inline-block animate-pulse" />
+        </span>
+      </div>
+      <div v-else class="flex justify-center py-2" title="Dibuat oleh Bayu Kartawan dengan ❤️">
+        <Heart :size="16" class="text-rose-500 fill-rose-500 shrink-0 animate-pulse" />
+      </div>
+    </div>
+  </aside>
 </template>

@@ -9,7 +9,7 @@ interface Props {
 
 const props = defineProps<Props>()
 
-const imageTagRegex = /\[Sisipkan gambar:\s*([\s\S]*?)\]|\[sisipgambar:\s*([\s\S]*?)\]|\[Sisipkan gambar\]/i
+const imageTagRegex = /\[(?:Sisipkan\s+)?(?:gambar\s+ilustrasi|gambar|ilustrasi|image|foto)(?::\s*([\s\S]*?))?\]|\[sisipgambar(?::\s*([\s\S]*?))?\]/i
 
 const imageInstruction = computed<string | null>(() => {
   if (!props.question.pertanyaan) return null
@@ -51,6 +51,28 @@ const getTypeBadge = (question: QuestionItem): { text: string; class: string } =
   }
   return { text: '?', class: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-white/10' }
 }
+
+const getLevelBadge = (level?: string): { text: string; class: string; tooltip: string } => {
+  const lvl = String(level || '').toUpperCase()
+  if (lvl.includes('1')) {
+    return {
+      text: 'L1',
+      class: 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-blue-200/80 dark:border-blue-800/40',
+      tooltip: 'Level 1: Pengetahuan & Pemahaman (LOTS)'
+    }
+  } else if (lvl.includes('3')) {
+    return {
+      text: 'L3',
+      class: 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200/80 dark:border-rose-800/40',
+      tooltip: 'Level 3: Penalaran & Analisis (HOTS)'
+    }
+  }
+  return {
+    text: 'L2',
+    class: 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-800/40',
+    tooltip: 'Level 2: Aplikasi & Penerapan (MOTS)'
+  }
+}
 </script>
 
 <template>
@@ -60,7 +82,7 @@ const getTypeBadge = (question: QuestionItem): { text: string; class: string } =
       <!-- Header Nomor & Tipe -->
       <div
         class="flex items-center justify-between sm:flex-col sm:items-center sm:justify-start gap-2 shrink-0 pb-2 sm:pb-0 border-b sm:border-b-0 border-slate-100 dark:border-white/5">
-        <div class="flex items-center sm:flex-col gap-2">
+        <div class="flex items-center sm:flex-col gap-1.5 sm:gap-2">
           <span
             class="w-7 h-7 sm:w-10 sm:h-10 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 rounded-lg sm:rounded-xl flex items-center justify-center font-bold text-xs sm:text-base">
             {{ question.no }}
@@ -68,6 +90,12 @@ const getTypeBadge = (question: QuestionItem): { text: string; class: string } =
           <span :class="getTypeBadge(question).class"
             class="text-[9px] sm:text-[10px] font-bold px-2 py-0.5 sm:py-1 rounded sm:rounded-md uppercase border">
             {{ getTypeBadge(question).text }}
+          </span>
+          <span v-if="question.level"
+            :class="getLevelBadge(question.level).class"
+            :title="getLevelBadge(question.level).tooltip"
+            class="text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 sm:py-1 rounded sm:rounded-md uppercase border cursor-help shadow-2xs">
+            {{ getLevelBadge(question.level).text }}
           </span>
         </div>
         <span v-if="question.kunci"
@@ -78,6 +106,12 @@ const getTypeBadge = (question: QuestionItem): { text: string; class: string } =
 
       <!-- Konten Pertanyaan & Jawaban -->
       <div class="space-y-2.5 sm:space-y-4 flex-1 min-w-0">
+        <!-- Tag Materi Pokok (Jika Ada) -->
+        <div v-if="question.materi" class="flex items-center gap-1.5 text-left">
+          <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-gray-300 border border-slate-200/80 dark:border-white/10">
+            Materi: {{ question.materi }}
+          </span>
+        </div>
         <!-- Teks Bagian Awal Pertanyaan -->
         <p v-if="questionParts.before"
           class="whitespace-pre-line text-slate-900 dark:text-white text-sm sm:text-base font-normal sm:font-medium leading-relaxed text-left"

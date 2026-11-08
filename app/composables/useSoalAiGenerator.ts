@@ -50,6 +50,19 @@ export function useSoalAiGenerator(
         }
       }
 
+      // Normalisasi level kognitif (L1, L2, L3)
+      let rawLevel = String(q.level || q.level_kognitif || q.levelKognitif || '').toUpperCase().trim()
+      if (rawLevel.includes('3') || rawLevel.includes('HOTS')) {
+        q.level = 'L3'
+      } else if (rawLevel.includes('1') || rawLevel.includes('LOTS')) {
+        q.level = 'L1'
+      } else {
+        q.level = 'L2'
+      }
+
+      // Normalisasi materi pokok jika ada
+      q.materi = (q.materi || q.topik || q.materi_pokok || '').trim()
+
       return q
     })
   }
@@ -77,8 +90,10 @@ export function useSoalAiGenerator(
         isianCount: config.value.isianCount,
         uraianCount: config.value.uraianCount,
         model: config.value.model,
-        includeWacana: config.value.includeWacana,
-        includeGambar: config.value.includeGambar,
+        includeWacana: Boolean(config.value.includeWacana),
+        includeGambar: Boolean(config.value.includeGambar),
+        include_wacana: config.value.includeWacana ? 1 : 0,
+        include_gambar: config.value.includeGambar ? 1 : 0,
         gradePercentages: { ...config.value.gradePercentages },
         results: data,
         count: totalQuestions.value || data.length,
@@ -145,8 +160,8 @@ export function useSoalAiGenerator(
           pilganOptions: d1Quiz.pilgan_options ?? d1Quiz.pilganOptions,
           isianCount: d1Quiz.isian_count ?? d1Quiz.isianCount,
           uraianCount: d1Quiz.uraian_count ?? d1Quiz.uraianCount,
-          includeWacana: d1Quiz.include_wacana ?? d1Quiz.includeWacana,
-          includeGambar: d1Quiz.include_gambar ?? d1Quiz.includeGambar
+          includeWacana: Boolean(d1Quiz.includeWacana === true || d1Quiz.include_wacana === 1 || d1Quiz.include_wacana === '1' || d1Quiz.include_wacana === true || d1Quiz.includeWacana === 1),
+          includeGambar: Boolean(d1Quiz.includeGambar === true || d1Quiz.include_gambar === 1 || d1Quiz.include_gambar === '1' || d1Quiz.include_gambar === true || d1Quiz.includeGambar === 1)
         }
       }
     } catch (e) {
@@ -180,6 +195,31 @@ export function useSoalAiGenerator(
     const countIsian = item.isianCount ?? normResults.filter(q => q.tipe === 'isian').length
     const countUraian = item.uraianCount ?? normResults.filter(q => q.tipe === 'uraian').length
 
+    let isWacana = Boolean(
+      item.includeWacana === true ||
+      item.includeWacana === 1 ||
+      item.includeWacana === '1' ||
+      item.include_wacana === 1 ||
+      item.include_wacana === '1' ||
+      item.include_wacana === true
+    )
+    let isGambar = Boolean(
+      item.includeGambar === true ||
+      item.includeGambar === 1 ||
+      item.includeGambar === '1' ||
+      item.include_gambar === 1 ||
+      item.include_gambar === '1' ||
+      item.include_gambar === true
+    )
+
+    // Fallback cerdas: Jika record lama belum mencatat flag wacana/gambar, deteksi dari isi pertanyaan
+    if (!isWacana && Array.isArray(normResults)) {
+      isWacana = normResults.some((q: any) => /bacalah\s+teks/i.test(q.pertanyaan || ''))
+    }
+    if (!isGambar && Array.isArray(normResults)) {
+      isGambar = normResults.some((q: any) => /\[(?:sisipkan\s+)?(?:gambar|ilustrasi)/i.test(q.pertanyaan || '') || !!q.gambar)
+    }
+
     config.value = {
       curriculum: item.curriculum || '',
       subject: item.subject || '',
@@ -195,8 +235,8 @@ export function useSoalAiGenerator(
       model: item.model || geminiModels[0].value,
       examName: item.examName || '',
       examNameCustom: item.examNameCustom || '',
-      includeWacana: item.includeWacana || false,
-      includeGambar: item.includeGambar || false,
+      includeWacana: isWacana,
+      includeGambar: isGambar,
       gradePercentages: item.gradePercentages || { '4': 20, '5': 30, '6': 50 }
     }
     results.value = normResults
@@ -227,38 +267,94 @@ export function useSoalAiGenerator(
         .map(t => isUjianMadrasah.value ? `Kelas ${t.grade}: ${t.text.trim()}` : t.text.trim())
         .join(', ')
 
+      const isWacanaActive = Boolean(config.value.includeWacana)
+      const isGambarActive = Boolean(config.value.includeGambar)
+
       let sections: string[] = []
       let jsonStructureExamples: string[] = []
 
       if ((config.value.pilganCount ?? 0) > 0) {
-        sections.push(`
+        let pilganDesc = `
 BAGIAN 1 - PILIHAN GANDA (${config.value.pilganCount} soal)
 - Buat ${config.value.pilganCount} soal pilihan ganda dengan ${config.value.pilganOptions} opsi
 - Setiap soal harus memiliki field "tipe": "pilgan"
-- PENTING: Isi array "pilihan" HANYA dengan teks saja (TIDAK PERLU menyertakan label "a.", "b.", dsb.)`)
+- PENTING: Isi array "pilihan" HANYA dengan teks saja (TIDAK PERLU menyertakan label "a.", "b.", dsb.)`
 
-        const pilganExample = config.value.pilganOptions === 3
-          ? '{ "tipe": "pilgan", "no": 1, "pertanyaan": "...", "pilihan": ["Opsi 1", "Opsi 2", "Opsi 3"], "kunci": "a", "penjelasan": "..." }'
-          : '{ "tipe": "pilgan", "no": 1, "pertanyaan": "...", "pilihan": ["Opsi 1", "Opsi 2", "Opsi 3", "Opsi 4"], "kunci": "a", "penjelasan": "..." }'
-        jsonStructureExamples.push(pilganExample)
+        if (isWacanaActive) {
+          pilganDesc += `\n- WAJIB WACANA: Karena opsi Soal Wacana AKTIF, soal nomor 1 WAJIB diawali teks wacana bacaan untuk menjawab soal nomor 1 sampai 3 (atau 1 sampai 2 jika jumlah soal sedikit). Tuliskan wacana lengkap HANYA di soal nomor 1, soal nomor 2 dan 3 adalah pertanyaan lanjutan tanpa mengulang wacana.`
+        }
+        if (isGambarActive) {
+          pilganDesc += `\n- WAJIB GAMBAR: Karena opsi Soal Bergambar AKTIF, sertakan penanda [Sisipkan gambar: deskripsi objek visual yang spesifik] pada minimal 1-2 butir soal pilihan ganda di dalam teks "pertanyaan".`
+        }
+
+        sections.push(pilganDesc)
+
+        if (isWacanaActive) {
+          const wacanaExample = config.value.pilganOptions === 3
+            ? '{ "tipe": "pilgan", "no": 1, "materi": "Materi Pokok", "level": "L1", "pertanyaan": "Bacalah teks berikut untuk menjawab soal nomor 1 sampai 3!\\n\\nDi taman madrasah yang hijau, pohon mangga tumbuh dengan subur. Akarnya yang kuat menyerap air dan hara dari dalam tanah, batangnya yang kokoh menopang dahan-dahan, dan daunnya yang hijau melakukan proses fotosintesis untuk menghasilkan makanan bagi tumbuhan.\\n\\nBerdasarkan teks di atas, bagian tanaman yang berfungsi menyerap air dan hara dari dalam tanah adalah...", "pilihan": ["Akar pohon mangga", "Batang yang kokoh", "Dahan tanaman"], "kunci": "a", "penjelasan": "Teks bacaan secara eksplisit menyebutkan bahwa akar berfungsi menyerap air dan hara dari dalam tanah." }'
+            : '{ "tipe": "pilgan", "no": 1, "materi": "Materi Pokok", "level": "L1", "pertanyaan": "Bacalah teks berikut untuk menjawab soal nomor 1 sampai 3!\\n\\nDi taman madrasah yang hijau, pohon mangga tumbuh dengan subur. Akarnya yang kuat menyerap air dan hara dari dalam tanah, batangnya yang kokoh menopang dahan-dahan, dan daunnya yang hijau melakukan proses fotosintesis untuk menghasilkan makanan bagi tumbuhan.\\n\\nBerdasarkan teks di atas, bagian tanaman yang berfungsi menyerap air dan hara dari dalam tanah adalah...", "pilihan": ["Akar pohon mangga", "Batang yang kokoh", "Daun-daun hijau", "Dahan tanaman"], "kunci": "a", "penjelasan": "Teks bacaan secara eksplisit menyebutkan bahwa akar berfungsi menyerap air dan hara dari dalam tanah." }'
+          jsonStructureExamples.push(wacanaExample)
+          jsonStructureExamples.push('{ "tipe": "pilgan", "no": 2, "materi": "Materi Pokok", "level": "L2", "pertanyaan": "Berdasarkan wacana tersebut, proses fotosintesis yang menghasilkan makanan bagi tumbuhan terjadi pada bagian...", "pilihan": ["Akar", "Batang", "Daun", "Bunga"], "kunci": "c", "penjelasan": "Fotosintesis pada tumbuhan terjadi di organ daun." }')
+        } else {
+          const pilganExample = config.value.pilganOptions === 3
+            ? '{ "tipe": "pilgan", "no": 1, "materi": "Materi Pokok", "level": "L1", "pertanyaan": "Pertanyaan soal...", "pilihan": ["Opsi 1", "Opsi 2", "Opsi 3"], "kunci": "a", "penjelasan": "..." }'
+            : '{ "tipe": "pilgan", "no": 1, "materi": "Materi Pokok", "level": "L1", "pertanyaan": "Pertanyaan soal...", "pilihan": ["Opsi 1", "Opsi 2", "Opsi 3", "Opsi 4"], "kunci": "a", "penjelasan": "..." }'
+          jsonStructureExamples.push(pilganExample)
+        }
+
+        if (isGambarActive) {
+          const gambarExample = config.value.pilganOptions === 3
+            ? '{ "tipe": "pilgan", "no": 4, "materi": "Materi Pokok", "level": "L2", "pertanyaan": "Perhatikan gambar berikut!\\n[Sisipkan gambar: sebuah pohon mangga rindang lengkap dengan akar, batang yang kokoh, dan daun lebat]\\nBagian pohon pada gambar yang berfungsi menopang seluruh dahan dan daun adalah...", "pilihan": ["Akar", "Batang", "Bunga"], "kunci": "b", "penjelasan": "Batang berfungsi sebagai penopang utama bagian atas pohon." }'
+            : '{ "tipe": "pilgan", "no": 4, "materi": "Materi Pokok", "level": "L2", "pertanyaan": "Perhatikan gambar berikut!\\n[Sisipkan gambar: sebuah pohon mangga rindang lengkap dengan akar, batang yang kokoh, dan daun lebat]\\nBagian pohon pada gambar yang berfungsi menopang seluruh dahan dan daun adalah...", "pilihan": ["Akar", "Batang", "Daun", "Buah"], "kunci": "b", "penjelasan": "Batang berfungsi sebagai penopang utama bagian atas pohon." }'
+          jsonStructureExamples.push(gambarExample)
+        }
       }
 
       if ((config.value.isianCount ?? 0) > 0) {
-        sections.push(`
+        let isianDesc = `
 BAGIAN 2 - ISIAN SINGKAT (${config.value.isianCount} soal)
 - Buat ${config.value.isianCount} soal isian singkat (jawaban maksimal 2-3 kata atau satu kalimat pendek)
 - Nomor urut: 1 sampai ${config.value.isianCount} (mulai dari 1 lagi)
-- Setiap soal harus memiliki field "tipe": "isian"`)
-        jsonStructureExamples.push('{ "tipe": "isian", "no": 1, "pertanyaan": "...", "jawaban_singkat": "...", "penjelasan": "..." }')
+- Setiap soal harus memiliki field "tipe": "isian"`
+        if (isGambarActive && (config.value.pilganCount ?? 0) === 0) {
+          isianDesc += `\n- WAJIB GAMBAR: Sertakan penanda [Sisipkan gambar: deskripsi objek visual] pada minimal 1 soal isian.`
+        }
+        sections.push(isianDesc)
+        jsonStructureExamples.push('{ "tipe": "isian", "no": 1, "materi": "Materi Pokok", "level": "L2", "pertanyaan": "...", "jawaban_singkat": "...", "penjelasan": "..." }')
       }
 
       if ((config.value.uraianCount ?? 0) > 0) {
-        sections.push(`
+        let uraianDesc = `
 BAGIAN 3 - URAIAN (${config.value.uraianCount} soal)
 - Buat ${config.value.uraianCount} soal uraian (jawaban minimal 3-5 kalimat)
 - Nomor urut: 1 sampai ${config.value.uraianCount} (mulai dari 1 lagi)
-- Setiap soal harus memiliki field "tipe": "uraian"`)
-        jsonStructureExamples.push('{ "tipe": "uraian", "no": 1, "pertanyaan": "...", "jawaban_referensi": "...", "penjelasan": "..." }')
+- Setiap soal harus memiliki field "tipe": "uraian"`
+        if (isGambarActive && (config.value.pilganCount ?? 0) === 0 && (config.value.isianCount ?? 0) === 0) {
+          uraianDesc += `\n- WAJIB GAMBAR: Sertakan penanda [Sisipkan gambar: deskripsi objek visual] pada minimal 1 soal uraian.`
+        }
+        sections.push(uraianDesc)
+        jsonStructureExamples.push('{ "tipe": "uraian", "no": 1, "materi": "Materi Pokok", "level": "L3", "pertanyaan": "...", "jawaban_referensi": "...", "penjelasan": "..." }')
+      }
+
+      // Adaptasi otomatis karakteristik bahasa dan kognitif sesuai fase usia siswa MI
+      const gradeNum = parseInt(String(config.value.grade || '4').trim(), 10) || 4
+      let faseInstruction = ''
+      if (gradeNum <= 2) {
+        faseInstruction = `FASE A (KELAS 1 - 2 MI):
+  - Gunakan Bahasa Indonesia yang sangat sederhana, konkret, dan kalimat pendek (maksimal 10-12 kata per pertanyaan).
+  - Konteks soal harus sangat akrab dengan anak usia 6-8 tahun (keluarga, rumah, teman, madrasah, mainan, hewan peliharaan).
+  - HINDARI kata-kata abstrak atau istilah teknis yang berbelit.
+  - Soal bernalar (HOTS) untuk fase ini cukup berupa perbandingan sederhana dua hal konkret atau pemilahan perilaku terpuji/tercela.`
+      } else if (gradeNum <= 4) {
+        faseInstruction = `FASE B (KELAS 3 - 4 MI):
+  - Gunakan kalimat yang jelas, terstruktur, dan mudah dipahami anak usia 8-10 tahun.
+  - Sajikan soal berbasis narasi cerita pendek 1-2 paragraf sederhana atau teks petunjuk.
+  - Hubungkan materi dengan pengalaman nyata/kegiatan sehari-hari siswa di lingkungan sekitar.`
+      } else {
+        faseInstruction = `FASE C (KELAS 5 - 6 MI):
+  - Siswa telah mampu berpikir analitis dan logis (usia 10-12 tahun).
+  - Sajikan wacana yang lebih kaya, studi kasus pemecahan masalah, atau data/tabel/ilustrasi kontekstual.
+  - Soal analitis mencakup pemecahan masalah, hubungan sebab-akibat, perbandingan konsep, dan penarikan kesimpulan.`
       }
 
       let prompt = `Buatkan soal untuk jenjang MI (Madrasah Ibtida'iyah) Kelas ${config.value.grade} dengan Kurikulum ${config.value.curriculum} pada Mata Pelajaran ${config.value.subject}.
@@ -272,28 +368,53 @@ ${isUjianMadrasah.value && activeGrades.value.length > 0 ? `PENTING UNTUK UJIAN 
 Komposisi persentase jumlah soal berdasarkan kelas harus SESUAI ATAU MENDEKATI persentase berikut: ${activeGrades.value.map(g => `Kelas ${g} (${config.value.gradePercentages[g] || 0}%)`).join(', ')}.
 Distribusikan persentase tersebut secara proporsional pada Pilihan Ganda, Isian, dan Uraian sesuai jumlah yang diminta.` : ''}
 
-PENTING:
-- Soal ditujukan untuk evaluasi semester, pastikan bobot soal sesuai dan mencakup materi secara merata
-- SETIAP TIPE SOAL MEMILIKI PENOMORAN SENDIRI yang dimulai dari 1
-- Contoh: PG nomor 1-10, Isian nomor 1-5, Uraian nomor 1-5
-- Gunakan Bahasa Indonesia yang baik dan benar, sesuaikan untuk anak tingkat MI
-- Urutkan hasil dalam array: semua soal pilgan dulu, lalu isian, lalu uraian
-- Jika terdapat teks berbahasa Arab (khususnya untuk mapel agama), WAJIB menyertakan harakat/syakal/baris yang lengkap, sesuai, dan benar.
-${config.value.includeWacana ? `
-BAGIAN BACAAN PANJANG / WACANA:
-KARENA OPSI WACANA DIAKTIFKAN, sesuaikan soal dengan menyertakan teks wacana bacaan panjang untuk menjawab beberapa soal sekaligus secara berurutan.
-CARA MEMASUKKAN WACANA KEDALAM JSON:
-1. JANGAN PERNAH membuat object JSON terpisah khusus untuk teks wacana.
-2. Tuliskan teks wacana bacaan SELURUHNYA ke dalam string value "pertanyaan" HANYA PADA SOAL PERTAMA.
-3. Berikan kalimat awalan: "Bacalah teks berikut untuk menjawab soal nomor [A] sampai [B]!" diikuti karakter enter literal string "\\n\\n" lalu teks wacananya keseluruhan, dan diikuti "\\n\\n" lagi, baru kemudian masukkan pertanyaan soal sebenarnya.
-4. Pada soal-soal berikutnya yang mengacu pada wacana yang sama, Anda TIDAK PERLU lagi memasukkan wacananya.` : ''}
-${config.value.includeGambar ? `
-SOAL BERGAMBAR (ACUAN GAMBAR):
-KARENA OPSI SOAL BERGAMBAR DIAKTIFKAN, buatlah beberapa soal yang membutuhkan gambar sebagai acuan utama pertanyaan.
-CARA MEMASUKKAN GAMBAR:
-1. Sisipkan penanda gambar langsung di dalam teks "pertanyaan" (jangan membuat field JSON baru).
-2. Gunakan format kurung siku seperti ini: [Sisipkan gambar: deskripsi gambar selengkap mungkin]. 
-3. Contoh: "Perhatikan gambar berikut! \\n[Sisipkan gambar: seekor burung elang sedang terbang]\\nApa fungsi dari bagian tubuh yang ditunjuk angka 1?"` : ''}
+STANDAR PEDAGOGIS & KAIDAH PENULISAN BUTIR SOAL (WAJIB DIPATUHI):
+1. TINGKAT PERKEMBANGAN BAHASA SISWA:
+${faseInstruction}
+
+2. DISTRIBUSI LEVEL KOGNITIF & PENETAPAN FIELD LEVEL (WAJIB ADA DI SETIAP BUTIR SOAL):
+- Setiap butir soal WAJIB menyertakan field "level" (berisi "L1", "L2", atau "L3") dan field "materi" (nama lingkup materi pokok butir soal).
+- Proporsi sebaran level kognitif secara keseluruhan:
+  * "L1" (Pengetahuan & Pemahaman / LOTS, C1-C2): ~30% dari total butir soal.
+  * "L2" (Aplikasi & Penerapan / MOTS, C3): ~50% dari total butir soal.
+  * "L3" (Penalaran & Analisis / HOTS, C4-C5): ~20% dari total butir soal.
+- PENTING: Jangan membuat semua soal hanya berupa hafalan definisi teoritis (hindari pertanyaan kering seperti "Apa pengertian dari...", "Sebutkan...", "Siapakah..."). Prioritaskan soal kontekstual (studi kasus / situasi nyata sehari-hari khas Kurikulum Merdeka)!
+- Nilai field "level" dan "materi" ini akan langsung digunakan secara otomatis dalam penyusunan matriks kisi-kisi asesmen, sehingga penetapan level pada butir soal harus valid dan dapat dipertanggungjawabkan.
+
+3. KAIDAH BAKU PENULISAN SOAL PILIHAN GANDA (STANDAR PUSPENDIK):
+- Pokok soal (pertanyaan) harus dirumuskan secara jelas, tegas, dan tidak menimbulkan penafsiran ganda.
+- Setiap pilihan jawaban (opsi) harus homogen, logis, dan MEMILIKI PANJANG TEKS YANG RELATIF SEIMBANG. JANGAN membuat kunci jawaban jauh lebih panjang atau lebih lengkap daripada opsi pengecoh.
+- HINDARI penggunaan kalimat negatif ganda (misalnya: "yang bukan merupakan hal yang tidak boleh"). Jika ada kata pengecualian, WAJIB ditulis dengan huruf kapital tebal: "KECUALI" atau "BUKAN".
+- SEBARAN KUNCI JAWABAN HARUS MERATA DAN ACAK (jangan menumpuk di satu huruf, seimbangkan antara opsi yang tersedia).
+
+4. KEBENARAN FAKTA ILMIAH & KOHERENSI WACANA (ANTI-HALUSINASI - SANGAT PENTING):
+- Setiap teks narasi, wacana, stimulus cerita, dan butir soal WAJIB 100% MASUK AKAL, REALISTIS, DAN SESUAI KAIDAH SAINS DASAR.
+- FOKUS SATU OBJEK UTUH PADA WACANA: Ketika menyusun teks wacana bacaan tentang suatu konsep (misalnya bagian tubuh tumbuhan atau daur hidup), FOKUSKAN wacana pada SATU subjek yang utuh dan nyata.
+  * Contoh bagian tumbuhan: Deskripsikan SATU tanaman pohon buah secara lengkap (misalnya pohon mangga atau pohon apel), jelaskan dari akar yang menyerap air, batang yang kokoh mengalirkan nutrisi, daun yang melakukan fotosintesis, bunga yang mekar, hingga buah matang yang membungkus biji.
+  * DILARANG KERAS MENCAMPURADUKKAN BERBAGAI TANAMAN/HEWAN secara sepotong-sepotong dalam satu paragraf hanya demi menempelkan fungsi organ secara acak (seperti menggabungkan mangga, mawar, dan bayam sekaligus lalu menyebut mawar berbuah). Cerita harus mengalir alami, wajar, dan logis untuk anak usia MI/SD!
+- Kunci jawaban dan pembahasan/penjelasan harus benar secara ilmiah dan dapat dipertanggungjawabkan di hadapan guru dan pengawas.
+
+5. KETENTUAN TEKNIS LAINNYA:
+- Soal ditujukan untuk evaluasi semester, pastikan bobot soal sesuai dan mencakup materi secara merata.
+- SETIAP TIPE SOAL MEMILIKI PENOMORAN SENDIRI yang dimulai dari 1 (Contoh: PG nomor 1-10, Isian nomor 1-5, Uraian nomor 1-5).
+- Urutkan hasil dalam array: semua soal pilgan dulu, lalu isian, lalu uraian.
+- Jika terdapat teks/istilah berbahasa Arab (khususnya untuk mapel agama seperti PAI, Bahasa Arab, Quran Hadis, Akidah Akhlak, Fiqih, SKI), WAJIB menyertakan harakat/syakal/baris yang lengkap, sesuai, dan benar.
+${isWacanaActive ? `
+6. INSTRUKSI MUTLAK: OPSI SOAL WACANA AKTIF (WAJIB DIBUAT)
+- Anda WAJIB membuat stimulus teks wacana bacaan naratif/kontekstual yang bermutu, kaya informasi, dan mengalir alami.
+- Wacana ini digunakan sebagai acuan bersama untuk menjawab soal nomor 1 sampai 3 (atau 1 sampai 2 jika jumlah pilgan sedikit).
+- Tuliskan SELURUH teks wacana bacaan ke dalam string field "pertanyaan" HANYA PADA SOAL NOMOR 1.
+- Format penulisan string "pertanyaan" soal nomor 1 WAJIB:
+  "Bacalah teks berikut untuk menjawab soal nomor 1 sampai 3!\\n\\n[Isi teks wacana 1-2 paragraf yang koheren, kaya informasi, dan logis]\\n\\n[Kalimat pertanyaan untuk nomor 1]"
+- Pada butir soal nomor 2 dan 3 yang mengacu ke wacana tersebut, buat pertanyaan langsung terkait wacana TANPA menuliskan kembali teks wacananya.
+- PRINSIP KOHERENSI: Wacana harus memuat satu kesatuan tema cerita yang logis. Seluruh proses dan bagian yang diceritakan harus terhubung secara alami dan sesuai fakta sains dasar.` : ''}
+${isGambarActive ? `
+7. INSTRUKSI MUTLAK: OPSI SOAL BERGAMBAR AKTIF (WAJIB DIBUAT)
+- Anda WAJIB menyertakan minimal 2 (dua) butir soal yang menggunakan stimulus gambar sebagai acuan utama pertanyaan (misalnya nomor 2 dan nomor 4, atau variasi di isian/uraian).
+- Sisipkan tag gambar langsung di dalam teks string "pertanyaan" dengan format kurung siku PERSIS seperti ini:
+  [Sisipkan gambar: deskripsi objek, diagram, bagan, atau ilustrasi yang spesifik dan detail]
+- Contoh penulisan di dalam field "pertanyaan":
+  "Perhatikan gambar berikut!\\n[Sisipkan gambar: sebuah pohon mangga rindang lengkap dengan akar, batang, dan daun]\\nBagian pohon pada gambar yang berfungsi menopang seluruh dahan adalah..."` : ''}
 
 Format jawaban harus dalam JSON array dengan struktur:
 [
@@ -324,7 +445,7 @@ PENTING: Berikan HANYA JSON array tanpa penjelasan tambahan, tanpa markdown code
               config: {
                 responseMimeType: "application/json",
                 maxOutputTokens: 8192,
-                temperature: 0.7,
+                temperature: 0.2,
               }
             })
             const text = response.text || ''

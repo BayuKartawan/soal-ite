@@ -88,6 +88,113 @@ settingRoutes.get('/:key', async (c) => {
   }
 })
 
+// POST /api/db/settings/check-duplicate-key - Cek apakah API Key sudah dipakai oleh user lain atau setting global
+settingRoutes.post('/check-duplicate-key', async (c) => {
+  try {
+    const db = c.env.DB
+    const currentUser = await getCurrentUser(c)
+    if (!currentUser) {
+      return c.json({ success: false, error: 'Unauthorized' }, 401)
+    }
+
+    const body = await c.req.json<{ key?: string | string[]; isGlobal?: boolean }>()
+    const keyParam = body.key
+    if (!keyParam) {
+      return c.json({ success: true, isDuplicate: false })
+    }
+
+    const keysToCheck = (Array.isArray(keyParam) ? keyParam : [keyParam])
+      .map(k => String(k).trim().replace(/^["']|["']$/g, ''))
+      .filter(Boolean)
+
+    if (keysToCheck.length === 0) {
+      return c.json({ success: true, isDuplicate: false })
+    }
+
+    const isGlobal = body.isGlobal === true
+
+    // 1. Cek di tabel settings global jika user biasa
+    const globalRow = await db.prepare("SELECT value FROM settings WHERE key = 'gemini_api_key'").first<{ value: string }>()
+    if (globalRow && globalRow.value && !isGlobal) {
+      let globalKeys: string[] = []
+      try {
+        const parsed = JSON.parse(globalRow.value)
+        globalKeys = Array.isArray(parsed) ? parsed : [parsed]
+      } catch {
+        globalKeys = [globalRow.value]
+      }
+      globalKeys = globalKeys.map(k => String(k).trim().replace(/^["']|["']$/g, ''))
+
+      for (const k of keysToCheck) {
+        if (globalKeys.includes(k)) {
+          return c.json({
+            success: true,
+            isDuplicate: true,
+            duplicateWith: 'global',
+            message: 'API Key ini sudah terdaftar sebagai konfigurasi default sekolah (Global). Anda tidak perlu menambahkannya lagi.'
+          })
+        }
+      }
+    }
+
+    // 2. Cek di tabel user_settings milik user lain di database sopoqtes (tanpa JOIN lintas database)
+    try {
+      const query = isGlobal
+        ? "SELECT user_id, value FROM user_settings WHERE key = 'gemini_api_key'"
+        : "SELECT user_id, value FROM user_settings WHERE key = 'gemini_api_key' AND user_id != ?"
+
+      const stmt = isGlobal
+        ? db.prepare(query)
+        : db.prepare(query).bind(currentUser.id)
+
+      const { results: otherUserSettings } = await stmt.all<{ user_id: number; value: string }>()
+
+      if (otherUserSettings && otherUserSettings.length > 0) {
+        for (const row of otherUserSettings) {
+          let otherKeys: string[] = []
+          try {
+            const parsed = JSON.parse(row.value)
+            otherKeys = Array.isArray(parsed) ? parsed : [parsed]
+          } catch {
+            otherKeys = [row.value]
+          }
+          otherKeys = otherKeys.map(k => String(k).trim().replace(/^["']|["']$/g, ''))
+
+          for (const k of keysToCheck) {
+            if (otherKeys.includes(k)) {
+              let ownerName = 'Akun Guru Lain'
+              try {
+                const authDb = c.env.AUTH_DB || c.env.DB
+                if (authDb) {
+                  const u = await authDb.prepare("SELECT username, display_name FROM users WHERE id = ?").bind(row.user_id).first<{ username: string; display_name: string | null }>()
+                  if (u) {
+                    ownerName = u.display_name || `@${u.username}`
+                  }
+                }
+              } catch {}
+
+              return c.json({
+                success: true,
+                isDuplicate: true,
+                duplicateWith: 'user',
+                owner: ownerName,
+                message: `API Key ini sudah digunakan oleh akun lain (${ownerName}). Setiap guru wajib menggunakan API Key pribadi dari akun Google masing-masing agar kuota tidak bertabrakan.`
+              })
+            }
+          }
+        }
+      }
+    } catch (dbErr) {
+      console.warn('Gagal memeriksa user_settings untuk duplikasi:', dbErr)
+    }
+
+    return c.json({ success: true, isDuplicate: false })
+  } catch (err: any) {
+    console.error('Error pada check-duplicate-key:', err)
+    return c.json({ success: true, isDuplicate: false, error: err.message })
+  }
+})
+
 // POST /api/db/settings - Simpan setting (user menyimpan ke user_settings, admin bisa simpan global)
 settingRoutes.post('/', async (c) => {
   try {
@@ -109,6 +216,62 @@ settingRoutes.post('/', async (c) => {
 
     const value = typeof body.value === 'object' ? JSON.stringify(body.value) : String(body.value ?? '')
     const isGlobal = body.is_global === true || body.isGlobal === true
+
+    // Proteksi duplikasi lintas pengguna untuk gemini_api_key (aman tanpa JOIN lintas database)
+    if (key === 'gemini_api_key') {
+      try {
+        let candidateKeys: string[] = []
+        try {
+          const parsed = JSON.parse(value)
+          candidateKeys = Array.isArray(parsed) ? parsed : [parsed]
+        } catch {
+          candidateKeys = [value]
+        }
+        candidateKeys = candidateKeys.map(k => String(k).trim().replace(/^["']|["']$/g, '')).filter(Boolean)
+
+        const checkQuery = isGlobal
+          ? "SELECT user_id, value FROM user_settings WHERE key = 'gemini_api_key'"
+          : "SELECT user_id, value FROM user_settings WHERE key = 'gemini_api_key' AND user_id != ?"
+
+        const checkStmt = isGlobal ? db.prepare(checkQuery) : db.prepare(checkQuery).bind(currentUser.id)
+        const { results: others } = await checkStmt.all<{ user_id: number; value: string }>()
+
+        if (others && others.length > 0) {
+          for (const row of others) {
+            let oKeys: string[] = []
+            try {
+              const p = JSON.parse(row.value)
+              oKeys = Array.isArray(p) ? p : [p]
+            } catch {
+              oKeys = [row.value]
+            }
+            oKeys = oKeys.map(k => String(k).trim().replace(/^["']|["']$/g, ''))
+
+            for (const ck of candidateKeys) {
+              if (oKeys.includes(ck)) {
+                let ownerName = 'Akun Guru Lain'
+                try {
+                  const authDb = c.env.AUTH_DB || c.env.DB
+                  if (authDb) {
+                    const u = await authDb.prepare("SELECT username, display_name FROM users WHERE id = ?").bind(row.user_id).first<{ username: string; display_name: string | null }>()
+                    if (u) {
+                      ownerName = u.display_name || `@${u.username}`
+                    }
+                  }
+                } catch {}
+
+                return c.json({
+                  success: false,
+                  error: `API Key ini sudah digunakan oleh akun lain (${ownerName}). Setiap guru wajib menggunakan API Key pribadi dari akun Google masing-masing.`
+                }, 409)
+              }
+            }
+          }
+        }
+      } catch (checkErr) {
+        console.warn('Gagal memeriksa duplikasi sebelum menyimpan setting:', checkErr)
+      }
+    }
 
     // Jika admin meminta simpan secara global
     if (currentUser.role === 'admin' && isGlobal) {

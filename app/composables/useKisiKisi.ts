@@ -1,18 +1,145 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { GoogleGenAI } from '@google/genai'
-import { useCommonData, loadApiKeys, loadApiKey } from './useCommonData'
+import { useCommonData, loadApiKeys } from './useCommonData'
 import { useNotification } from './useNotification'
 import type { KisiResultItem } from '../types/kisiKisi'
 import type { QuizHistoryItem } from '~/types/quiz'
 import { d1Client } from '~/services/d1Client'
+
+/**
+ * Mengurai nomor-nomor butir soal dari string menjadi array angka integer.
+ * Mampu membaca format: "1", "1, 2, 3", "1 - 3", "1 s/d 3", "1; 2", dsb.
+ */
+export function parseQuestionNumbers(val: string | number): number[] {
+  if (typeof val === 'number') return [val]
+  if (!val || typeof val !== 'string') return []
+
+  const numbers: number[] = []
+  const chunks = val.split(/[,;&]/)
+  for (const chunk of chunks) {
+    const trimmed = chunk.trim()
+    const rangeMatch = trimmed.match(/^(\d+)\s*(?:-|–|s\/d|sampai)\s*(\d+)$/i)
+    if (rangeMatch) {
+      const start = parseInt(rangeMatch[1], 10)
+      const end = parseInt(rangeMatch[2], 10)
+      if (!isNaN(start) && !isNaN(end) && start <= end && (end - start) < 100) {
+        for (let i = start; i <= end; i++) {
+          numbers.push(i)
+        }
+        continue
+      }
+    }
+    const singleMatch = trimmed.match(/\b\d+\b/g)
+    if (singleMatch) {
+      for (const s of singleMatch) {
+        const n = parseInt(s, 10)
+        if (!isNaN(n)) numbers.push(n)
+      }
+    }
+  }
+  return numbers
+}
+
+/**
+ * Memformat kumpulan angka nomor soal menjadi string bersih dan terurut.
+ * Contoh: [1, 2, 3] -> "1, 2, 3"
+ */
+export function formatQuestionNumbers(nums: number[]): string {
+  if (nums.length === 0) return ''
+  const sorted = [...new Set(nums)].sort((a, b) => a - b)
+  return sorted.join(', ')
+}
+
+/**
+ * Menggabungkan beberapa butir soal ke dalam 1 baris matriks jika materi pokok,
+ * level kognitif, dan bentuk soalnya sama.
+ */
+export function consolidateKisiItems(items: KisiResultItem[]): KisiResultItem[] {
+  if (!Array.isArray(items) || items.length === 0) return []
+
+  const consolidated: KisiResultItem[] = []
+
+  for (const rawItem of items) {
+    const materi = (rawItem.materi || (rawItem as any).Materi || '').trim()
+    let level = String(rawItem.level || (rawItem as any).LevelKognitif || 'L2').toUpperCase().trim()
+    if (level.includes('3') || level.includes('HOTS')) level = 'L3'
+    else if (level.includes('1') || level.includes('LOTS')) level = 'L1'
+    else level = 'L2'
+
+    const bentuk = (rawItem.bentuk || (rawItem as any).BentukSoal || 'PG').trim()
+    const indikator = (rawItem.indikator || (rawItem as any).IndikatorSoal || '').trim()
+    const rawNoSoal = rawItem.no_soal || (rawItem as any).NomorSoal || ''
+    const parsedNums = parseQuestionNumbers(rawNoSoal)
+    const jumlah = Number(rawItem.jumlah || (rawItem as any).JumlahSoal || (parsedNums.length > 0 ? parsedNums.length : 1))
+
+    const matKey = materi.toLowerCase()
+    const lvlKey = level
+    const bentukKey = bentuk.toLowerCase()
+
+    // Cari baris yang sudah ada dengan materi, level, dan bentuk yang sama
+    const existingIndex = consolidated.findIndex(c =>
+      (c.materi || '').trim().toLowerCase() === matKey &&
+      String(c.level || '').toUpperCase().trim() === lvlKey &&
+      (c.bentuk || '').trim().toLowerCase() === bentukKey
+    )
+
+    if (existingIndex !== -1) {
+      const existing = consolidated[existingIndex]
+      const existingNums = parseQuestionNumbers(existing.no_soal)
+      const combinedNums = [...new Set([...existingNums, ...parsedNums])].sort((a, b) => a - b)
+
+      if (combinedNums.length > 0) {
+        existing.no_soal = formatQuestionNumbers(combinedNums)
+        existing.jumlah = combinedNums.length
+      } else {
+        existing.jumlah = (Number(existing.jumlah) || 1) + jumlah
+        if (rawNoSoal && !existing.no_soal.includes(String(rawNoSoal))) {
+          existing.no_soal = `${existing.no_soal}, ${rawNoSoal}`
+        }
+      }
+
+      // Gabungkan rumusan indikator jika ada konten/KKO baru yang berbeda
+      if (indikator && existing.indikator !== indikator) {
+        const lowerExist = existing.indikator.toLowerCase()
+        const lowerNew = indikator.toLowerCase()
+        if (!lowerExist.includes(lowerNew)) {
+          // Bersihkan prefix umum seperti "Disajikan ..., peserta didik dapat " dari indikator tambahan
+          const actionOnly = indikator.replace(/^disajikan\s+[^,]+,\s*(?:peserta\s+didik\s+dapat\s+)?/i, '').replace(/\.*$/, '').trim()
+          if (actionOnly && !lowerExist.includes(actionOnly.toLowerCase())) {
+            const baseIndikator = existing.indikator.replace(/\.*$/, '')
+            existing.indikator = `${baseIndikator}, serta ${actionOnly}.`
+          }
+        }
+      }
+    } else {
+      consolidated.push({
+        ...rawItem,
+        materi,
+        level,
+        bentuk,
+        indikator,
+        no_soal: parsedNums.length > 0 ? formatQuestionNumbers(parsedNums) : String(rawNoSoal || ''),
+        jumlah: parsedNums.length > 0 ? parsedNums.length : jumlah
+      })
+    }
+  }
+
+  // Beri nomor urut baris berurutan (1, 2, 3...)
+  return consolidated.map((item, idx) => ({
+    ...item,
+    no: idx + 1
+  }))
+}
 
 export function useKisiKisi() {
   const route = useRoute()
   const { geminiModels } = useCommonData()
   const { notify } = useNotification()
 
+  const isInitialLoading = ref<boolean>(true)
   const loading = ref<boolean>(false)
+  const loadingQuizDetails = ref<boolean>(false)
   const loadingMessage = ref<string>('')
   const showApiKeyModal = ref<boolean>(false)
   const quizHistory = ref<QuizHistoryItem[]>([])
@@ -36,41 +163,107 @@ export function useKisiKisi() {
     return name || ''
   })
 
+  /**
+   * Memastikan data butir soal (results) pada dokumen quiz terisi penuh.
+   * Prioritas:
+   * 1. Objek di memori jika sudah punya results
+   * 2. localStorage 'quiz_history'
+   * 3. Cloudflare D1 via getQuizById(id)
+   */
+  const ensureQuizDetails = async (quiz: QuizHistoryItem): Promise<QuizHistoryItem> => {
+    if (!quiz) return quiz
+
+    // Jika sudah memiliki butir soal lengkap, gunakan langsung
+    if (Array.isArray(quiz.results) && quiz.results.length > 0) {
+      return quiz
+    }
+
+    loadingQuizDetails.value = true
+    try {
+      const quizIdStr = quiz.id?.toString()
+
+      // 1. Cek di localStorage (cepat & mempertahankan format pembuatan awal)
+      if (typeof localStorage !== 'undefined') {
+        try {
+          const localQuizzes: QuizHistoryItem[] = JSON.parse(localStorage.getItem('quiz_history') || '[]')
+          const match = localQuizzes.find(q => q.id?.toString() === quizIdStr)
+          if (match && Array.isArray(match.results) && match.results.length > 0) {
+            quiz.results = match.results
+            if (match.topics && (!quiz.topics || quiz.topics.length === 0)) quiz.topics = match.topics
+            if (match.gradePercentages && !quiz.gradePercentages) quiz.gradePercentages = match.gradePercentages
+            return quiz
+          }
+        } catch (localErr) {
+          console.warn('Gagal membaca quiz dari localStorage:', localErr)
+        }
+      }
+
+      // 2. Ambil detail lengkap dari Cloudflare D1 (GET /api/db/quizzes/:id)
+      try {
+        const d1Quiz = await d1Client.getQuizById(quiz.id)
+        if (d1Quiz && Array.isArray(d1Quiz.results) && d1Quiz.results.length > 0) {
+          quiz.results = d1Quiz.results
+          if (d1Quiz.topics && (!quiz.topics || quiz.topics.length === 0)) quiz.topics = d1Quiz.topics
+          if (d1Quiz.grade_percentages || d1Quiz.gradePercentages) {
+            quiz.gradePercentages = d1Quiz.grade_percentages || d1Quiz.gradePercentages
+          }
+          return quiz
+        }
+      } catch (d1Err) {
+        console.warn('Gagal membaca quiz lengkap dari D1:', d1Err)
+      }
+    } finally {
+      loadingQuizDetails.value = false
+    }
+
+    return quiz
+  }
+
+  /**
+   * Mencari data kisi-kisi tersimpan yang berelasi dengan quiz ini.
+   */
   const findSavedKisi = (quiz: QuizHistoryItem): { results: KisiResultItem[], date?: string } | null => {
     if (!quiz) return null
 
     // 1. Cek langsung di objek quiz
     if (quiz.kisiKisi && Array.isArray(quiz.kisiKisi.results) && quiz.kisiKisi.results.length > 0) {
       return {
-        results: quiz.kisiKisi.results,
+        results: consolidateKisiItems(quiz.kisiKisi.results),
         date: quiz.kisiKisi.date
       }
     }
 
-    // 2. Cek di kisi_history (fallback)
+    // 2. Cek di kisi_history (localStorage)
     try {
-      const kisiHist: any[] = JSON.parse(localStorage.getItem('kisi_history') || '[]')
-      const match = kisiHist.find(k =>
-        (k.quizId && k.quizId.toString() === quiz.id.toString()) ||
-        (k.id && k.id.toString() === quiz.id.toString()) ||
-        (k.subject === quiz.subject && k.grade === quiz.grade && (k.examName === quiz.examName || !k.examName || quiz.examName === 'Input Manual'))
-      )
+      if (typeof localStorage !== 'undefined') {
+        const kisiHist: any[] = JSON.parse(localStorage.getItem('kisi_history') || '[]')
+        const qId = quiz.id?.toString()
+        const match = kisiHist.find(k =>
+          (k.quizId && k.quizId.toString() === qId) ||
+          (k.quiz_id && k.quiz_id.toString() === qId) ||
+          (k.id && k.id.toString() === qId) ||
+          (k.subject === quiz.subject && k.grade === quiz.grade && (k.examName === quiz.examName || !k.examName || quiz.examName === 'Input Manual'))
+        )
 
-      if (match && Array.isArray(match.results) && match.results.length > 0) {
-        quiz.kisiKisi = {
-          results: match.results,
-          date: match.date || new Date().toISOString(),
-          totalSoal: match.count || match.results.length
-        }
-        const allQuizzes: QuizHistoryItem[] = JSON.parse(localStorage.getItem('quiz_history') || '[]')
-        const qIdx = allQuizzes.findIndex(q => q.id.toString() === quiz.id.toString())
-        if (qIdx !== -1) {
-          allQuizzes[qIdx].kisiKisi = quiz.kisiKisi
-          localStorage.setItem('quiz_history', JSON.stringify(allQuizzes))
-        }
-        return {
-          results: match.results,
-          date: match.date
+        if (match && Array.isArray(match.results) && match.results.length > 0) {
+          const consolidated = consolidateKisiItems(match.results)
+          quiz.kisiKisi = {
+            results: consolidated,
+            date: match.date || match.created_at || new Date().toISOString(),
+            totalSoal: match.total_soal ?? match.count ?? consolidated.reduce((acc, c) => acc + (Number(c.jumlah) || 1), 0)
+          }
+
+          // Sinkronkan ke quiz_history di localStorage
+          const allQuizzes: QuizHistoryItem[] = JSON.parse(localStorage.getItem('quiz_history') || '[]')
+          const qIdx = allQuizzes.findIndex(q => q.id.toString() === qId)
+          if (qIdx !== -1) {
+            allQuizzes[qIdx].kisiKisi = quiz.kisiKisi
+            localStorage.setItem('quiz_history', JSON.stringify(allQuizzes))
+          }
+          return {
+            results: consolidated,
+            date: match.date || match.created_at
+          }
         }
       }
     } catch (e) {
@@ -80,74 +273,143 @@ export function useKisiKisi() {
     return null
   }
 
-  const handleSelectQuiz = (index: number): void => {
+  const handleSelectQuiz = async (index: number): Promise<void> => {
     if (index < 0 || index >= quizHistory.value.length) return
     selectedQuizIndex.value = index
     const quiz = quizHistory.value[index]
-    if (quiz) {
-      const saved = findSavedKisi(quiz)
-      if (saved) {
-        results.value = saved.results
-      } else {
-        results.value = null
+    if (!quiz) return
+
+    // 1. Cek apakah sudah ada kisi-kisi tersimpan
+    const saved = findSavedKisi(quiz)
+    if (saved) {
+      results.value = consolidateKisiItems(saved.results)
+    } else {
+      results.value = null
+      // Coba cari dari Cloudflare D1 jika belum ketemu
+      try {
+        const d1KisiList = await d1Client.getKisiKisi(quiz.id)
+        if (Array.isArray(d1KisiList) && d1KisiList.length > 0 && Array.isArray(d1KisiList[0].results) && d1KisiList[0].results.length > 0) {
+          const consolidated = consolidateKisiItems(d1KisiList[0].results)
+          quiz.kisiKisi = {
+            results: consolidated,
+            date: d1KisiList[0].created_at || new Date().toISOString(),
+            totalSoal: d1KisiList[0].total_soal || consolidated.reduce((acc, c) => acc + (Number(c.jumlah) || 1), 0)
+          }
+          results.value = consolidated
+        }
+      } catch (e) {
+        console.warn('Gagal cek kisi-kisi dari D1:', e)
       }
     }
+
+    // 2. Pastikan butir soal terisi penuh di background
+    await ensureQuizDetails(quiz)
   }
 
-  const loadFromQuiz = (quizId: string | number): void => {
-    const qIdx = quizHistory.value.findIndex(q => q.id.toString() === quizId.toString())
+  const loadFromQuiz = async (quizId: string | number): Promise<void> => {
+    const qIdStr = quizId?.toString()
+    let qIdx = quizHistory.value.findIndex(q => q.id?.toString() === qIdStr)
+
+    // Jika belum ada di quizHistory, cari di localStorage atau fetch langsung dari D1
+    if (qIdx === -1) {
+      let foundQuiz: any = null
+
+      if (typeof localStorage !== 'undefined') {
+        try {
+          const localQuizzes: QuizHistoryItem[] = JSON.parse(localStorage.getItem('quiz_history') || '[]')
+          foundQuiz = localQuizzes.find(q => q.id?.toString() === qIdStr)
+        } catch {}
+      }
+
+      if (!foundQuiz) {
+        try {
+          const d1Quiz = await d1Client.getQuizById(quizId)
+          if (d1Quiz) {
+            foundQuiz = {
+              ...d1Quiz,
+              examName: d1Quiz.exam_name || d1Quiz.examName,
+              examNameCustom: d1Quiz.exam_name_custom || d1Quiz.examNameCustom,
+              examDate: d1Quiz.exam_date || d1Quiz.examDate,
+              date: d1Quiz.created_at || d1Quiz.date || new Date().toISOString(),
+              count: d1Quiz.total_count ?? d1Quiz.count ?? (d1Quiz.results ? d1Quiz.results.length : 0),
+              results: d1Quiz.results || []
+            }
+          }
+        } catch (e) {
+          console.warn('Gagal mengambil quiz dari D1 di loadFromQuiz:', e)
+        }
+      }
+
+      if (foundQuiz) {
+        quizHistory.value.unshift(foundQuiz)
+        qIdx = 0
+      }
+    }
+
     if (qIdx !== -1) {
-      handleSelectQuiz(qIdx)
+      await handleSelectQuiz(qIdx)
     }
   }
 
-  watch(() => [route.query.quizId, route.query.id, route.query.soalId], ([newQuizId, newId, newSoalId]) => {
+  watch(() => [route.query.quizId, route.query.id, route.query.soalId], async ([newQuizId, newId, newSoalId]) => {
     const target = (newQuizId || newId || newSoalId) as string | undefined
-    if (target && quizHistory.value.length > 0) {
-      loadFromQuiz(target)
+    if (target && !isInitialLoading.value) {
+      await loadFromQuiz(target)
     }
   })
 
+  /**
+   * Menyimpan hasil kisi-kisi ke memori, localStorage, dan Cloudflare D1.
+   * PENTING: ID kisi-kisi disamakan persis dengan ID Soal (selectedQuiz.id)
+   * agar URL kisi-kisi?id=XXX dan soal?id=XXX konsisten satu kesatuan.
+   */
   const saveToHistory = (data: KisiResultItem[]): void => {
     if (!selectedQuiz.value) return
     try {
-      const totalSoal = data.reduce((acc, item) => acc + (parseInt(String(item.jumlah || item.JumlahSoal || 1)) || 1), 0)
+      const consolidatedData = consolidateKisiItems(data)
+      const quizIdStr = selectedQuiz.value.id.toString()
+      const totalSoal = consolidatedData.reduce((acc, item) => acc + (parseInt(String(item.jumlah || item.JumlahSoal || 1)) || 1), 0)
       const nowIso = new Date().toISOString()
 
       // 1. Simpan ke quiz_history
       selectedQuiz.value.kisiKisi = {
-        results: data,
+        results: consolidatedData,
         date: nowIso,
         totalSoal
       }
 
       const allQuizzes: QuizHistoryItem[] = JSON.parse(localStorage.getItem('quiz_history') || '[]')
-      const qIdx = allQuizzes.findIndex(q => q.id.toString() === selectedQuiz.value!.id.toString())
+      const qIdx = allQuizzes.findIndex(q => q.id.toString() === quizIdStr)
       if (qIdx !== -1) {
         allQuizzes[qIdx].kisiKisi = selectedQuiz.value.kisiKisi
         localStorage.setItem('quiz_history', JSON.stringify(allQuizzes))
       }
 
-      // 2. Simpan ke kisi_history
+      // 2. Simpan ke kisi_history dengan ID yang SAMA PERSIS dengan ID Soal/Quiz
       const history: any[] = JSON.parse(localStorage.getItem('kisi_history') || '[]')
       const newEntry = {
-        id: Date.now(),
-        quizId: selectedQuiz.value.id,
+        id: quizIdStr, // <=== ID KISI-KISI SAMA DENGAN ID SOAL!
+        quizId: quizIdStr,
+        quiz_id: quizIdStr,
         date: nowIso,
         subject: selectedQuiz.value.subject,
         grade: selectedQuiz.value.grade,
         curriculum: selectedQuiz.value.curriculum || 'Kurikulum Merdeka',
         examName: selectedQuiz.value.examName,
         examNameCustom: selectedQuiz.value.examNameCustom,
-        results: data,
+        results: consolidatedData,
         count: totalSoal,
+        total_soal: totalSoal,
         type: 'Kisi-kisi'
       }
 
-      const updatedHistory = [newEntry, ...history.filter(h => h.quizId?.toString() !== selectedQuiz.value!.id.toString())].slice(0, 15)
+      const updatedHistory = [
+        newEntry,
+        ...history.filter(h => h.id?.toString() !== quizIdStr && h.quizId?.toString() !== quizIdStr)
+      ].slice(0, 30)
       localStorage.setItem('kisi_history', JSON.stringify(updatedHistory))
 
-      // Simpan langsung ke Cloudflare D1
+      // 3. Simpan langsung ke Cloudflare D1
       d1Client.saveKisiKisi(newEntry).catch((err) => {
         console.warn('Gagal menyimpan kisi-kisi ke Cloudflare D1:', err)
       })
@@ -169,42 +431,107 @@ export function useKisiKisi() {
     }
 
     loading.value = true
-    loadingMessage.value = 'Mempersiapkan analisis soal...'
+    loadingMessage.value = 'Mempersiapkan analisis butir soal...'
     results.value = null
 
     try {
+      // Pastikan butir soal terisi penuh sebelum dianalisis oleh AI
+      if (!selectedQuiz.value.results || selectedQuiz.value.results.length === 0) {
+        await ensureQuizDetails(selectedQuiz.value)
+      }
+
+      if (!selectedQuiz.value.results || selectedQuiz.value.results.length === 0) {
+        throw new Error('Dokumen soal ini belum memiliki butir soal yang dapat dianalisis.')
+      }
+
       // Sanitasi data butir soal agar tidak membebani kuota token Gemini (Free Tier limit: 250k token/menit).
-      // Hapus data Base64 gambar, opsi jawaban, penjelasan panjang, dan metadata yang tidak diperlukan.
-      const compactQuestions = (selectedQuiz.value.results || []).map((q: any) => ({
-        no: q.no,
-        tipe: q.tipe || (q.pilihan ? 'PG' : (q.jawaban_singkat ? 'Isian' : 'Uraian')),
-        pertanyaan: typeof q.pertanyaan === 'string'
-          ? q.pertanyaan.replace(/\[Sisipkan gambar:.*?\]/gi, '').replace(/\s+/g, ' ').trim()
-          : q.pertanyaan
-      }))
+      // Sertakan level kognitif dan materi yang sudah dibuat saat generate soal-ai.
+      const compactQuestions = selectedQuiz.value.results.map((q: any, idx: number) => {
+        const text = q.pertanyaan || q.soal || q.question || ''
+        let lvl = String(q.level || q.level_kognitif || q.levelKognitif || '').toUpperCase().trim()
+        if (!lvl) {
+          const ratio = (idx + 1) / selectedQuiz.value.results.length
+          lvl = ratio <= 0.3 ? 'L1' : ratio <= 0.8 ? 'L2' : 'L3'
+        } else if (lvl.includes('3') || lvl.includes('HOTS')) {
+          lvl = 'L3'
+        } else if (lvl.includes('1') || lvl.includes('LOTS')) {
+          lvl = 'L1'
+        } else {
+          lvl = 'L2'
+        }
 
-      const prompt = `Buatkan kisi-kisi (specification grid) yang TERSTRUKTUR DAN UMUM berdasarkan daftar butir soal berikut:
+        return {
+          no: q.no ?? (idx + 1),
+          tipe: q.tipe || (q.pilihan || q.opsi ? 'PG' : (q.jawaban_singkat ? 'Isian' : 'Uraian')),
+          level: lvl, // Level kognitif baku yang sudah ditentukan di soal
+          materi: (q.materi || q.topik || '').trim(),
+          pertanyaan: typeof text === 'string'
+            ? text.replace(/\[Sisipkan gambar:.*?\]/gi, '').replace(/\s+/g, ' ').trim()
+            : String(text)
+        }
+      })
+
+      const gradeRaw = String(selectedQuiz.value.grade || '').trim()
+      const gradeNum = parseInt(gradeRaw, 10) || 4
+      const faseLabel = gradeNum <= 2 ? 'Fase A' : gradeNum <= 4 ? 'Fase B' : 'Fase C'
+      const curriculum = selectedQuiz.value.curriculum || 'Kurikulum Merdeka'
+
+      // Ambil acuan topik/lingkup materi jika ada
+      const topicsArr = Array.isArray(selectedQuiz.value.topics)
+        ? selectedQuiz.value.topics.map((t: any) => typeof t === 'string' ? t : (t.text || '')).filter(Boolean)
+        : (selectedQuiz.value.topics ? [String(selectedQuiz.value.topics)] : [])
+      const topicsContext = topicsArr.length > 0 ? `\nLingkup Materi Pokok: ${topicsArr.join(', ')}` : ''
+
+      const prompt = `Buatkan kisi-kisi (matriks spesifikasi asesmen) standar ${curriculum} yang TERSTRUKTUR, RAPI, DAN PROFESIONAL berdasarkan daftar butir soal berikut:
 Mata Pelajaran: ${selectedQuiz.value.subject || '-'}
-Kelas: ${selectedQuiz.value.grade || '-'}
-Daftar Soal:
-${JSON.stringify(compactQuestions)}
+Jenjang: MI (Madrasah Ibtida'iyah) Kelas ${selectedQuiz.value.grade || '-'} (${faseLabel})
+Kurikulum: ${curriculum}${topicsContext}
+Daftar Butir Soal Nyata yang Dianalisis (${compactQuestions.length} butir):
+${JSON.stringify(compactQuestions, null, 2)}
 
-PENTING:
-1. JANGAN buat 1 baris per soal. 
-2. Kelompokkan soal yang memiliki Materi Pokok, Indikator, dan Level Kognitif yang SAMA ke dalam satu baris.
-3. Untuk setiap baris, tentukan:
-  - no: nomor urut baris (1, 2, 3, ...)
-  - materi: materi pokok bahasan
-  - indikator: indikator pencapaian kompetensi yang diukur
-  - level: level kognitif ("L1", "L2", atau "L3")
-  - bentuk: bentuk soal ("PG", "Isian", atau "Uraian")
-  - no_soal: daftar nomor soal dalam kelompok ini (contoh: "1, 2, 5" atau "10-12")
-  - jumlah: total soal dalam kelompok tersebut
-4. HANYA sertakan teks berbahasa Arab jika memang relevan dengan daftar soal yang diberikan (mapel PAI/Bahasa Arab). Jika ada teks Arab, WAJIB menyertakan harakat/syakal lengkap dan benar.
+ATURAN WAJIB PENYUSUNAN MATRIKS KISI-KISI:
+1. PENGELOMPOKAN & PENGGABUNGAN BARIS (MERGE) JIKA MATERI DAN LEVEL SAMA (MUTLAK WAJIB):
+   - KELOMPOKKAN SEMUA BUTIR SOAL YANG BERASAL DARI 1 MATERI POKOK YANG SAMA SECARA KONTIGU.
+   - PENTING: Semua butir soal yang memiliki Materi Pokok yang sama DAN Level Kognitif yang sama (misalnya sama-sama L1 atau sama-sama L2) pada bentuk soal yang sama WAJIB DIGABUNG KE DALAM 1 BARIS MATRIKS!
+   - JANGAN MEMBUAT baris terpisah untuk butir-butir soal yang materi pokok dan level kognitifnya sama!
+   - Contoh nyata:
+     Jika pada butir soal di atas nomor 1, 2, dan 3 sama-sama menguji materi "Bagian Tubuh Tumbuhan" dengan level "L1" (PG), MAKA JADIKAN HANYA 1 BARIS MATRIKS:
+     {
+       "no": 1,
+       "materi": "Bagian Tubuh Tumbuhan",
+       "indikator": "Disajikan teks stimulus/wacana kontekstual, peserta didik dapat mengidentifikasi bagian-bagian tubuh tumbuhan serta menyebutkan fungsinya masing-masing",
+       "level": "L1",
+       "bentuk": "PG",
+       "no_soal": "1, 2, 3",
+       "jumlah": 3
+     }
+   - Rumuskan SATU kalimat indikator capaian terpadu yang representatif merangkum seluruh butir soal yang digabungkan tersebut.
+   - Baris berikutnya HANYA dibuat ketika level kognitif berganti (misalnya beralih dari L1 ke L2 pada materi yang sama), atau ketika materi pokok berganti, atau ketika bentuk soal berganti (misalnya dari PG ke Isian).
 
-Format output WAJIB HANYA berupa JSON Array objek:
+2. PENETAPAN LEVEL KOGNITIF (IKUTI DATA BUTIR SOAL):
+   - Setiap butir soal pada data di atas SUDAH memiliki nilai field "level" ("L1", "L2", atau "L3") yang dibuat saat penyusunan soal.
+   - Anda TIDAK PERLU menentukan ulang level kognitif! WAJIB GUNAKAN nilai field "level" yang sudah ada pada masing-masing butir soal tersebut.
+   - Jangan mengubah level kognitif yang sudah tertera pada butir soal!
+
+3. PERUMUSAN INDIKATOR SOAL:
+   - Gunakan rumusan indikator operasional baku: "Disajikan [stimulus/konteks], peserta didik dapat [kata kerja operasional KKO]..."
+   - Sesuaikan KKO dengan tingkat level kognitifnya:
+     * L1: Pengetahuan & Pemahaman (mengidentifikasi, menyebutkan, menjelaskan konsep dasar).
+     * L2: Aplikasi & Penerapan (menentukan, menghitung, menerapkan konsep pada situasi nyata).
+     * L3: Penalaran & Analisis / HOTS (menganalisis, membandingkan, memecahkan masalah kontekstual, menyimpulkan).
+
+4. STRUKTUR SETIAP BARIS MATRIKS:
+   - no: nomor urut baris (1, 2, 3, ...) secara berurutan
+   - materi: nama materi pokok (terkelompok rapi per materi pokok)
+   - indikator: rumusan indikator capaian asesmen
+   - level: level kognitif ("L1", "L2", atau "L3" sesuai field level pada butir soal)
+   - bentuk: bentuk soal ("PG", "Isian", atau "Uraian")
+   - no_soal: daftar nomor butir soal (contoh: "1, 2, 3" atau "4, 5")
+   - jumlah: total butir soal yang diwakili baris tersebut
+
+Format output WAJIB HANYA berupa JSON Array objek tanpa markdown code block:
 [
-  { "no": 1, "materi": "...", "indikator": "...", "level": "L1", "bentuk": "PG", "no_soal": "1, 2", "jumlah": 2 }
+  { "no": 1, "materi": "...", "indikator": "Disajikan ..., peserta didik dapat ...", "level": "L1", "bentuk": "PG", "no_soal": "1, 2, 3", "jumlah": 3 }
 ]`
 
       let success = false
@@ -222,24 +549,28 @@ Format output WAJIB HANYA berupa JSON Array objek:
 
           try {
             console.log(`Mencoba model ${modelInfo.label} (${modelInfo.value})${keyIndicator}...`)
-            loadingMessage.value = `Menyusun kisi-kisi dengan ${modelInfo.label}${keyIndicator}...`
+            loadingMessage.value = `Menganalisis butir soal dengan ${modelInfo.label}${keyIndicator}...`
             const response = await genAI.models.generateContent({
               model: modelInfo.value,
               contents: prompt,
               config: {
                 responseMimeType: "application/json",
                 maxOutputTokens: 8192,
-                temperature: 0.3
+                temperature: 0.2 // Nilai rendah untuk presisi analisis faktual
               }
             })
             const text = response.text || ''
 
             const jsonMatch = text.match(/\[[\s\S]*\]/)
             if (jsonMatch) {
-              const parsedResults: KisiResultItem[] = JSON.parse(jsonMatch[0])
-              results.value = parsedResults
-              saveToHistory(parsedResults)
-              notify('Kisi-kisi berhasil dibuat dengan AI!', 'success')
+              const rawParsed: KisiResultItem[] = JSON.parse(jsonMatch[0])
+              
+              // Rapikan, konsolidasi jika materi dan level sama, dan standarisasi field
+              const consolidated = consolidateKisiItems(rawParsed)
+
+              results.value = consolidated
+              saveToHistory(consolidated)
+              notify('Kisi-kisi berhasil disusun dari butir soal!', 'success')
               success = true
               break
             } else {
@@ -252,7 +583,6 @@ Format output WAJIB HANYA berupa JSON Array objek:
             const errorMsg = error?.message || String(error)
             const isRateLimit = errorMsg.includes('429') || errorMsg.includes('RESOURCE_EXHAUSTED') || errorMsg.includes('quota')
             if (isRateLimit) {
-              // Beri jeda singkat sebelum mencoba fallback
               await new Promise(resolve => setTimeout(resolve, 1500))
             }
           }
@@ -275,13 +605,15 @@ Format output WAJIB HANYA berupa JSON Array objek:
   }
 
   onMounted(async () => {
+    isInitialLoading.value = true
     try {
-      const [quizzes, kisiHist] = await Promise.all([
-        d1Client.getQuizzes(),
-        d1Client.getKisiKisi()
+      // 1. Ambil data dari D1
+      const [d1Quizzes, kisiHist] = await Promise.all([
+        d1Client.getQuizzes().catch(() => []),
+        d1Client.getKisiKisi().catch(() => [])
       ])
 
-      const parsedQuizzes: QuizHistoryItem[] = (quizzes || []).map((q: any) => ({
+      const parsedD1Quizzes: QuizHistoryItem[] = (d1Quizzes || []).map((q: any) => ({
         ...q,
         examName: q.exam_name || q.examName,
         examNameCustom: q.exam_name_custom || q.examNameCustom,
@@ -291,15 +623,46 @@ Format output WAJIB HANYA berupa JSON Array objek:
         results: q.results || []
       }))
 
-      quizHistory.value = parsedQuizzes
+      // 2. Ambil quiz dari localStorage untuk melengkapi data butir soal dan item offline/baru
+      let localQuizzes: QuizHistoryItem[] = []
+      if (typeof localStorage !== 'undefined') {
+        try {
+          localQuizzes = JSON.parse(localStorage.getItem('quiz_history') || '[]')
+        } catch {}
+      }
 
-      // Hubungkan kisi-kisi dengan quiz
+      // Gabungkan map: D1 + localStorage (mempertahankan results lengkap dari local)
+      const mergedMap = new Map<string, QuizHistoryItem>()
+
+      localQuizzes.forEach(q => {
+        if (q && q.id) mergedMap.set(q.id.toString(), q)
+      })
+
+      parsedD1Quizzes.forEach(q => {
+        const idStr = q.id.toString()
+        const existing = mergedMap.get(idStr)
+        if (existing) {
+          mergedMap.set(idStr, {
+            ...existing,
+            ...q,
+            // Prioritaskan results yang sudah ada isi butir soalnya
+            results: (existing.results && existing.results.length > 0) ? existing.results : (q.results || [])
+          })
+        } else {
+          mergedMap.set(idStr, q)
+        }
+      })
+
+      quizHistory.value = Array.from(mergedMap.values())
+
+      // 3. Hubungkan kisi-kisi dengan quiz
       if (Array.isArray(kisiHist)) {
         quizHistory.value.forEach(quiz => {
+          const qIdStr = quiz.id?.toString()
           const match = kisiHist.find(k =>
-            (k.quiz_id && k.quiz_id.toString() === quiz.id.toString()) ||
-            (k.quizId && k.quizId.toString() === quiz.id.toString()) ||
-            (k.id && k.id.toString() === quiz.id.toString())
+            (k.quiz_id && k.quiz_id.toString() === qIdStr) ||
+            (k.quizId && k.quizId.toString() === qIdStr) ||
+            (k.id && k.id.toString() === qIdStr)
           )
           if (match && Array.isArray(match.results) && match.results.length > 0) {
             quiz.kisiKisi = {
@@ -311,33 +674,29 @@ Format output WAJIB HANYA berupa JSON Array objek:
         })
       }
     } catch (err) {
-      console.warn('Gagal membaca dari D1 di useKisiKisi:', err)
+      console.warn('Gagal membaca data quiz di useKisiKisi:', err)
       if (typeof localStorage !== 'undefined') {
-        quizHistory.value = JSON.parse(localStorage.getItem('quiz_history') || '[]')
+        try {
+          quizHistory.value = JSON.parse(localStorage.getItem('quiz_history') || '[]')
+        } catch {}
       }
     }
 
-    // Cek parameter query URL (quizId, id, soalId)
+    // 4. Periksa parameter query URL (quizId, id, soalId)
     const targetId = (route.query.quizId || route.query.id || route.query.soalId) as string | undefined
     if (targetId) {
-      const qIdx = quizHistory.value.findIndex(q => q.id.toString() === targetId.toString())
-      if (qIdx !== -1) {
-        handleSelectQuiz(qIdx)
-      } else {
-        try {
-          const kisi = await d1Client.getKisiKisi(targetId)
-          if (kisi && kisi.length > 0) {
-            results.value = kisi[0].results
-          }
-        } catch {}
-      }
+      await loadFromQuiz(targetId)
     } else if (quizHistory.value.length > 0) {
-      handleSelectQuiz(0)
+      await handleSelectQuiz(0)
     }
+
+    isInitialLoading.value = false
   })
 
   return {
+    isInitialLoading,
     loading,
+    loadingQuizDetails,
     loadingMessage,
     showApiKeyModal,
     quizHistory,

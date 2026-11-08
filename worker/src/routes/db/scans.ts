@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import type { Env, ScanRecord } from '../../types'
 import { getCurrentUser } from '../../middleware/auth'
 import { requireDb } from '../../middleware/db'
+import { enrichWithCreatorInfo } from '../../utils/user'
 
 export const scanRoutes = new Hono<{ Bindings: Env }>()
 scanRoutes.use('*', requireDb)
@@ -14,9 +15,8 @@ scanRoutes.get('/', async (c) => {
     const { quiz_id, user_id } = c.req.query()
 
     let query = `
-      SELECT s.*, u.display_name AS creator_name, u.username AS creator_username
+      SELECT s.*
       FROM scans s
-      LEFT JOIN users u ON s.user_id = u.id
       WHERE 1=1
     `
     const params: (string | number)[] = []
@@ -42,6 +42,9 @@ scanRoutes.get('/', async (c) => {
 
     const stmt = params.length ? db.prepare(query).bind(...params) : db.prepare(query)
     const { results } = await stmt.all<ScanRecord>()
+
+    const authDb = c.env.AUTH_DB || c.env.DB
+    await enrichWithCreatorInfo(results, authDb)
 
     const parsed = results.map(s => ({
       ...s,

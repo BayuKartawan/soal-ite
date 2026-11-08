@@ -110,7 +110,8 @@ export function useSoalAiDocx() {
         let pertanyaan_after = ''
 
         if (q.gambar) {
-          const match = q.pertanyaan.match(/\[Sisipkan gambar:.*?\]/i)
+          const imageTagRegex = /\[(?:Sisipkan\s+)?(?:gambar\s+ilustrasi|gambar|ilustrasi|image|foto)(?::\s*[\s\S]*?)?\]|\[sisipgambar(?::\s*[\s\S]*?)?\]/i
+          const match = q.pertanyaan.match(imageTagRegex)
           const sisipIndex = q.pertanyaan.toLowerCase().indexOf('sisipgambar')
 
           if (match) {

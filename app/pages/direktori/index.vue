@@ -99,7 +99,7 @@ const quizHistory = ref<HistoryItem[]>([])
 const kisiHistory = ref<HistoryItem[]>([])
 const { showToast, notify } = useNotification()
 
-const isLoadingData = ref<boolean>(false)
+const isLoadingData = ref<boolean>(true)
 
 const loadData = async (): Promise<void> => {
   isLoadingData.value = true
@@ -506,8 +506,113 @@ const navigateToBuatSoal = (): void => {
       </div>
     </div>
 
+    <!-- Skeleton Loader saat memuat data dari Cloudflare D1 -->
+    <div v-if="isLoadingData" class="space-y-4">
+      <!-- Desktop Table View Skeleton -->
+      <div class="hidden md:block bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-3xl overflow-hidden shadow-xs">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm border-collapse">
+            <thead>
+              <tr class="bg-slate-50/80 dark:bg-white/5 border-b border-slate-200 dark:border-white/10 text-xs font-bold uppercase text-slate-500 dark:text-gray-400 tracking-wider">
+                <th class="py-4 px-4 text-center w-12">No</th>
+                <th class="py-4 px-5">Mata Pelajaran</th>
+                <th class="py-4 px-4 text-center w-24">Kelas</th>
+                <th class="py-4 px-4 text-center w-32">Tahun Ajaran</th>
+                <th class="py-4 px-5">Ujian</th>
+                <th v-if="isAdmin" class="py-4 px-4 text-center w-36">Pembuat</th>
+                <th class="py-4 px-5 w-40">Tanggal Dibuat</th>
+                <th class="py-4 px-4 text-center w-28">Aksi</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-white/5">
+              <tr v-for="i in 6" :key="'skeleton-' + i" class="animate-pulse">
+                <!-- No -->
+                <td class="py-4 px-4 text-center">
+                  <div class="h-3 w-4 bg-slate-200 dark:bg-slate-800 rounded mx-auto"></div>
+                </td>
+
+                <!-- Mapel -->
+                <td class="py-4 px-5">
+                  <div class="space-y-1.5">
+                    <div
+                      class="h-4 bg-slate-200 dark:bg-slate-800 rounded-lg"
+                      :style="{ width: i % 3 === 0 ? '55%' : (i % 2 === 0 ? '75%' : '65%') }"
+                    ></div>
+                  </div>
+                </td>
+
+                <!-- Kelas -->
+                <td class="py-4 px-4 text-center">
+                  <div class="h-6 w-16 bg-slate-200 dark:bg-slate-800 rounded-lg mx-auto"></div>
+                </td>
+
+                <!-- Tahun Ajaran -->
+                <td class="py-4 px-4 text-center">
+                  <div class="h-6 w-20 bg-slate-200 dark:bg-slate-800 rounded-lg mx-auto"></div>
+                </td>
+
+                <!-- Ujian -->
+                <td class="py-4 px-5">
+                  <div
+                    class="h-3.5 bg-slate-200 dark:bg-slate-800 rounded-md"
+                    :style="{ width: i % 2 === 0 ? '50%' : '65%' }"
+                  ></div>
+                </td>
+
+                <!-- Pembuat (Khusus Admin) -->
+                <td v-if="isAdmin" class="py-4 px-4 text-center">
+                  <div class="h-6 w-24 bg-slate-200 dark:bg-slate-800 rounded-lg mx-auto"></div>
+                </td>
+
+                <!-- Tanggal Dibuat -->
+                <td class="py-4 px-5">
+                  <div class="space-y-1.5">
+                    <div class="h-3 w-24 bg-slate-200 dark:bg-slate-800 rounded"></div>
+                    <div class="h-2.5 w-14 bg-slate-200 dark:bg-slate-800 rounded"></div>
+                  </div>
+                </td>
+
+                <!-- Aksi Button -->
+                <td class="py-4 px-4 text-center">
+                  <div class="h-7 w-16 bg-slate-200 dark:bg-slate-800 rounded-xl mx-auto"></div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Mobile Skeleton Card View -->
+      <div class="md:hidden space-y-2.5">
+        <div
+          v-for="i in 5"
+          :key="'mobile-skeleton-' + i"
+          class="p-3.5 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900/60 shadow-xs space-y-3 animate-pulse"
+        >
+          <div class="flex items-start justify-between gap-2.5">
+            <div class="min-w-0 flex-1 space-y-2">
+              <div class="flex items-center gap-2">
+                <div
+                  class="h-4 bg-slate-200 dark:bg-slate-800 rounded-md"
+                  :style="{ width: i % 2 === 0 ? '55%' : '70%' }"
+                ></div>
+                <div class="h-4 w-14 bg-slate-200 dark:bg-slate-800 rounded-md shrink-0"></div>
+              </div>
+              <div class="h-3 w-1/3 bg-slate-200 dark:bg-slate-800 rounded"></div>
+              <div v-if="isAdmin" class="h-3 w-1/4 bg-slate-200 dark:bg-slate-800 rounded"></div>
+            </div>
+            <div class="h-7 w-14 bg-slate-200 dark:bg-slate-800 rounded-xl shrink-0"></div>
+          </div>
+          <div class="pt-2 border-t border-slate-100 dark:border-white/5 flex items-center justify-between">
+            <div class="h-3 w-28 bg-slate-200 dark:bg-slate-800 rounded"></div>
+            <div class="h-4 w-16 bg-slate-200 dark:bg-slate-800 rounded"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- File List -->
-    <div v-if="filteredFiles.length > 0" class="space-y-4">
+    <div v-else-if="filteredFiles.length > 0" class="space-y-4">
       <!-- Desktop Table View (Wide Screen) -->
       <div class="hidden md:block bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-3xl overflow-hidden shadow-xs">
         <div class="overflow-x-auto">
@@ -664,7 +769,7 @@ const navigateToBuatSoal = (): void => {
       <p class="text-slate-500 dark:text-gray-500 max-w-sm mb-6">
         {{ searchQuery ? 'Coba ubah kata kunci pencarian Anda.' : 'Mulai buat soal dengan AI atau manual untuk melihat daftar file di sini.' }}
       </p>
-      <div v-if="!searchQuery" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 max-w-3xl w-full">
+      <div v-if="!searchQuery" class="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-2xl w-full">
         <button
           type="button"
           @click="handleCreateSoalAi"
@@ -682,11 +787,6 @@ const navigateToBuatSoal = (): void => {
           class="flex items-center gap-2.5 p-3.5 bg-blue-50 dark:bg-blue-950/30 hover:bg-blue-100 dark:hover:bg-blue-900/40 text-blue-700 dark:text-blue-300 rounded-2xl font-bold transition-all text-xs border border-blue-200 dark:border-blue-800/40 active:scale-[0.98]">
           <ClipboardList :size="16" class="shrink-0" />
           <span>Lembar Jawaban</span>
-        </router-link>
-        <router-link to="/direktori/rekap-jawaban"
-          class="flex items-center gap-2.5 p-3.5 bg-teal-50 dark:bg-teal-950/30 hover:bg-teal-100 dark:hover:bg-teal-900/40 text-teal-700 dark:text-teal-300 rounded-2xl font-bold transition-all text-xs border border-teal-200 dark:border-teal-800/40 active:scale-[0.98]">
-          <ListChecks :size="16" class="shrink-0" />
-          <span>Rekap Jawaban</span>
         </router-link>
       </div>
     </div>

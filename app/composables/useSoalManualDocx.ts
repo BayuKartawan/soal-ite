@@ -125,9 +125,10 @@ export function useSoalManualDocx() {
         let pertanyaan_before = q.pertanyaan
         let pertanyaan_after = ''
 
-        // Hanya hapus tag [Sisipkan gambar:] jika gambar benar-benar di-upload
+        // Hanya hapus tag penanda gambar jika gambar benar-benar di-upload
         if (q.gambar) {
-          const match = q.pertanyaan.match(/\[Sisipkan gambar:.*?\]/i)
+          const imageTagRegex = /\[(?:Sisipkan\s+)?(?:gambar\s+ilustrasi|gambar|ilustrasi|image|foto)(?::\s*[\s\S]*?)?\]|\[sisipgambar(?::\s*[\s\S]*?)?\]/i
+          const match = q.pertanyaan.match(imageTagRegex)
           const sisipIndex = q.pertanyaan.toLowerCase().indexOf('sisipgambar')
 
           if (match) {

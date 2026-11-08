@@ -59,14 +59,23 @@ export async function loadApiKeys(): Promise<string[]> {
     const raw = await d1Client.getSetting<any>('gemini_api_key')
     if (raw) {
       if (Array.isArray(raw)) {
-        const cleaned = raw.map(k => (typeof k === 'string' ? k : k?.key || '')).filter(Boolean)
+        const seen = new Set<string>()
+        const cleaned: string[] = []
+        for (const k of raw) {
+          const val = (typeof k === 'string' ? k : k?.key || '').trim().replace(/^["']|["']$/g, '')
+          if (val && !seen.has(val)) {
+            seen.add(val)
+            cleaned.push(val)
+          }
+        }
         currentApiKeys.value = cleaned
         currentApiKey.value = cleaned[0] || ''
         return cleaned
       } else if (typeof raw === 'string' && raw.trim()) {
-        currentApiKeys.value = [raw.trim()]
-        currentApiKey.value = raw.trim()
-        return [raw.trim()]
+        const val = raw.trim().replace(/^["']|["']$/g, '')
+        currentApiKeys.value = [val]
+        currentApiKey.value = val
+        return [val]
       }
     }
     // Jika tidak ada key di database (baik personal maupun global), kosongkan cache di memori
@@ -89,10 +98,18 @@ export async function loadApiKey(): Promise<string> {
 }
 
 /**
- * Simpan daftar API Key ke Cloudflare D1
+ * Simpan daftar API Key ke Cloudflare D1 (otomatis deduplikasi agar tidak ada key ganda)
  */
 export async function saveApiKeysToD1(keys: string[], isGlobal: boolean = false): Promise<void> {
-  const cleaned = keys.map(k => k.trim()).filter(Boolean)
+  const seen = new Set<string>()
+  const cleaned: string[] = []
+  for (const k of keys) {
+    const val = (k || '').trim().replace(/^["']|["']$/g, '')
+    if (val && !seen.has(val)) {
+      seen.add(val)
+      cleaned.push(val)
+    }
+  }
   currentApiKeys.value = cleaned
   currentApiKey.value = cleaned[0] || ''
   await d1Client.saveSetting('gemini_api_key', cleaned, isGlobal)

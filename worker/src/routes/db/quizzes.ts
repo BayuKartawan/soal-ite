@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import type { Env, QuizRecord } from '../../types'
 import { getCurrentUser } from '../../middleware/auth'
 import { requireDb } from '../../middleware/db'
+import { enrichWithCreatorInfo, enrichSingleWithCreatorInfo } from '../../utils/user'
 
 export const quizRoutes = new Hono<{ Bindings: Env }>()
 quizRoutes.use('*', requireDb)
@@ -17,10 +18,8 @@ quizRoutes.get('/', async (c) => {
       SELECT q.id, q.user_id, q.subject, q.grade, q.curriculum, q.exam_name, q.exam_name_custom,
              q.exam_date, q.exam_start_time, q.exam_end_time, q.model,
              q.pilgan_count, q.pilgan_options, q.isian_count, q.uraian_count, q.total_count,
-             q.include_wacana, q.include_gambar, q.created_at, q.updated_at,
-             u.display_name AS creator_name, u.username AS creator_username
+             q.include_wacana, q.include_gambar, q.created_at, q.updated_at
       FROM quizzes q
-      LEFT JOIN users u ON q.user_id = u.id
       WHERE 1=1
     `
     const params: (string | number)[] = []
@@ -57,6 +56,9 @@ quizRoutes.get('/', async (c) => {
     const stmt = db.prepare(query).bind(...params)
     const { results } = await stmt.all<QuizRecord>()
 
+    const authDb = c.env.AUTH_DB || c.env.DB
+    await enrichWithCreatorInfo(results, authDb)
+
     return c.json({
       success: true,
       data: results,
@@ -75,15 +77,17 @@ quizRoutes.get('/:id', async (c) => {
     const id = c.req.param('id')
 
     const quiz = await db.prepare(`
-      SELECT q.*, u.display_name AS creator_name, u.username AS creator_username
+      SELECT q.*
       FROM quizzes q
-      LEFT JOIN users u ON q.user_id = u.id
       WHERE q.id = ?
     `).bind(id).first<QuizRecord>()
 
     if (!quiz) {
       return c.json({ success: false, error: 'Quiz tidak ditemukan' }, 404)
     }
+
+    const authDb = c.env.AUTH_DB || c.env.DB
+    await enrichSingleWithCreatorInfo(quiz, authDb)
 
     // Proteksi data: User non-admin tidak boleh membuka quiz milik user lain
     if (currentUser?.role !== 'admin' && quiz.user_id && currentUser?.id && quiz.user_id !== currentUser.id) {
@@ -95,6 +99,10 @@ quizRoutes.get('/:id', async (c) => {
 
     const parsedData = {
       ...quiz,
+      include_wacana: quiz.include_wacana === 1 ? 1 : 0,
+      include_gambar: quiz.include_gambar === 1 ? 1 : 0,
+      includeWacana: quiz.include_wacana === 1,
+      includeGambar: quiz.include_gambar === 1,
       grade_percentages: quiz.grade_percentages ? JSON.parse(quiz.grade_percentages) : null,
       topics: quiz.topics ? JSON.parse(quiz.topics) : [],
       results: quiz.results ? JSON.parse(quiz.results) : []
@@ -149,8 +157,8 @@ quizRoutes.post('/', async (c) => {
     const isian_count = Number(body.isian_count ?? body.isianCount ?? 0)
     const uraian_count = Number(body.uraian_count ?? body.uraianCount ?? 0)
     const total_count = Number(body.total_count ?? body.totalCount ?? (pilgan_count + isian_count + uraian_count))
-    const include_wacana = body.include_wacana || body.includeWacana ? 1 : 0
-    const include_gambar = body.include_gambar || body.includeGambar ? 1 : 0
+    const include_wacana = (body.include_wacana === 1 || body.include_wacana === '1' || body.include_wacana === true || body.includeWacana === true || body.includeWacana === 1 || body.includeWacana === '1') ? 1 : 0
+    const include_gambar = (body.include_gambar === 1 || body.include_gambar === '1' || body.include_gambar === true || body.includeGambar === true || body.includeGambar === 1 || body.includeGambar === '1') ? 1 : 0
 
     const grade_percentages = typeof body.grade_percentages === 'object' || typeof body.gradePercentages === 'object'
       ? JSON.stringify(body.grade_percentages || body.gradePercentages)

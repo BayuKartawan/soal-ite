@@ -88,6 +88,8 @@ export function useSoalManualData() {
       return {
         id: q.id || (Date.now() + i),
         tipe: type,
+        level: q.level || 'L2',
+        materi: q.materi || '',
         pertanyaan: q.pertanyaan || '',
         pilihan: Array.isArray(q.pilihan) ? [...q.pilihan] : (Array.isArray(q.opsi) ? [...q.opsi] : ['', '', '', '']),
         kunci: q.kunci || q.jawaban || 'a',
@@ -116,6 +118,10 @@ export function useSoalManualData() {
           examDate: d1Quiz.exam_date || d1Quiz.examDate,
           examStartTime: d1Quiz.exam_start_time || d1Quiz.examStartTime,
           examEndTime: d1Quiz.exam_end_time || d1Quiz.examEndTime,
+          includeWacana: Boolean(d1Quiz.includeWacana === true || d1Quiz.include_wacana === 1 || d1Quiz.include_wacana === '1' || d1Quiz.include_wacana === true || d1Quiz.includeWacana === 1),
+          includeGambar: Boolean(d1Quiz.includeGambar === true || d1Quiz.include_gambar === 1 || d1Quiz.include_gambar === '1' || d1Quiz.include_gambar === true || d1Quiz.includeGambar === 1),
+          include_wacana: (d1Quiz.include_wacana === 1 || d1Quiz.includeWacana === true) ? 1 : 0,
+          include_gambar: (d1Quiz.include_gambar === 1 || d1Quiz.includeGambar === true) ? 1 : 0,
           results: d1Quiz.results
         }
       }
@@ -295,6 +301,10 @@ export function useSoalManualData() {
         isianCount: isianCount,
         uraianCount: uraianCount,
         model: existingEntry?.model || sourceModel.value || 'manual',
+        includeWacana: Boolean(existingEntry?.includeWacana ?? (existingEntry?.include_wacana === 1)),
+        includeGambar: Boolean(existingEntry?.includeGambar ?? (existingEntry?.include_gambar === 1)),
+        include_wacana: (existingEntry?.include_wacana === 1 || existingEntry?.includeWacana === true) ? 1 : 0,
+        include_gambar: (existingEntry?.include_gambar === 1 || existingEntry?.includeGambar === true) ? 1 : 0,
         results: sortedForSave,
         count: questions.value.length,
         kisiKisi: existingEntry?.kisiKisi
