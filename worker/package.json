@@ -6,15 +6,8 @@
   "scripts": {
     "dev": "wrangler dev --env dev",
     "deploy": "wrangler deploy --env production",
-    "deploy:staging": "wrangler deploy --env staging",
-    "tail": "wrangler tail --env production",
-    "r2:create": "wrangler r2 bucket create sopoqtes",
-    "r2:list": "wrangler r2 bucket list",
-    "d1:create": "wrangler d1 create sopoqtes",
-    "d1:init:local": "node scripts/execute-schema.js --local",
-    "d1:init:remote": "node scripts/execute-schema.js --remote",
-    "d1:seed:users": "node scripts/seed-users.js --local",
-    "d1:seed:users:remote": "node scripts/seed-users.js --remote",
+    "schema:local": "node scripts/execute-schema.js --local",
+    "schema:remote": "node scripts/execute-schema.js --remote",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

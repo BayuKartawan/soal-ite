@@ -20,7 +20,7 @@ const statements = noComments
 const isRemote = process.argv.includes('--remote')
 const targetFlag = isRemote ? '--remote' : '--local'
 
-console.log(`🚀 Inisialisasi Database D1 (${isRemote ? 'REMOTE Cloudflare' : 'LOKAL'})`)
+console.log(`🚀 Pembaruan Skema Database D1 (${isRemote ? 'REMOTE Cloudflare' : 'LOKAL'})`)
 console.log(`Ditemukan ${statements.length} perintah SQL di schema.sql.\n`)
 
 for (let i = 0; i < statements.length; i++) {
@@ -41,4 +41,4 @@ for (let i = 0; i < statements.length; i++) {
   }
 }
 
-console.log(`\n🎉 Berhasil! Seluruh tabel dan index berhasil dibuat di database ${isRemote ? 'Remote D1 Cloudflare' : 'Lokal'}!`)
+console.log(`\n🎉 Berhasil! Seluruh skema tabel dan index berhasil diperbarui di database ${isRemote ? 'Remote D1 Cloudflare' : 'Lokal'}!`)
