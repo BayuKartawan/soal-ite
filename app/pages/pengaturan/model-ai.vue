@@ -3,13 +3,11 @@ definePageMeta({
   name: 'Model Gemini'
 })
 
-import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
-import { useAuth } from '~/composables/useAuth'
+import { ref, onMounted } from 'vue'
 import { useNotification } from '~/composables/useNotification'
 import { 
   Bot, Plus, Trash2, RotateCcw, ArrowUp, ArrowDown,
-  Save, ShieldCheck, Check
+  Save, ShieldCheck
 } from 'lucide-vue-next'
 import { 
   DEFAULT_GEMINI_MODELS,
@@ -22,17 +20,8 @@ import {
 } from '~/composables/useCommonData'
 import { d1Client } from '~/services/d1Client'
 
-const router = useRouter()
 const { notify } = useNotification()
-const { user } = useAuth()
 
-const isAdmin = computed<boolean>(() => {
-  const role = user.value?.role?.toLowerCase()
-  const uname = user.value?.username?.toLowerCase()
-  return role === 'admin' || uname === 'admin'
-})
-
-const saveAsGlobal = ref<boolean>(true)
 const geminiModels = ref<GeminiModelOption[]>([...DEFAULT_GEMINI_MODELS])
 const newModelName = ref<string>('')
 const newModelValue = ref<string>('')
@@ -40,7 +29,7 @@ const modelsSaved = ref<boolean>(false)
 const modelsLoading = ref<boolean>(false)
 
 const persistChanges = (): void => {
-  saveStoredGeminiModels(geminiModels.value, isAdmin.value && saveAsGlobal.value)
+  saveStoredGeminiModels(geminiModels.value, true)
 }
 
 const loadData = async (): Promise<void> => {
@@ -50,7 +39,6 @@ const loadData = async (): Promise<void> => {
     if (details && details.value && Array.isArray(details.value) && details.value.length > 0) {
       const validModels = details.value.filter(m => m && typeof m.value === 'string' && typeof m.label === 'string' && m.value.trim() !== '')
       if (validModels.length > 0) {
-        saveAsGlobal.value = !!details.is_global && isAdmin.value
         geminiModels.value = validModels
         currentGeminiModels.value = validModels
         return
@@ -130,9 +118,9 @@ const saveModels = async (): Promise<void> => {
 
   modelsLoading.value = true
   try {
-    await saveGeminiModelsToD1(geminiModels.value, isAdmin.value && saveAsGlobal.value)
+    await saveGeminiModelsToD1(geminiModels.value, true)
     modelsSaved.value = true
-    notify(`Daftar model Gemini berhasil disimpan ke database Cloudflare D1 (${isAdmin.value && saveAsGlobal.value ? 'Global Sekolah' : 'Akun Pribadi'})!`, 'success')
+    notify('Daftar model Gemini berhasil disimpan untuk seluruh aplikasi!', 'success')
   } catch (err: any) {
     console.error('Gagal menyimpan daftar model ke Cloudflare D1:', err)
     notify(`Gagal menyimpan ke Cloudflare D1: ${err.message}`, 'error')
@@ -145,7 +133,7 @@ const saveModels = async (): Promise<void> => {
 }
 
 const resetModels = (): void => {
-  geminiModels.value = resetStoredGeminiModels(isAdmin.value && saveAsGlobal.value)
+  geminiModels.value = resetStoredGeminiModels(true)
   notify('Daftar model dikembalikan ke pengaturan default', 'info')
 }
 </script>
@@ -154,7 +142,7 @@ const resetModels = (): void => {
   <div class="animate-in slide-in-from-bottom-4 duration-500 w-full max-w-5xl mx-auto space-y-6 sm:space-y-8 pb-28">
     <PageHeader
       title="Atur Model AI Gemini"
-      description="Konfigurasi urutan prioritas model utama dan model cadangan otomatis saat kuota limit"
+      description="Konfigurasi urutan prioritas model utama dan model cadangan otomatis untuk seluruh aplikasi"
       :icon="Bot"
       icon-gradient="indigo"
       back-to="/pengaturan"
@@ -169,7 +157,7 @@ const resetModels = (): void => {
         <div>
           <h2 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white">Daftar Model Aktif</h2>
           <p class="text-xs text-slate-500 dark:text-gray-400 mt-0.5">
-            Model urutan <span class="font-bold text-slate-700 dark:text-slate-200">#1</span> adalah model utama yang selalu diprioritaskan.
+            Model urutan <span class="font-bold text-slate-700 dark:text-slate-200">#1</span> adalah model utama yang selalu diprioritaskan. Konfigurasi ini otomatis diterapkan untuk seluruh pengguna aplikasi.
           </p>
         </div>
         <span class="text-xs font-bold px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border border-indigo-200/60 dark:border-indigo-800/40 shrink-0 self-start sm:self-auto">
@@ -273,14 +261,6 @@ const resetModels = (): void => {
             <span>Tambah</span>
           </button>
         </div>
-      </div>
-
-      <!-- Opsi Khusus Admin: Simpan Global -->
-      <div v-if="isAdmin" class="flex items-center gap-2.5 p-3.5 rounded-2xl bg-indigo-50/80 dark:bg-indigo-950/30 border border-indigo-200/60 dark:border-indigo-800/40 text-xs">
-        <input type="checkbox" id="saveGlobalModels" v-model="saveAsGlobal" class="rounded text-indigo-600 cursor-pointer" />
-        <label for="saveGlobalModels" class="text-indigo-900 dark:text-indigo-200 font-semibold cursor-pointer">
-          Simpan sebagai konfigurasi global sekolah (diterapkan untuk semua guru)
-        </label>
       </div>
 
       <!-- Footer Actions (Responsive) -->

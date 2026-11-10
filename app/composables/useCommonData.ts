@@ -149,7 +149,7 @@ export async function loadGeminiModels(): Promise<GeminiModelOption[]> {
   return currentGeminiModels.value
 }
 
-export async function saveGeminiModelsToD1(models: GeminiModelOption[], isGlobal: boolean = false): Promise<void> {
+export async function saveGeminiModelsToD1(models: GeminiModelOption[], isGlobal: boolean = true): Promise<void> {
   currentGeminiModels.value = models
   await d1Client.saveSetting('gemini_models', models, isGlobal)
 }
@@ -158,12 +158,12 @@ export function getStoredGeminiModels(): GeminiModelOption[] {
   return currentGeminiModels.value.length > 0 ? currentGeminiModels.value : [...DEFAULT_GEMINI_MODELS]
 }
 
-export function saveStoredGeminiModels(models: GeminiModelOption[], isGlobal: boolean = false): void {
+export function saveStoredGeminiModels(models: GeminiModelOption[], isGlobal: boolean = true): void {
   currentGeminiModels.value = models
   d1Client.saveSetting('gemini_models', models, isGlobal).catch(console.warn)
 }
 
-export function resetStoredGeminiModels(isGlobal: boolean = false): GeminiModelOption[] {
+export function resetStoredGeminiModels(isGlobal: boolean = true): GeminiModelOption[] {
   currentGeminiModels.value = [...DEFAULT_GEMINI_MODELS]
   d1Client.saveSetting('gemini_models', DEFAULT_GEMINI_MODELS, isGlobal).catch(console.warn)
   return [...DEFAULT_GEMINI_MODELS]
