@@ -13,6 +13,7 @@ export interface Env {
   // Environment variables
   CORS_ORIGIN: string
   API_SECRET?: string
+  TOKEN_EXPIRY_SECONDS?: number | string
 }
 
 // ─── D1 Entity Models ───

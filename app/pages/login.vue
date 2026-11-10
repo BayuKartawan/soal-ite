@@ -33,7 +33,7 @@ const errorMessage = ref<string>('')
 
 onMounted(() => {
   if (route.query.expired === '1') {
-    errorMessage.value = 'Sesi masuk Anda telah kadaluarsa (1 hari). Silakan login kembali.'
+    errorMessage.value = 'Sesi masuk Anda telah kadaluarsa (1 minggu). Silakan login kembali.'
   }
   if (typeof localStorage !== 'undefined') {
     const savedId = localStorage.getItem('last_login_identifier')

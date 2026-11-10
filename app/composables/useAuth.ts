@@ -52,10 +52,10 @@ export interface AuthContext {
   isSessionValid: () => boolean
 }
 
-const ONE_DAY_MS = 24 * 60 * 60 * 1000 // 1 hari = 86,400,000 ms
+const ONE_WEEK_MS = 7 * 24 * 60 * 60 * 1000 // 1 minggu = 604,800,000 ms
 
 /**
- * Cek apakah sesi login pengguna masih aktif dan belum kadaluarsa (maksimal 1 hari).
+ * Cek apakah sesi login pengguna masih aktif dan belum kadaluarsa (maksimal 1 minggu).
  */
 export function isSessionValid(): boolean {
   if (typeof window === 'undefined' || typeof localStorage === 'undefined') return false
@@ -209,8 +209,8 @@ export function useAuth(): AuthContext {
         resetApiKeysState()
       }
 
-      // Tetapkan masa aktif login (1 hari = 24 jam)
-      const expiresAt = data.expires_at || (Date.now() + ONE_DAY_MS)
+      // Tetapkan masa aktif login (1 minggu = 7 hari)
+      const expiresAt = data.expires_at || (Date.now() + ONE_WEEK_MS)
 
       state.isAuthenticated = true
       state.user = newUser
@@ -238,7 +238,7 @@ export function useAuth(): AuthContext {
   }
 
   const loginDemo = (): void => {
-    const expiresAt = Date.now() + ONE_DAY_MS
+    const expiresAt = Date.now() + ONE_WEEK_MS
 
     state.isAuthenticated = true
     state.user = {
@@ -259,7 +259,7 @@ export function useAuth(): AuthContext {
       localStorage.setItem('auth_token', state.token)
     }
 
-    showToast('Akses masuk berhasil aktif! (Berlaku 1 hari)', 'success')
+    showToast('Akses masuk berhasil aktif! (Berlaku 1 minggu)', 'success')
   }
 
   const logout = (reason?: string): void => {

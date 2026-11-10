@@ -173,9 +173,9 @@ authRoutes.post('/login', async (c) => {
       is_active: userRow.is_active ?? 1
     }
 
-    // Token sesi JWT bertanda tangan (kadaluarsa 1 hari = 86400 detik)
-    const sessionToken = await createAuthToken(safeUser, c.env.API_SECRET)
-    const expiresInSeconds = 86400 // 1 hari
+    // Token sesi JWT bertanda tangan (kadaluarsa 1 minggu = 604800 detik)
+    const expiresInSeconds = Number(c.env.TOKEN_EXPIRY_SECONDS) || (7 * 24 * 60 * 60) // 1 minggu (7 hari)
+    const sessionToken = await createAuthToken(safeUser, c.env.API_SECRET, expiresInSeconds)
 
     return c.json({
       success: true,

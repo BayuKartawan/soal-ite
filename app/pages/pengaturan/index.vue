@@ -82,8 +82,10 @@ const handleLogout = (): void => {
           <div class="font-bold text-sm sm:text-base text-slate-900 dark:text-white truncate">
             {{ user?.display_name || user?.name || user?.username }}
           </div>
-          <div class="text-xs sm:text-sm text-slate-400 dark:text-gray-400 truncate">
-            @{{ user?.username }}
+          <div class="flex items-center gap-2 text-xs sm:text-sm text-slate-400 dark:text-gray-400 truncate mt-0.5">
+            <span>@{{ user?.username }}</span>
+            <span class="text-slate-300 dark:text-gray-600">•</span>
+            <span class="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">Sesi Aktif 1 Minggu</span>
           </div>
         </div>
       </div>

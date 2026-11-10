@@ -8,7 +8,7 @@
 --    Dikirim via header 'X-Api-Key' untuk proteksi akses endpoint CRUD database & auth.
 -- 2. Token Sesi User (JWT):
 --    Dibuat saat login valid dari tabel users, ditandatangani menggunakan API_SECRET.
---    Masa berlaku (kadaluarsa): 1 hari (24 jam = 86400 detik).
+--    Masa berlaku (kadaluarsa): 1 minggu (7 hari = 604800 detik).
 --    Dikirim via header 'Authorization: Bearer <token>'.
 -- ══════════════════════════════════════════════════
 

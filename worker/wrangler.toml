@@ -23,6 +23,7 @@ database_id = "69393a59-4a24-4035-aff3-3cea05d5f9f9"
 [vars]
 CORS_ORIGIN = "*"
 API_SECRET = "sopoqtes_sec_5642161ed6ad676e53e5aa74532c6c4a4c01d417d6c94ab0caee42f20eae21e7"
+TOKEN_EXPIRY_SECONDS = 604800 # 1 minggu (7 hari = 604800 detik)
 
 # ─── Development Environment (wajib ada binding karena script dev memakai: --env dev) ───
 [env.dev]
@@ -46,6 +47,7 @@ database_id = "69393a59-4a24-4035-aff3-3cea05d5f9f9"
 [env.dev.vars]
 CORS_ORIGIN = "http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173"
 API_SECRET = "sopoqtes_sec_5642161ed6ad676e53e5aa74532c6c4a4c01d417d6c94ab0caee42f20eae21e7"
+TOKEN_EXPIRY_SECONDS = 604800 # 1 minggu (7 hari = 604800 detik)
 
 # ─── Production Environment (wajib ada binding karena script deploy memakai: --env production) ───
 [env.production]
@@ -69,3 +71,4 @@ database_id = "69393a59-4a24-4035-aff3-3cea05d5f9f9"
 [env.production.vars]
 CORS_ORIGIN = "https://sopoqtes.vercel.app,https://sopoqtes.pages.dev,http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173"
 API_SECRET = "sopoqtes_sec_5642161ed6ad676e53e5aa74532c6c4a4c01d417d6c94ab0caee42f20eae21e7"
+TOKEN_EXPIRY_SECONDS = 604800 # 1 minggu (7 hari = 604800 detik)

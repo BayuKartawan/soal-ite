@@ -3,19 +3,21 @@ import { Jwt } from 'hono/utils/jwt'
 import type { Env, AuthUserPayload } from '../types'
 
 const DEFAULT_JWT_SECRET = 'sopoqtes-jwt-secret-key-2025'
+export const DEFAULT_TOKEN_EXPIRY_SECONDS = 60 * 60 * 24 * 7 // 1 minggu = 604800 detik
 
 /**
  * Buat JWT session token bertanda tangan untuk user yang berhasil login.
- * Token berlaku selama 1 hari (24 jam = 86400 detik).
+ * Token berlaku selama 1 minggu (7 hari = 604800 detik).
  */
-export async function createAuthToken(user: AuthUserPayload, secret?: string): Promise<string> {
+export async function createAuthToken(user: AuthUserPayload, secret?: string, expirySeconds?: number): Promise<string> {
   const jwtSecret = secret || DEFAULT_JWT_SECRET
+  const expSeconds = expirySeconds || DEFAULT_TOKEN_EXPIRY_SECONDS
   const payload = {
     id: user.id,
     username: user.username,
     role: user.role || 'guru',
     name: user.name || user.username,
-    exp: Math.floor(Date.now() / 1000) + (60 * 60 * 24) // Kadaluarsa login 1 hari
+    exp: Math.floor(Date.now() / 1000) + expSeconds // Kadaluarsa login 1 minggu (7 hari)
   }
   return await Jwt.sign(payload, jwtSecret)
 }
@@ -44,7 +46,7 @@ export async function getCurrentUser(c: Context<{ Bindings: Env }>): Promise<Aut
           }
         }
       } catch (err: any) {
-        // Token JWT tidak valid atau sudah kadaluarsa (1 hari).
+        // Token JWT tidak valid atau sudah kadaluarsa (1 minggu).
         // Jangan izinkan fallback ke header X-User-Id jika token gagal diverifikasi.
         console.warn('JWT verify failed (token kadaluarsa / invalid):', err?.message)
         return null
