@@ -8,7 +8,10 @@ export interface GeminiValidationResult {
  * Digunakan untuk mencegah user/guru salah memasukkan token sebelum disimpan ke database.
  */
 export async function validateGeminiApiKey(apiKey: string): Promise<GeminiValidationResult> {
-  const trimmed = (apiKey || '').trim().replace(/^["']|["']$/g, '')
+  const trimmed = (apiKey || '')
+    .trim()
+    .replace(/^["']|["']$/g, '')
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
 
   if (!trimmed) {
     return {
@@ -17,18 +20,21 @@ export async function validateGeminiApiKey(apiKey: string): Promise<GeminiValida
     }
   }
 
-  // Validasi format dasar Google API Key
-  if (!trimmed.startsWith('AIza')) {
+  // Validasi format dasar Google API Key:
+  // - Format standar/legacy: diawali 'AIza' (contoh: AIzaSy...)
+  // - Format otorisasi baru Google AI Studio: diawali 'AQ.' (contoh: AQ.Ab...)
+  const isLikelyGeminiKey = trimmed.startsWith('AIza') || trimmed.startsWith('AQ.') || trimmed.startsWith('AQ')
+  if (!isLikelyGeminiKey) {
     return {
       valid: false,
-      message: 'Format tidak valid. API Key Google Gemini umumnya diawali dengan "AIzaSy..."'
+      message: 'Format tidak valid. API Key Google Gemini umumnya diawali dengan "AIzaSy..." atau "AQ.Ab..."'
     }
   }
 
   if (trimmed.length < 30) {
     return {
       valid: false,
-      message: 'Panjang API Key terlalu pendek (panjang standar sekitar 39 karakter).'
+      message: 'Panjang API Key terlalu pendek (panjang standar minimal 30 karakter).'
     }
   }
 
@@ -37,11 +43,18 @@ export async function validateGeminiApiKey(apiKey: string): Promise<GeminiValida
     const controller = new AbortController()
     const timeoutId = setTimeout(() => controller.abort(), 12000) // Timeout 12 detik
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(trimmed)}`
+    // Header 'x-goog-api-key' wajib digunakan untuk format otorisasi baru (AQ.)
+    // dan juga didukung penuh oleh Google untuk format legacy (AIza).
+    // Untuk format legacy (AIza), parameter URL ?key= juga disertakan untuk kompatibilitas maksimal.
+    const url = trimmed.startsWith('AIza')
+      ? `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(trimmed)}`
+      : 'https://generativelanguage.googleapis.com/v1beta/models'
+
     const res = await fetch(url, {
       method: 'GET',
       headers: {
-        'Accept': 'application/json'
+        'Accept': 'application/json',
+        'x-goog-api-key': trimmed
       },
       signal: controller.signal
     })
@@ -70,7 +83,14 @@ export async function validateGeminiApiKey(apiKey: string): Promise<GeminiValida
 
     const lower = rawError.toLowerCase()
 
-    if (res.status === 400 || lower.includes('api key not valid') || lower.includes('invalid_argument')) {
+    if (
+      res.status === 400 || 
+      res.status === 401 || 
+      lower.includes('api key not valid') || 
+      lower.includes('invalid_argument') || 
+      lower.includes('unauthenticated') ||
+      lower.includes('access_token_type_unsupported')
+    ) {
       return {
         valid: false,
         message: 'API Key Google Gemini tidak valid atau salah ketik. Pastikan seluruh string disalin dengan benar dari Google AI Studio.'
@@ -115,14 +135,29 @@ export async function validateGeminiApiKey(apiKey: string): Promise<GeminiValida
     try {
       const { GoogleGenAI } = await import('@google/genai')
       const ai = new GoogleGenAI({ apiKey: trimmed })
-      await ai.models.get({ model: 'gemini-2.5-flash' })
+      try {
+        await ai.models.get({ model: 'gemini-2.5-flash' })
+      } catch {
+        await ai.models.get({ model: 'gemini-2.0-flash' })
+      }
       return { valid: true }
     } catch (sdkErr: any) {
       const sdkMsg = (sdkErr?.message || '').toLowerCase()
-      if (sdkMsg.includes('api key not valid') || sdkMsg.includes('invalid api key')) {
+      if (
+        sdkMsg.includes('api key not valid') || 
+        sdkMsg.includes('invalid api key') || 
+        sdkMsg.includes('unauthenticated') || 
+        sdkMsg.includes('401')
+      ) {
         return {
           valid: false,
           message: 'API Key Google Gemini tidak valid atau salah ketik.'
+        }
+      }
+      if (sdkMsg.includes('quota') || sdkMsg.includes('resource_exhausted') || sdkMsg.includes('429')) {
+        return {
+          valid: true,
+          message: 'API Key valid (kuota permintaan saat ini sedang mencapai limit).'
         }
       }
       return {

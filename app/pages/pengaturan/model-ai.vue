@@ -17,8 +17,10 @@ import {
   saveGeminiModelsToD1,
   resetStoredGeminiModels,
   saveStoredGeminiModels,
+  currentGeminiModels,
   type GeminiModelOption 
 } from '~/composables/useCommonData'
+import { d1Client } from '~/services/d1Client'
 
 const router = useRouter()
 const { notify } = useNotification()
@@ -37,17 +39,34 @@ const newModelValue = ref<string>('')
 const modelsSaved = ref<boolean>(false)
 const modelsLoading = ref<boolean>(false)
 
+const persistChanges = (): void => {
+  saveStoredGeminiModels(geminiModels.value, isAdmin.value && saveAsGlobal.value)
+}
+
 const loadData = async (): Promise<void> => {
+  modelsLoading.value = true
   try {
+    const details = await d1Client.getSettingDetails<GeminiModelOption[]>('gemini_models')
+    if (details && details.value && Array.isArray(details.value) && details.value.length > 0) {
+      const validModels = details.value.filter(m => m && typeof m.value === 'string' && typeof m.label === 'string' && m.value.trim() !== '')
+      if (validModels.length > 0) {
+        saveAsGlobal.value = !!details.is_global && isAdmin.value
+        geminiModels.value = validModels
+        currentGeminiModels.value = validModels
+        return
+      }
+    }
+
     const remoteModels = await loadGeminiModels()
     if (remoteModels && remoteModels.length > 0) {
-      const filtered = remoteModels.filter(m => !m.value.includes('preview') && !m.value.includes('gemini-3'))
-      geminiModels.value = filtered.length > 0 ? filtered : [...DEFAULT_GEMINI_MODELS]
+      geminiModels.value = [...remoteModels]
     } else {
       geminiModels.value = [...DEFAULT_GEMINI_MODELS]
     }
   } catch {
     geminiModels.value = [...DEFAULT_GEMINI_MODELS]
+  } finally {
+    modelsLoading.value = false
   }
 }
 
@@ -71,7 +90,7 @@ const addCustomModel = (): void => {
   geminiModels.value.push({ label: name, value: val })
   newModelName.value = ''
   newModelValue.value = ''
-  saveStoredGeminiModels(geminiModels.value)
+  persistChanges()
   notify(`Model "${name}" berhasil ditambahkan!`, 'success')
 }
 
@@ -82,7 +101,7 @@ const removeModel = (index: number): void => {
   }
   const removed = geminiModels.value[index]
   geminiModels.value.splice(index, 1)
-  saveStoredGeminiModels(geminiModels.value)
+  persistChanges()
   notify(`Model "${removed.label}" dihapus`, 'info')
 }
 
@@ -91,7 +110,7 @@ const moveModelUp = (index: number): void => {
   const temp = geminiModels.value[index]
   geminiModels.value[index] = geminiModels.value[index - 1]
   geminiModels.value[index - 1] = temp
-  saveStoredGeminiModels(geminiModels.value)
+  persistChanges()
 }
 
 const moveModelDown = (index: number): void => {
@@ -99,7 +118,7 @@ const moveModelDown = (index: number): void => {
   const temp = geminiModels.value[index]
   geminiModels.value[index] = geminiModels.value[index + 1]
   geminiModels.value[index + 1] = temp
-  saveStoredGeminiModels(geminiModels.value)
+  persistChanges()
 }
 
 const saveModels = async (): Promise<void> => {
@@ -126,7 +145,7 @@ const saveModels = async (): Promise<void> => {
 }
 
 const resetModels = (): void => {
-  geminiModels.value = resetStoredGeminiModels()
+  geminiModels.value = resetStoredGeminiModels(isAdmin.value && saveAsGlobal.value)
   notify('Daftar model dikembalikan ke pengaturan default', 'info')
 }
 </script>

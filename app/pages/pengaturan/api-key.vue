@@ -513,7 +513,7 @@ const handleToggleGlobal = async (): Promise<void> => {
                   :type="item.show ? 'text' : 'password'"
                   :value="item.value"
                   readonly
-                  placeholder="AIzaSy..."
+                  placeholder="AIzaSy... atau AQ.Ab..."
                   class="w-full bg-white dark:bg-slate-900 border rounded-xl py-2 px-3 pr-16 text-xs sm:text-sm font-mono text-slate-800 dark:text-gray-100 outline-none select-all"
                   :class="[
                     item.status === 'invalid'
@@ -728,7 +728,7 @@ const handleToggleGlobal = async (): Promise<void> => {
                     v-model="newKeyValue"
                     rows="3"
                     autofocus
-                    placeholder="AIzaSy...&#10;AIzaSy... (jika ada key cadangan kedua)"
+                    placeholder="AIzaSy... atau AQ.Ab...&#10;AQ.Ab... (jika ada key cadangan kedua)"
                     class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-white/10 rounded-2xl py-3 px-4 text-xs sm:text-sm font-mono text-slate-900 dark:text-white outline-none focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-900 transition-all shadow-2xs resize-none"
                     :class="{ 'border-rose-400 dark:border-rose-500': addKeyErrorMessage }"
                     :disabled="isValidatingNewKey"

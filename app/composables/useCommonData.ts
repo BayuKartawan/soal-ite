@@ -136,10 +136,10 @@ export async function loadGeminiModels(): Promise<GeminiModelOption[]> {
   try {
     const models = await d1Client.getSetting<GeminiModelOption[]>('gemini_models')
     if (models && Array.isArray(models) && models.length > 0) {
-      const cleaned = models.filter(m => !m.value.includes('preview') && !m.value.includes('gemini-3'))
-      if (cleaned.length > 0) {
-        currentGeminiModels.value = cleaned
-        return cleaned
+      const validModels = models.filter(m => m && typeof m.value === 'string' && typeof m.label === 'string' && m.value.trim() !== '')
+      if (validModels.length > 0) {
+        currentGeminiModels.value = validModels
+        return validModels
       }
     }
   } catch (error) {
@@ -158,14 +158,14 @@ export function getStoredGeminiModels(): GeminiModelOption[] {
   return currentGeminiModels.value.length > 0 ? currentGeminiModels.value : [...DEFAULT_GEMINI_MODELS]
 }
 
-export function saveStoredGeminiModels(models: GeminiModelOption[]): void {
+export function saveStoredGeminiModels(models: GeminiModelOption[], isGlobal: boolean = false): void {
   currentGeminiModels.value = models
-  d1Client.saveSetting('gemini_models', models).catch(console.warn)
+  d1Client.saveSetting('gemini_models', models, isGlobal).catch(console.warn)
 }
 
-export function resetStoredGeminiModels(): GeminiModelOption[] {
+export function resetStoredGeminiModels(isGlobal: boolean = false): GeminiModelOption[] {
   currentGeminiModels.value = [...DEFAULT_GEMINI_MODELS]
-  d1Client.saveSetting('gemini_models', DEFAULT_GEMINI_MODELS).catch(console.warn)
+  d1Client.saveSetting('gemini_models', DEFAULT_GEMINI_MODELS, isGlobal).catch(console.warn)
   return [...DEFAULT_GEMINI_MODELS]
 }
 
