@@ -1,7 +1,7 @@
 import { ref, type Ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { GoogleGenAI } from '@google/genai'
-import { useCommonData, loadApiKeys, loadApiKey } from './useCommonData'
+import { useCommonData, loadApiKeys, loadApiKey, loadGeminiModels, currentGeminiModels } from './useCommonData'
 import { useNotification } from './useNotification'
 import type { BuatSoalConfig, TopicItem } from '../types/soalAi'
 import type { QuestionItem } from '~/types/quiz'
@@ -232,7 +232,7 @@ export function useSoalAiGenerator(
       pilganOptions: item.pilganOptions || 4,
       isianCount: countIsian || null,
       uraianCount: countUraian || null,
-      model: item.model || geminiModels[0].value,
+      model: item.model || currentGeminiModels.value[0]?.value || '',
       examName: item.examName || '',
       examNameCustom: item.examNameCustom || '',
       includeWacana: isWacana,
@@ -250,8 +250,53 @@ export function useSoalAiGenerator(
       return
     }
 
+    let activeModels = currentGeminiModels.value
+    if (!activeModels || activeModels.length === 0) {
+      activeModels = await loadGeminiModels()
+    }
+    if (!activeModels || activeModels.length === 0) {
+      notify('Belum ada Model AI Gemini yang tersimpan di database. Silakan atur model di menu Pengaturan.', 'warning')
+      return
+    }
+
+    if (!config.value.curriculum?.trim()) {
+      notify('Harap pilih Kurikulum terlebih dahulu.', 'warning')
+      return
+    }
+
+    if (!config.value.examName?.trim() || (config.value.examName === 'Input Manual' && !config.value.examNameCustom?.trim())) {
+      notify('Harap tentukan Nama Ujian terlebih dahulu.', 'warning')
+      return
+    }
+
+    if (!config.value.subject?.trim()) {
+      notify('Harap pilih atau ketik Mata Pelajaran terlebih dahulu.', 'warning')
+      return
+    }
+
+    if (!isUjianMadrasah.value && !config.value.grade?.trim()) {
+      notify('Harap tentukan Kelas terlebih dahulu.', 'warning')
+      return
+    }
+
+    const hasTopic = config.value.topics.some(t => t.text && t.text.trim() !== '')
+    if (!hasTopic) {
+      notify('Harap isi minimal 1 rincian Materi Pokok pembelajaran.', 'warning')
+      return
+    }
+
     if (!hasValidQuestionCount.value) {
       notify('Harap isi minimal 1 jenis soal (Pilihan Ganda, Isian, atau Uraian).', 'warning')
+      return
+    }
+
+    if ((config.value.pilganCount ?? 0) > 0 && !config.value.pilganOptions) {
+      notify('Harap pilih opsi jawaban untuk soal pilihan ganda (3 atau 4 opsi).', 'warning')
+      return
+    }
+
+    if (isUjianMadrasah.value && !isPercentageValid.value) {
+      notify('Harap sesuaikan persentase persebaran materi hingga total 100%.', 'warning')
       return
     }
 
@@ -433,7 +478,7 @@ PENTING: Berikan HANYA JSON array tanpa penjelasan tambahan, tanpa markdown code
         const keyIndicator = keys.length > 1 ? ` (Key #${kIdx + 1})` : ''
         const genAI = new GoogleGenAI({ apiKey: currentKey })
 
-        for (const modelInfo of geminiModels) {
+        for (const modelInfo of activeModels) {
           if (success) break
 
           try {

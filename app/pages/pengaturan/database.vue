@@ -8,7 +8,7 @@ import { useRouter } from 'vue-router'
 import { useNotification } from '~/composables/useNotification'
 import { 
   Database, RefreshCw, CloudUpload, ShieldCheck, CheckCircle2, XCircle, ArrowLeft,
-  Server, HardDrive, Layers
+  Server, HardDrive, Layers, Zap, Trash2
 } from 'lucide-vue-next'
 import { d1Client } from '~/services/d1Client'
 
@@ -52,6 +52,11 @@ const syncDataToD1 = async (): Promise<void> => {
   } finally {
     syncing.value = false
   }
+}
+
+const clearCache = (): void => {
+  d1Client.clearCache()
+  notify('Cache API lokal berhasil dibersihkan! Request berikutnya akan mengambil data segar langsung dari D1.', 'success')
 }
 
 onMounted(() => {
@@ -142,6 +147,39 @@ onMounted(() => {
         </button>
       </div>
 
+    </div>
+
+    <!-- Cache Management Card -->
+    <div class="p-5 sm:p-7 md:p-8 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-white/10 bg-white/80 dark:bg-slate-900/70 backdrop-blur-xs shadow-xs space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 border border-amber-200/60 dark:border-amber-900/40">
+            <Zap :size="20" />
+          </div>
+          <div>
+            <h3 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white">System Cache API & Kuota D1</h3>
+            <p class="text-xs text-slate-500 dark:text-gray-400 mt-0.5">Mempercepat pemuatan data (0ms) dan menghemat kuota Rows Read Cloudflare D1</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-950/40 border border-slate-200/80 dark:border-white/5 space-y-2 text-xs text-slate-600 dark:text-gray-300">
+        <p class="leading-relaxed">
+          Sistem otomatis meng-cache respon query GET D1 (daftar soal, kisi-kisi, scan, dan pengaturan) secara lokal.
+          Saat data ditambahkan, diperbarui, atau dihapus, cache yang bersangkutan otomatis dibersihkan dan disinkronkan kembali.
+        </p>
+      </div>
+
+      <div class="flex justify-end pt-1">
+        <button
+          type="button"
+          @click="clearCache"
+          class="flex items-center gap-2 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold bg-rose-50 hover:bg-rose-100/80 dark:bg-rose-950/40 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 border border-rose-200/80 dark:border-rose-800/60 transition-all cursor-pointer active:scale-95"
+        >
+          <Trash2 :size="15" />
+          <span>Bersihkan Cache API Lokal</span>
+        </button>
+      </div>
     </div>
   </div>
 </template>

@@ -127,6 +127,17 @@ export interface ImageRecord {
   created_at?: string
 }
 
+export interface DocxTemplateRecord {
+  id: string
+  label: string
+  r2_key: string
+  fallback_url?: string
+  description?: string
+  size_bytes?: number
+  updated_at?: string
+  created_at?: string
+}
+
 // ─── R2 Storage Types ───
 
 export interface R2FileMetadata {

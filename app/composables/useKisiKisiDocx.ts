@@ -3,12 +3,16 @@ import Docxtemplater from 'docxtemplater'
 import { saveAs } from 'file-saver'
 import { useCommonData } from './useCommonData'
 import { useNotification } from './useNotification'
+import { useDocxTemplates } from './useDocxTemplates'
+import { useAuth } from './useAuth'
 import type { KisiResultItem } from '../types/kisiKisi'
 import type { QuizHistoryItem } from '~/types/quiz'
 
 export function useKisiKisiDocx() {
   const { getAcademicYear } = useCommonData()
   const { notify } = useNotification()
+  const { getTemplateArrayBuffer } = useDocxTemplates()
+  const { user } = useAuth()
 
   const downloadDocx = async (
     selectedQuiz: QuizHistoryItem | null,
@@ -28,11 +32,9 @@ export function useKisiKisiDocx() {
         ? `${grade} (${fase})`
         : grade
 
-      const response = await fetch('/template-kisi.docx')
-      if (!response.ok) {
-        throw new Error('Template "template-kisi.docx" tidak ditemukan di folder public.')
-      }
-      const content = await response.arrayBuffer()
+      const teacherName = user.value?.name || user.value?.display_name || user.value?.username || ''
+
+      const content = await getTemplateArrayBuffer('template-kisi')
 
       const zip = new PizZip(content)
 
@@ -47,6 +49,8 @@ export function useKisiKisiDocx() {
         subject: subject,
         grade: displayGrade,
         curriculum: curriculum,
+        nama_guru: teacherName,
+        guru: teacherName,
         results: results.map(item => ({
           no: item.no,
           materi: item.materi || item.Materi,

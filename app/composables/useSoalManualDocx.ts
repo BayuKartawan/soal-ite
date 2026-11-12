@@ -3,11 +3,15 @@ import Docxtemplater from 'docxtemplater'
 import ImageModule from 'docxtemplater-image-module-free'
 import { saveAs } from 'file-saver'
 import { useCommonData } from './useCommonData'
+import { useDocxTemplates } from './useDocxTemplates'
+import { useAuth } from './useAuth'
 import type { ManualConfig } from '../types/soalManual'
 import type { QuestionItem } from '~/types/quiz'
 
 export function useSoalManualDocx() {
   const { getAcademicYear } = useCommonData()
+  const { getTemplateArrayBuffer } = useDocxTemplates()
+  const { user } = useAuth()
 
   const formatIndonesianDate = (dateStr?: string): string => {
     if (!dateStr) return ''
@@ -48,7 +52,7 @@ export function useSoalManualDocx() {
     }
 
     try {
-      let templateName = '/template1.docx'
+      let templateId = 'template1'
       const examNameLower = (config.examName || '').toLowerCase()
       const customExamNameLower = (config.examNameCustom || '').toLowerCase()
 
@@ -57,14 +61,10 @@ export function useSoalManualDocx() {
         examNameLower === 'ujian amadrasah' ||
         (config.examName === 'Input Manual' && (customExamNameLower === 'ujian madrasah' || customExamNameLower === 'ujian amadrasah'))
       ) {
-        templateName = '/template-um.docx'
+        templateId = 'template-um'
       }
 
-      const response = await fetch(templateName)
-      if (!response.ok) {
-        throw new Error(`Template file "public${templateName}" tidak ditemukan. Harap pastikan file tersebut sudah ada di folder public.`)
-      }
-      const content = await response.arrayBuffer()
+      const content = await getTemplateArrayBuffer(templateId)
       const zip = new PizZip(content)
 
       const imageOptions = {
@@ -162,6 +162,7 @@ export function useSoalManualDocx() {
       })
 
       const totalQuestions = questions.length
+      const teacherName = user.value?.name || user.value?.display_name || user.value?.username || ''
 
       const data = {
         type: displayExamName,
@@ -169,6 +170,8 @@ export function useSoalManualDocx() {
         subject: config.subject,
         grade: config.grade,
         curriculum: config.curriculum,
+        nama_guru: teacherName,
+        guru: teacherName,
         hari_tgl: formatIndonesianDate(config.examDate),
         waktu: formatExamTime(config.examStartTime, config.examEndTime),
         total_questions: totalQuestions,

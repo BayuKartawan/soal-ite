@@ -19,7 +19,7 @@ export function useSoalAiConfig() {
     pilganOptions: 4,
     isianCount: null,
     uraianCount: null,
-    model: geminiModels[0]?.value || 'gemini-2.5-flash',
+    model: geminiModels[0]?.value || '',
     includeWacana: false,
     includeGambar: false,
     gradePercentages: { '4': 20, '5': 30, '6': 50 }
@@ -53,6 +53,28 @@ export function useSoalAiConfig() {
 
   const hasValidQuestionCount = computed<boolean>(() => {
     return (config.value.pilganCount ?? 0) > 0 || (config.value.isianCount ?? 0) > 0 || (config.value.uraianCount ?? 0) > 0
+  })
+
+  const isConfigValid = computed<boolean>(() => {
+    // Kurikulum wajib
+    if (!config.value.curriculum?.trim()) return false
+    // Nama Ujian wajib
+    if (!config.value.examName?.trim()) return false
+    if (config.value.examName === 'Input Manual' && !config.value.examNameCustom?.trim()) return false
+    // Mata Pelajaran wajib
+    if (!config.value.subject?.trim()) return false
+    // Kelas wajib jika bukan Ujian Madrasah
+    if (!isUjianMadrasah.value && !config.value.grade?.trim()) return false
+    // Materi pokok wajib (minimal 1 materi terisi)
+    const hasTopic = config.value.topics.some(t => t.text && t.text.trim() !== '')
+    if (!hasTopic) return false
+    // Komposisi jumlah soal wajib > 0
+    if (!hasValidQuestionCount.value) return false
+    // Jika pilgan diisi > 0, opsi wajib dipilih
+    if ((config.value.pilganCount ?? 0) > 0 && !config.value.pilganOptions) return false
+    // Jika Ujian Madrasah, persentase wajib 100%
+    if (isUjianMadrasah.value && !isPercentageValid.value) return false
+    return true
   })
 
   const totalQuestions = computed<number>(() => {
@@ -122,7 +144,7 @@ export function useSoalAiConfig() {
       pilganOptions: 4,
       isianCount: null,
       uraianCount: null,
-      model: geminiModels[0]?.value || 'gemini-2.5-flash',
+      model: geminiModels[0]?.value || '',
       includeWacana: false,
       includeGambar: false,
       gradePercentages: { '4': 20, '5': 30, '6': 50 }
@@ -143,6 +165,7 @@ export function useSoalAiConfig() {
     activeGrades,
     isPercentageValid,
     hasValidQuestionCount,
+    isConfigValid,
     totalQuestions,
     displayExamName,
     addTopic,

@@ -10,7 +10,7 @@ definePageMeta({
 })
 
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useCommonData } from '../../composables/useCommonData'
 import LjkToolbar from '../../components/lembar-jawaban/LjkToolbar.vue'
 import LjkConfigPanel from '../../components/lembar-jawaban/LjkConfigPanel.vue'
@@ -24,9 +24,12 @@ import type {
 import { d1Client } from '~/services/d1Client'
 
 const route = useRoute()
+const router = useRouter()
 
 const quizHistory = ref<QuizHistoryItem[]>([])
 const selectedQuizIndex = ref<number>(-1)
+const currentQuizData = ref<QuizHistoryItem | null>(null)
+const isLoadingQuiz = ref<boolean>(!!(route.query.id || route.query.quizId))
 
 const madrasahData = {
   name: 'MADRASAH IBTIDAIYAH NW PENYENGGIR',
@@ -49,7 +52,7 @@ const customKop = ref<CustomKop>({
 const { examTypes, subjects, grades, getAcademicYear } = useCommonData()
 const automaticAcademicYear = getAcademicYear()
 
-const isFromQuiz = computed<boolean>(() => !!(route.query.id || route.query.quizId))
+const isFromQuiz = computed<boolean>(() => !!currentQuizData.value || !!(route.query.id || route.query.quizId))
 const showConfig = ref<boolean>(!isFromQuiz.value)
 
 // Responsive scaling & container measurement
@@ -91,27 +94,113 @@ const madrasahInfo = ref<MadrasahInfo>({
 const options: string[] = ['a', 'b', 'c', 'd', 'e']
 
 const currentQuiz = computed<QuizHistoryItem | null>(() => {
-  if (selectedQuizIndex.value >= 0 && selectedQuizIndex.value < quizHistory.value.length) {
-    return quizHistory.value[selectedQuizIndex.value]
-  }
-  return null
+  return currentQuizData.value
 })
+
+const applyQuizToLjk = (quiz: any): void => {
+  if (!quiz) return
+  currentQuizData.value = quiz
+
+  // 1. Nama Ujian
+  madrasahInfo.value.examName = quiz.exam_name || quiz.examName || 'Ujian Madrasah'
+  madrasahInfo.value.examNameCustom = quiz.exam_name_custom || quiz.examNameCustom || ''
+
+  // 2. Mata Pelajaran & Kelas
+  if (quiz.subject) manualSubject.value = quiz.subject
+  if (quiz.grade) manualGrade.value = String(quiz.grade)
+
+  // 3. Hitung jumlah soal dari hasil butir spesifik jika ada
+  const results = Array.isArray(quiz.results) ? quiz.results : []
+  const pilganResults = results.filter((q: any) => q.tipe === 'pilgan' || q.pilihan || q.opsi).length
+  const isianResults = results.filter((q: any) => q.tipe === 'isian' || q.jawaban_singkat).length
+  const uraianResults = results.filter((q: any) => q.tipe === 'uraian' || q.jawaban_referensi).length
+
+  // Prioritaskan nilai eksplisit pilgan_count/pilganCount atau hasil butir
+  const pilganCount = quiz.pilgan_count ?? quiz.pilganCount ?? (pilganResults > 0 ? pilganResults : 40)
+  const isianCount = quiz.isian_count ?? quiz.isianCount ?? (isianResults > 0 ? isianResults : 0)
+  const uraianCount = quiz.uraian_count ?? quiz.uraianCount ?? (uraianResults > 0 ? uraianResults : 0)
+
+  // 4. Opsi jawaban (3 opsi jika kelas 1-3, 4 opsi jika kelas 4-6)
+  let optionsCount = quiz.pilgan_options ?? quiz.pilganOptions
+  if (!optionsCount) {
+    const gNum = parseInt(String(quiz.grade || manualGrade.value || '6'), 10)
+    optionsCount = (!isNaN(gNum) && gNum <= 3) ? 3 : 4
+  }
+
+  config.value.mcCount = Number(pilganCount)
+  config.value.isianCount = Number(isianCount)
+  config.value.showUraian = Boolean(uraianCount > 0)
+  config.value.optionsPerQuestion = Number(optionsCount)
+}
+
+const loadQuizById = async (id: string | number): Promise<void> => {
+  isLoadingQuiz.value = true
+  try {
+    let quiz: any = null
+
+    // 1. Ambil detail lengkap langsung dari D1
+    try {
+      const d1Quiz = await d1Client.getQuizById(id)
+      if (d1Quiz) {
+        quiz = {
+          ...d1Quiz,
+          examName: d1Quiz.exam_name || d1Quiz.examName,
+          examNameCustom: d1Quiz.exam_name_custom || d1Quiz.examNameCustom,
+          pilganCount: d1Quiz.pilgan_count ?? d1Quiz.pilganCount,
+          pilganOptions: d1Quiz.pilgan_options ?? d1Quiz.pilganOptions,
+          isianCount: d1Quiz.isian_count ?? d1Quiz.isianCount,
+          uraianCount: d1Quiz.uraian_count ?? d1Quiz.uraianCount,
+          results: d1Quiz.results || []
+        }
+      }
+    } catch (e) {
+      console.warn('Gagal membaca detail quiz dari D1:', e)
+    }
+
+    // 2. Fallback ke localStorage
+    if (!quiz && typeof localStorage !== 'undefined') {
+      try {
+        const history: any[] = JSON.parse(localStorage.getItem('quiz_history') || '[]')
+        const match = history.find(h => h.id.toString() === id.toString())
+        if (match) quiz = match
+      } catch {}
+    }
+
+    if (quiz) {
+      applyQuizToLjk(quiz)
+
+      const existingIdx = quizHistory.value.findIndex(q => q.id.toString() === quiz.id.toString())
+      if (existingIdx !== -1) {
+        selectedQuizIndex.value = existingIdx
+        quizHistory.value[existingIdx] = { ...quizHistory.value[existingIdx], ...quiz }
+      } else {
+        quizHistory.value.unshift(quiz)
+        selectedQuizIndex.value = 0
+      }
+    }
+  } finally {
+    isLoadingQuiz.value = false
+  }
+}
+
+const handleSelectQuizId = async (id: string | number): Promise<void> => {
+  if (!id) {
+    currentQuizData.value = null
+    selectedQuizIndex.value = -1
+    router.replace({ path: route.path, query: {} })
+    resetManualConfig()
+    return
+  }
+
+  router.replace({ path: route.path, query: { id: String(id) } })
+  await loadQuizById(id)
+}
 
 const selectQuiz = (index: number): void => {
   selectedQuizIndex.value = index
   const quiz = quizHistory.value[index]
   if (quiz) {
-    madrasahInfo.value.examName = quiz.examName || 'Ujian Madrasah'
-    madrasahInfo.value.examNameCustom = quiz.examNameCustom || ''
-    
-    const pilganResults = quiz.results ? quiz.results.filter((q: any) => q.tipe === 'pilgan').length : 0
-    const isianResults = quiz.results ? quiz.results.filter((q: any) => q.tipe === 'isian').length : 0
-    const uraianResults = quiz.results ? quiz.results.filter((q: any) => q.tipe === 'uraian').length : 0
-
-    config.value.mcCount = quiz.pilganCount !== undefined ? quiz.pilganCount : (pilganResults || 40)
-    config.value.isianCount = quiz.isianCount !== undefined ? quiz.isianCount : (isianResults || 5)
-    config.value.showUraian = quiz.uraianCount !== undefined ? (quiz.uraianCount > 0) : (uraianResults > 0)
-    config.value.optionsPerQuestion = quiz.pilganOptions || (quiz.grade && parseInt(quiz.grade) <= 3 ? 3 : 4)
+    applyQuizToLjk(quiz)
   }
 }
 
@@ -172,6 +261,10 @@ onMounted(async () => {
         examName: q.exam_name || q.examName,
         examNameCustom: q.exam_name_custom || q.examNameCustom,
         examDate: q.exam_date || q.examDate,
+        pilganCount: q.pilgan_count ?? q.pilganCount,
+        pilganOptions: q.pilgan_options ?? q.pilganOptions,
+        isianCount: q.isian_count ?? q.isianCount,
+        uraianCount: q.uraian_count ?? q.uraianCount,
         date: q.created_at || q.date || new Date().toISOString(),
         count: q.total_count ?? q.count ?? (q.results ? q.results.length : 0),
         results: q.results || []
@@ -190,10 +283,17 @@ onMounted(async () => {
 
   const queryId = (route.query.id || route.query.quizId) as string | undefined
   if (queryId) {
-    const idx = quizHistory.value.findIndex(q => q.id.toString() === queryId.toString())
-    if (idx !== -1) {
-      selectQuiz(idx)
-    }
+    await loadQuizById(queryId)
+  }
+})
+
+watch(() => (route.query.id || route.query.quizId), async (newId) => {
+  if (newId) {
+    await loadQuizById(newId as string)
+  } else if (!newId && currentQuizData.value) {
+    currentQuizData.value = null
+    selectedQuizIndex.value = -1
+    resetManualConfig()
   }
 })
 
@@ -215,11 +315,11 @@ const displayExamName = computed<string>(() => {
 })
 
 const activeSubject = computed<string>(() => {
-  return isFromQuiz.value ? (currentQuiz.value?.subject || '') : (manualSubject.value || '')
+  return manualSubject.value || currentQuizData.value?.subject || ''
 })
 
 const activeGrade = computed<string>(() => {
-  return isFromQuiz.value ? (currentQuiz.value?.grade || '') : (manualGrade.value || '')
+  return manualGrade.value || currentQuizData.value?.grade || ''
 })
 
 const qrDataText = computed<string>(() => 
@@ -356,6 +456,9 @@ const scrollToPreview = (): void => {
           :exam-types="examTypes"
           :subjects="subjects"
           :grades="grades"
+          :quiz-history="quizHistory"
+          :current-quiz-id="currentQuizData?.id"
+          @select-quiz-id="handleSelectQuizId"
           @reset="resetManualConfig"
           @scroll-to-preview="scrollToPreview"
           @print="printAnswerSheet"

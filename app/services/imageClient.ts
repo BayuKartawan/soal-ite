@@ -16,6 +16,8 @@
  *   await imageClient.deleteImage(imageId)
  */
 
+import { cachedFetch, autoInvalidateOnMutation } from '~/utils/apiCache'
+
 export interface ImageMetadata {
   id: string
   quiz_id?: string
@@ -103,18 +105,18 @@ export const imageClient = {
     const json = await res.json()
     const data = json.data as ImageMetadata
     data.url = `${WORKER_BASE_URL}${data.url}`
+    autoInvalidateOnMutation('/api/images')
     return data
   },
 
   /**
    * Ambil daftar gambar yang terhubung dengan suatu quiz (query via D1)
    */
-  async getImagesByQuiz(quizId: string | number): Promise<ImageMetadata[]> {
-    const res = await fetch(`${WORKER_BASE_URL}/api/images?quiz_id=${quizId}`, {
+  async getImagesByQuiz(quizId: string | number, forceRefresh: boolean = false): Promise<ImageMetadata[]> {
+    const json = await cachedFetch<any>(`${WORKER_BASE_URL}/api/images?quiz_id=${quizId}`, {
       headers: getHeaders()
-    })
-    const json = await res.json()
-    const list: ImageMetadata[] = json.data || []
+    }, { forceRefresh, ttl: 300_000 })
+    const list: ImageMetadata[] = json?.data || []
     return list.map(img => ({
       ...img,
       url: `${WORKER_BASE_URL}/api/images/file/${img.r2_key}`
@@ -124,12 +126,11 @@ export const imageClient = {
   /**
    * Ambil daftar gambar scan LJK (query via D1)
    */
-  async getImagesByScan(scanId: string | number): Promise<ImageMetadata[]> {
-    const res = await fetch(`${WORKER_BASE_URL}/api/images?scan_id=${scanId}`, {
+  async getImagesByScan(scanId: string | number, forceRefresh: boolean = false): Promise<ImageMetadata[]> {
+    const json = await cachedFetch<any>(`${WORKER_BASE_URL}/api/images?scan_id=${scanId}`, {
       headers: getHeaders()
-    })
-    const json = await res.json()
-    const list: ImageMetadata[] = json.data || []
+    }, { forceRefresh, ttl: 300_000 })
+    const list: ImageMetadata[] = json?.data || []
     return list.map(img => ({
       ...img,
       url: `${WORKER_BASE_URL}/api/images/file/${img.r2_key}`
@@ -145,6 +146,9 @@ export const imageClient = {
       headers: getHeaders()
     })
     const json = await res.json()
+    if (json.success) {
+      autoInvalidateOnMutation('/api/images')
+    }
     return json.success
   },
 

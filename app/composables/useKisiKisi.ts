@@ -1,7 +1,7 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { GoogleGenAI } from '@google/genai'
-import { useCommonData, loadApiKeys } from './useCommonData'
+import { useCommonData, loadApiKeys, loadGeminiModels, currentGeminiModels } from './useCommonData'
 import { useNotification } from './useNotification'
 import type { KisiResultItem } from '../types/kisiKisi'
 import type { QuizHistoryItem } from '~/types/quiz'
@@ -430,6 +430,15 @@ export function useKisiKisi() {
       return
     }
 
+    let activeModels = currentGeminiModels.value
+    if (!activeModels || activeModels.length === 0) {
+      activeModels = await loadGeminiModels()
+    }
+    if (!activeModels || activeModels.length === 0) {
+      notify('Belum ada Model AI Gemini yang tersimpan di database. Silakan atur model di menu Pengaturan.', 'warning')
+      return
+    }
+
     loading.value = true
     loadingMessage.value = 'Mempersiapkan analisis butir soal...'
     results.value = null
@@ -544,7 +553,7 @@ Format output WAJIB HANYA berupa JSON Array objek tanpa markdown code block:
         const keyIndicator = keys.length > 1 ? ` (Key #${kIdx + 1})` : ''
         const genAI = new GoogleGenAI({ apiKey: currentKey })
 
-        for (const modelInfo of geminiModels) {
+        for (const modelInfo of activeModels) {
           if (success) break
 
           try {
@@ -686,8 +695,6 @@ Format output WAJIB HANYA berupa JSON Array objek tanpa markdown code block:
     const targetId = (route.query.quizId || route.query.id || route.query.soalId) as string | undefined
     if (targetId) {
       await loadFromQuiz(targetId)
-    } else if (quizHistory.value.length > 0) {
-      await handleSelectQuiz(0)
     }
 
     isInitialLoading.value = false

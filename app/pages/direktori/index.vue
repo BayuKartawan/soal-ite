@@ -9,10 +9,11 @@ import {
   FolderOpen, FileText, FileSpreadsheet, Sparkles, Trash2, Search, 
   Filter, Plus, Clock, ChevronRight, MoreVertical, 
   PenLine, Download, FilePlus,
-  ClipboardList, ChevronDown, ListChecks, ShieldCheck, User
+  ClipboardList, ChevronDown, ListChecks, User
 } from 'lucide-vue-next'
 import ConfirmModal from '../../components/ConfirmModal.vue'
 import ApiKeyModal from '../../components/ApiKeyModal.vue'
+import SearchableSelect from '../../components/SearchableSelect.vue'
 import { useNotification } from '../../composables/useNotification'
 import { useAuth } from '~/composables/useAuth'
 import { d1Client } from '~/services/d1Client'
@@ -84,6 +85,11 @@ const handleCreateSoalAi = async (): Promise<void> => {
 
 const searchQuery = ref<string>('')
 const sortBy = ref<'newest' | 'oldest' | 'name'>('newest') // 'newest', 'oldest', 'name'
+const sortOptions = [
+  { label: 'Terbaru', value: 'newest' },
+  { label: 'Terlama', value: 'oldest' },
+  { label: 'Nama A-Z', value: 'name' }
+]
 const showCreateDropdown = ref<boolean>(false)
 const activeMenu = ref<{ file: DirectoryFile; top: number; right: number } | null>(null)
 
@@ -101,12 +107,12 @@ const { showToast, notify } = useNotification()
 
 const isLoadingData = ref<boolean>(true)
 
-const loadData = async (): Promise<void> => {
+const loadData = async (forceRefresh: boolean = false): Promise<void> => {
   isLoadingData.value = true
   try {
     const [quizzes, kisi] = await Promise.all([
-      d1Client.getQuizzes(),
-      d1Client.getKisiKisi()
+      d1Client.getQuizzes(undefined, { forceRefresh }),
+      d1Client.getKisiKisi(undefined, undefined, { forceRefresh })
     ])
 
     quizHistory.value = (quizzes || []).map((q: any) => ({
@@ -280,12 +286,23 @@ const teacherList = computed(() => {
   return Array.from(teachers.entries()).map(([id, name]) => ({ id, name }))
 })
 
+const teacherFilterOptions = computed(() => [
+  { label: `Semua Guru (${allFiles.value.length})`, value: 'all' },
+  ...teacherList.value.map(t => {
+    const count = allFiles.value.filter(f => String(f.userId) === String(t.id)).length
+    return {
+      label: `${t.name} (${count})`,
+      value: String(t.id)
+    }
+  })
+])
+
 const filteredFiles = computed<DirectoryFile[]>(() => {
   let result = [...allFiles.value]
 
   // Filter Guru spesifik (untuk Admin)
-  if (isAdmin.value && selectedTeacherFilter.value !== 'all') {
-    result = result.filter(f => String(f.userId) === selectedTeacherFilter.value)
+  if (isAdmin.value && selectedTeacherFilter.value && selectedTeacherFilter.value !== 'all') {
+    result = result.filter(f => String(f.userId) === String(selectedTeacherFilter.value))
   }
 
   // Search
@@ -386,54 +403,47 @@ const navigateToBuatSoal = (): void => {
 <template>
   <div class="space-y-8 animate-in fade-in duration-500 pb-20">
 
-    <!-- Admin Notice & Teacher Filter -->
-    <div v-if="isAdmin" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-800/40">
-      <div class="flex items-center gap-2.5 text-xs text-indigo-900 dark:text-indigo-200 font-semibold">
-        <ShieldCheck :size="18" class="text-indigo-600 dark:text-indigo-400 shrink-0" />
-        <span>Mode Administrator: Menampilkan data soal dan kisi-kisi dari seluruh pengguna</span>
-      </div>
-      <div v-if="teacherList.length > 0" class="flex items-center gap-2 text-xs">
-        <span class="text-slate-500 dark:text-gray-400 font-medium">Filter Guru:</span>
-        <select
-          v-model="selectedTeacherFilter"
-          class="bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800/60 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-gray-200 outline-none cursor-pointer"
-        >
-          <option value="all">Semua Guru ({{ allFiles.length }})</option>
-          <option v-for="t in teacherList" :key="t.id" :value="t.id">{{ t.name }}</option>
-        </select>
-      </div>
-    </div>
-
     <!-- Action & Search Toolbar -->
     <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-      <!-- Search & Sort Integrated Group -->
-      <div class="flex items-center flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-2xl shadow-xs overflow-hidden focus-within:ring-2 focus-within:ring-indigo-500/50 focus-within:border-indigo-500/50 transition-all">
-        <!-- Search Input -->
-        <div class="relative flex-1 flex items-center">
-          <Search :size="18" class="absolute left-4 text-slate-400 pointer-events-none" />
-          <input
-            v-model="searchQuery"
-            type="text"
-            placeholder="Cari soal atau kisi-kisi..."
-            class="w-full bg-transparent py-3 pl-11 pr-4 text-sm text-slate-900 dark:text-white outline-none placeholder:text-slate-400"
-          />
-        </div>
+      <!-- Search Input -->
+      <div class="relative flex-1 flex items-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-2xl shadow-xs focus-within:ring-2 focus-within:ring-indigo-500/50 focus-within:border-indigo-500/50 transition-all">
+        <Search :size="18" class="absolute left-4 text-slate-400 pointer-events-none" />
+        <input
+          v-model="searchQuery"
+          type="text"
+          placeholder="Cari soal atau kisi-kisi..."
+          class="w-full bg-transparent py-3 pl-11 pr-4 text-sm text-slate-900 dark:text-white outline-none placeholder:text-slate-400"
+        />
+      </div>
 
-        <!-- Vertical Divider -->
-        <div class="w-px h-6 bg-slate-200 dark:border-white/10 shrink-0"></div>
+      <!-- Filter Guru (Khusus Mode Admin) -->
+      <div v-if="isAdmin && teacherList.length > 0" class="w-full sm:w-56 shrink-0">
+        <SearchableSelect
+          v-model="selectedTeacherFilter"
+          :options="teacherFilterOptions"
+          placeholder="Filter Guru..."
+          :clearable="false"
+          custom-class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-2xl py-3 px-4 text-sm text-slate-700 dark:text-gray-300 shadow-xs hover:border-indigo-500/50 font-medium"
+        >
+          <template #prefix>
+            <User :size="15" class="text-slate-400 shrink-0" />
+          </template>
+        </SearchableSelect>
+      </div>
 
-        <!-- Filter / Sort Dropdown -->
-        <div class="flex items-center px-2 shrink-0">
-          <Filter :size="15" class="text-slate-400 ml-2 pointer-events-none" />
-          <select
-            v-model="sortBy"
-            class="bg-transparent py-3 pl-1.5 pr-3 text-sm text-slate-700 dark:text-gray-300 outline-none cursor-pointer font-medium"
-          >
-            <option value="newest" class="dark:bg-slate-900">Terbaru</option>
-            <option value="oldest" class="dark:bg-slate-900">Terlama</option>
-            <option value="name" class="dark:bg-slate-900">Nama A-Z</option>
-          </select>
-        </div>
+      <!-- Filter / Sort Dropdown -->
+      <div class="w-full sm:w-48 shrink-0">
+        <SearchableSelect
+          v-model="sortBy"
+          :options="sortOptions"
+          placeholder="Urutkan..."
+          :clearable="false"
+          custom-class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-2xl py-3 px-4 text-sm text-slate-700 dark:text-gray-300 shadow-xs hover:border-indigo-500/50 font-medium"
+        >
+          <template #prefix>
+            <Filter :size="15" class="text-slate-400 shrink-0" />
+          </template>
+        </SearchableSelect>
       </div>
 
       <!-- Buat Dokumen Button (Dropdown) -->

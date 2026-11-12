@@ -280,6 +280,8 @@ const startAnalysis = async (): Promise<void> => {
   } catch (error: any) {
     if (error?.message === 'API_KEY_MISSING') {
       showApiKeyModal.value = true
+    } else if (error?.message === 'NO_AI_MODEL') {
+      notify('Belum ada Model AI Gemini yang tersimpan di database. Silakan atur model di menu Pengaturan.', 'warning')
     } else {
       console.error(error)
       notify('Terjadi kesalahan: ' + (error?.message || 'Error tidak diketahui'), 'error')

@@ -11,6 +11,7 @@ interface Props {
   isUjianMadrasah: boolean
   isPercentageValid: boolean
   hasValidQuestionCount: boolean
+  isConfigValid?: boolean
   totalQuestions: number
   curricula: any[]
   subjects: any[]
@@ -44,7 +45,7 @@ const emit = defineEmits<{
           <div class="space-y-1.5">
             <label
               class="text-[11px] sm:text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-wider flex items-center">
-              Kurikulum
+              Kurikulum <span class="text-rose-500 font-bold ml-0.5">*</span>
               <InputInfo title="Kurikulum"
                 content="Pilih kurikulum yang digunakan di sekolah Anda (Merdeka atau K13) untuk menyesuaikan format soal." />
             </label>
@@ -54,7 +55,7 @@ const emit = defineEmits<{
           <div class="space-y-1.5">
             <label
               class="text-[11px] sm:text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-wider flex items-center">
-              Nama Ujian
+              Nama Ujian <span class="text-rose-500 font-bold ml-0.5">*</span>
               <InputInfo title="Nama Ujian"
                 content="Jenis asesmen atau ujian yang sedang dilaksanakan (misal: PAS, PAT, atau Sumatif Akhir)." />
             </label>
@@ -68,7 +69,7 @@ const emit = defineEmits<{
           <div class="space-y-1.5">
             <label
               class="text-[11px] sm:text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-wider flex items-center">
-              Mata Pelajaran
+              Mata Pelajaran <span class="text-rose-500 font-bold ml-0.5">*</span>
               <InputInfo title="Mata Pelajaran"
                 content="Pilih atau ketik mata pelajaran yang ingin dibuatkan soalnya." />
             </label>
@@ -79,7 +80,7 @@ const emit = defineEmits<{
           <div v-if="!isUjianMadrasah" class="space-y-1.5">
             <label
               class="text-[11px] sm:text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-wider flex items-center">
-              Kelas (MI)
+              Kelas (MI) <span class="text-rose-500 font-bold ml-0.5">*</span>
               <InputInfo title="Kelas"
                 content="Tingkat kelas Madrasah Ibtida'iyah (1-6) untuk menyesuaikan tingkat kesulitan bahasa AI." />
             </label>
@@ -93,7 +94,7 @@ const emit = defineEmits<{
           <div class="flex items-center justify-between mb-1">
             <label
               class="text-[11px] sm:text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-wider flex items-center">
-              Daftar Materi Pokok
+              Daftar Materi Pokok <span class="text-rose-500 font-bold ml-0.5">*</span>
               <InputInfo title="Materi Semester"
                 content="Masukkan poin-poin materi atau topik yang sudah diajarkan. Semakin spesifik materi, semakin akurat soal yang dihasilkan AI." />
             </label>
@@ -178,7 +179,7 @@ const emit = defineEmits<{
           <div class="flex items-center justify-between mb-1">
             <label
               class="text-[11px] sm:text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-wider flex items-center">
-              Komposisi Jumlah Soal
+              Komposisi Jumlah Soal <span class="text-rose-500 font-bold ml-0.5">*</span>
               <InputInfo title="Jumlah Soal"
                 content="Tentukan berapa banyak soal yang ingin Anda hasilkan untuk setiap kategori (PG, Isian, atau Uraian)." />
             </label>
@@ -250,7 +251,7 @@ const emit = defineEmits<{
         icon-class="group-hover:rotate-12 transition-transform"
         :label="isUjianMadrasah && !isPercentageValid ? 'Cek Persentase' : 'Buat Soal'"
         :title="isUjianMadrasah && !isPercentageValid ? 'Harap atur persentase materi hingga total 100%' : 'Generate butir-butir soal otomatis menggunakan AI Gemini'"
-        :disabled="loading || !config.subject || config.topics.every(t => !t.text) || !hasValidQuestionCount || (isUjianMadrasah && !isPercentageValid)"
+        :disabled="loading || (isConfigValid !== undefined ? !isConfigValid : (!config.subject || config.topics.every(t => !t.text) || !hasValidQuestionCount || (isUjianMadrasah && !isPercentageValid)))"
         class="flex-1 sm:flex-2 py-2.5 sm:py-4 text-xs sm:text-sm group font-semibold"
         @click="emit('generate')" />
     </div>

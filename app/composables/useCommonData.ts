@@ -22,26 +22,13 @@ export interface CommonData {
   getAcademicYear: () => string
 }
 
-export const DEFAULT_GEMINI_MODELS: GeminiModelOption[] = [
-  { value: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' },
-  { value: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash Lite' }
-]
-
-export const SUGGESTED_GEMINI_MODELS: GeminiModelOption[] = [
-  { value: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' },
-  { value: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash Lite' },
-  { value: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro' },
-  { value: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash' },
-  { value: 'gemini-1.5-flash', label: 'Gemini 1.5 Flash' }
-]
-
 import { ref } from 'vue'
 import { d1Client } from '~/services/d1Client'
 
 // State reaktif
 export const currentApiKey = ref<string>('')
 export const currentApiKeys = ref<string[]>([])
-export const currentGeminiModels = ref<GeminiModelOption[]>([...DEFAULT_GEMINI_MODELS])
+export const currentGeminiModels = ref<GeminiModelOption[]>([])
 
 /**
  * Bersihkan state API Key di memori saat logout atau ganti user
@@ -135,18 +122,16 @@ export function getStoredApiKeys(): string[] {
 export async function loadGeminiModels(): Promise<GeminiModelOption[]> {
   try {
     const models = await d1Client.getSetting<GeminiModelOption[]>('gemini_models')
-    if (models && Array.isArray(models) && models.length > 0) {
+    if (models && Array.isArray(models)) {
       const validModels = models.filter(m => m && typeof m.value === 'string' && typeof m.label === 'string' && m.value.trim() !== '')
-      if (validModels.length > 0) {
-        currentGeminiModels.value = validModels
-        return validModels
-      }
+      currentGeminiModels.value = validModels
+      return validModels
     }
   } catch (error) {
     console.error('Error reading gemini_models from Cloudflare D1:', error)
   }
-  currentGeminiModels.value = [...DEFAULT_GEMINI_MODELS]
-  return currentGeminiModels.value
+  currentGeminiModels.value = []
+  return []
 }
 
 export async function saveGeminiModelsToD1(models: GeminiModelOption[], isGlobal: boolean = true): Promise<void> {
@@ -155,7 +140,7 @@ export async function saveGeminiModelsToD1(models: GeminiModelOption[], isGlobal
 }
 
 export function getStoredGeminiModels(): GeminiModelOption[] {
-  return currentGeminiModels.value.length > 0 ? currentGeminiModels.value : [...DEFAULT_GEMINI_MODELS]
+  return currentGeminiModels.value
 }
 
 export function saveStoredGeminiModels(models: GeminiModelOption[], isGlobal: boolean = true): void {
@@ -163,10 +148,8 @@ export function saveStoredGeminiModels(models: GeminiModelOption[], isGlobal: bo
   d1Client.saveSetting('gemini_models', models, isGlobal).catch(console.warn)
 }
 
-export function resetStoredGeminiModels(isGlobal: boolean = true): GeminiModelOption[] {
-  currentGeminiModels.value = [...DEFAULT_GEMINI_MODELS]
-  d1Client.saveSetting('gemini_models', DEFAULT_GEMINI_MODELS, isGlobal).catch(console.warn)
-  return [...DEFAULT_GEMINI_MODELS]
+export async function resetStoredGeminiModels(isGlobal: boolean = true): Promise<GeminiModelOption[]> {
+  return await loadGeminiModels()
 }
 
 export function useCommonData(): CommonData {

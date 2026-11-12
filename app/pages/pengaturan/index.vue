@@ -8,7 +8,7 @@ import { useRouter } from 'vue-router'
 import { useAuth } from '~/composables/useAuth'
 import { 
   Settings, Key, Bot, Database, LogOut, ChevronRight,
-  ShieldCheck, Server, User, Info, Lock
+  ShieldCheck, Server, User, Info, Lock, FileText
 } from 'lucide-vue-next'
 import { loadApiKey, loadApiKeys, loadGeminiModels } from '~/composables/useCommonData'
 import { d1Client } from '~/services/d1Client'
@@ -24,7 +24,8 @@ const isAdmin = computed<boolean>(() => {
 
 // Summary status untuk badge sub-menu
 const apiKeyCount = ref<number>(0)
-const modelCount = ref<number>(2)
+const modelCount = ref<number>(0)
+const templateCount = ref<number>(3)
 const dbStatus = ref<'checking' | 'connected' | 'error' | 'idle'>('idle')
 const showLogoutConfirm = ref<boolean>(false)
 
@@ -40,6 +41,14 @@ onMounted(async () => {
     const models = await loadGeminiModels()
     if (models) modelCount.value = models.length
   } catch {}
+
+  // Cek template jika admin
+  if (isAdmin.value) {
+    try {
+      const tmpls = await d1Client.getSetting<any[]>('docx_templates')
+      if (tmpls && Array.isArray(tmpls)) templateCount.value = tmpls.length
+    } catch {}
+  }
 
   // Cek backend jika admin
   if (isAdmin.value) {
@@ -210,6 +219,33 @@ const handleLogout = (): void => {
             >
               <span class="w-2 h-2 rounded-full shrink-0" :class="dbStatus === 'connected' ? 'bg-emerald-500' : 'bg-slate-400'"></span>
               <span>{{ dbStatus === 'connected' ? 'Aktif' : 'Cek Status' }}</span>
+            </span>
+            <ChevronRight class="w-4 h-4 sm:w-5 sm:h-5 text-slate-400 group-hover:text-slate-700 dark:group-hover:text-white group-hover:translate-x-0.5 transition-all" />
+          </div>
+        </NuxtLink>
+
+        <!-- 4. Menu Template Dokumen DOCX (R2) -->
+        <NuxtLink
+          to="/pengaturan/template-docx"
+          class="flex items-center justify-between p-4 sm:p-5.5 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors group cursor-pointer"
+        >
+          <div class="flex items-center gap-3.5 sm:gap-4.5 min-w-0">
+            <div class="p-2.5 sm:p-3 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 group-hover:scale-105 transition-transform shrink-0">
+              <FileText class="w-5 h-5 sm:w-6 sm:h-6" />
+            </div>
+            <div class="min-w-0">
+              <div class="text-xs sm:text-base font-bold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                Template Dokumen DOCX
+              </div>
+              <div class="text-[11px] sm:text-xs text-slate-500 dark:text-gray-400 truncate mt-0.5">
+                Kelola file Word di Cloudflare R2, upload ulang template, & atur label/tag
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 sm:gap-3 shrink-0 pl-2">
+            <span class="text-[10px] sm:text-xs font-bold px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border border-indigo-200/60 dark:border-indigo-800/40">
+              {{ templateCount }} Template
             </span>
             <ChevronRight class="w-4 h-4 sm:w-5 sm:h-5 text-slate-400 group-hover:text-slate-700 dark:group-hover:text-white group-hover:translate-x-0.5 transition-all" />
           </div>

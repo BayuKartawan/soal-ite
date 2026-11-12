@@ -141,17 +141,13 @@ const appName = 'sopoqtes'
 
     <!-- Footer Sidebar: Info Pembuat -->
     <div class="p-4 border-t border-slate-200 dark:border-white/5 overflow-hidden">
-      <div v-if="!isCollapsed" class="flex flex-col items-center justify-center text-center gap-0.5 py-1 select-none">
-        <span class="text-[11px] text-slate-400 dark:text-gray-400">
-          Dibuat oleh
-        </span>
-        <span class="text-xs font-semibold text-slate-700 dark:text-gray-200 flex items-center justify-center gap-1">
-          <span class="font-bold text-slate-800 dark:text-white">Bayu Kartawan</span>
-          <span class="text-[11px] font-normal text-slate-400 dark:text-gray-400">dengan</span>
-          <Heart :size="12" class="text-rose-500 fill-rose-500 shrink-0 inline-block animate-pulse" />
-        </span>
+      <div v-if="!isCollapsed" class="flex items-center justify-center flex-wrap text-center gap-1 py-1 select-none text-xs text-slate-500 dark:text-gray-400">
+        <span class="text-[11px]">Dibuat dgn</span>
+        <Heart :size="12" class="text-rose-500 fill-rose-500 shrink-0 inline-block animate-pulse" />
+        <span class="text-[11px]">oleh</span>
+        <span class="font-bold text-slate-800 dark:text-white text-xs">Bayu Kartawan</span>
       </div>
-      <div v-else class="flex justify-center py-2" title="Dibuat oleh Bayu Kartawan dengan ❤️">
+      <div v-else class="flex justify-center py-2" title="Dibuat dgn ❤️ oleh Bayu Kartawan">
         <Heart :size="16" class="text-rose-500 fill-rose-500 shrink-0 animate-pulse" />
       </div>
     </div>

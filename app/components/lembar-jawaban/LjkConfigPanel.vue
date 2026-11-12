@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { 
   SlidersHorizontal, 
   RotateCcw, 
   Printer, 
-  Eye 
+  Eye,
+  FileText
 } from 'lucide-vue-next'
 import SearchableSelect from '../SearchableSelect.vue'
 import type { SheetConfig, MadrasahInfo } from './types'
@@ -20,15 +22,35 @@ const props = defineProps<{
   examTypes: string[]
   subjects: string[]
   grades: GradeOption[]
+  quizHistory?: any[]
+  currentQuizId?: string | number | null
 }>()
 
 const emit = defineEmits<{
   (e: 'update:manualSubject', value: string): void
   (e: 'update:manualGrade', value: string): void
+  (e: 'selectQuizId', value: string | number): void
   (e: 'reset'): void
   (e: 'scrollToPreview'): void
   (e: 'print'): void
 }>()
+
+const quizOptions = computed(() => {
+  const list = (props.quizHistory || []).map((q: any) => {
+    const sub = q.subject || 'Tanpa Mapel'
+    const gr = q.grade ? `Kelas ${q.grade}` : ''
+    const ex = q.exam_name || q.examName || ''
+    const label = [sub, gr, ex].filter(Boolean).join(' - ')
+    return {
+      value: String(q.id),
+      label: label
+    }
+  })
+  return [
+    { value: '', label: '-- Input Bebas (Tanpa Dokumen) --' },
+    ...list
+  ]
+})
 </script>
 
 <template>
@@ -44,7 +66,6 @@ const emit = defineEmits<{
         </div>
       </div>
       <button
-        v-if="!isFromQuiz"
         @click="emit('reset')"
         title="Reset ke default"
         class="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-gray-200 rounded-xl hover:bg-slate-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
@@ -54,6 +75,28 @@ const emit = defineEmits<{
     </div>
 
     <div class="space-y-3.5 text-xs">
+      <!-- Dokumen Soal Acuan -->
+      <div v-if="quizHistory && quizHistory.length > 0" class="space-y-1 pb-3 border-b border-slate-100 dark:border-white/5">
+        <label class="text-[11px] font-bold text-slate-700 dark:text-gray-300 flex items-center justify-between">
+          <span class="flex items-center gap-1.5">
+            <FileText :size="13" class="text-indigo-500" />
+            Dokumen Soal Acuan
+          </span>
+          <span v-if="currentQuizId" class="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded border border-emerald-200 dark:border-emerald-800/40">
+            Terhubung
+          </span>
+        </label>
+        <SearchableSelect
+          :model-value="currentQuizId ? String(currentQuizId) : ''"
+          :options="quizOptions"
+          placeholder="Pilih dokumen soal..."
+          @update:model-value="emit('selectQuizId', $event)"
+        />
+        <p v-if="currentQuizId" class="text-[10px] text-slate-400 leading-tight pt-0.5">
+          Format LJK otomatis tersinkronisasi dengan konfigurasi butir soal dari dokumen ini.
+        </p>
+      </div>
+
       <!-- Nama Ujian -->
       <div class="space-y-1">
         <label class="text-[11px] font-bold text-slate-700 dark:text-gray-300">Nama Ujian</label>
@@ -75,30 +118,22 @@ const emit = defineEmits<{
       <div class="space-y-1">
         <label class="text-[11px] font-bold text-slate-700 dark:text-gray-300">Mata Pelajaran</label>
         <SearchableSelect
-          v-if="!isFromQuiz"
           :model-value="manualSubject"
           @update:model-value="emit('update:manualSubject', $event)"
           :options="subjects"
           placeholder="Pilih atau ketik mapel..."
         />
-        <div v-else class="px-3 py-2 bg-slate-100 dark:bg-slate-800 rounded-xl font-bold text-slate-800 dark:text-slate-200">
-          {{ activeSubject }}
-        </div>
       </div>
 
       <!-- Kelas -->
       <div class="space-y-1">
         <label class="text-[11px] font-bold text-slate-700 dark:text-gray-300">Kelas</label>
         <SearchableSelect
-          v-if="!isFromQuiz"
           :model-value="manualGrade"
           @update:model-value="emit('update:manualGrade', $event)"
           :options="grades"
           placeholder="Pilih kelas..."
         />
-        <div v-else class="px-3 py-2 bg-slate-100 dark:bg-slate-800 rounded-xl font-bold text-slate-800 dark:text-slate-200">
-          Kelas {{ activeGrade }}
-        </div>
       </div>
 
       <!-- Jumlah Soal Pilihan Ganda -->

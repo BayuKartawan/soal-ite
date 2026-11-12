@@ -162,3 +162,17 @@ CREATE TABLE IF NOT EXISTS images (
 CREATE INDEX IF NOT EXISTS idx_images_quiz ON images(quiz_id);
 CREATE INDEX IF NOT EXISTS idx_images_r2key ON images(r2_key);
 CREATE INDEX IF NOT EXISTS idx_images_user ON images(user_id);
+
+-- ─── Tabel: docx_templates (File Template Word di Cloudflare R2) ───
+CREATE TABLE IF NOT EXISTS docx_templates (
+  id TEXT PRIMARY KEY,
+  label TEXT NOT NULL,
+  r2_key TEXT NOT NULL,
+  fallback_url TEXT,
+  description TEXT,
+  size_bytes INTEGER DEFAULT 0,
+  updated_at TEXT DEFAULT (datetime('now')),
+  created_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_docx_templates_r2 ON docx_templates(r2_key);

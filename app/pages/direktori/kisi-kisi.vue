@@ -19,6 +19,7 @@ import {
   FileSpreadsheet,
   RotateCcw,
   Plus,
+  FolderOpen,
   BookOpen,
   Layers,
   Target,
@@ -28,6 +29,7 @@ import {
 } from 'lucide-vue-next'
 import ApiKeyModal from '../../components/ApiKeyModal.vue'
 import KisiTable from '../../components/kisi-kisi/KisiTable.vue'
+import KisiKisiSkeleton from '../../components/kisi-kisi/KisiKisiSkeleton.vue'
 import { useKisiKisi } from '../../composables/useKisiKisi'
 import { useKisiKisiDocx } from '../../composables/useKisiKisiDocx'
 
@@ -47,11 +49,6 @@ const {
   loadFromQuiz,
   generateKisiKisi
 } = useKisiKisi()
-
-const onSelectQuizChange = async (targetId: string | number) => {
-  router.replace({ query: { ...route.query, id: targetId } })
-  await loadFromQuiz(targetId)
-}
 
 const { downloadDocx } = useKisiKisiDocx()
 
@@ -113,8 +110,15 @@ const levelStats = computed(() => {
       back-label="Kembali"
       badge="Matriks Soal"
     >
+      <template #title v-if="isInitialLoading">
+        <div class="skeleton h-6 sm:h-7 w-52 sm:w-72 rounded-xl inline-block"></div>
+      </template>
       <template #actions>
-        <div v-if="results && !loading" class="grid grid-cols-2 sm:flex sm:items-center w-full sm:w-auto gap-2">
+        <div v-if="isInitialLoading" class="flex items-center gap-2">
+          <div class="skeleton h-8 w-28 rounded-xl"></div>
+          <div class="skeleton h-8 w-20 rounded-xl"></div>
+        </div>
+        <div v-else-if="results && !loading" class="grid grid-cols-2 sm:flex sm:items-center w-full sm:w-auto gap-2">
           <AppButton
             variant="secondary"
             size="sm"
@@ -138,12 +142,8 @@ const levelStats = computed(() => {
       </template>
     </PageHeader>
 
-    <!-- State Awal: Loading Data D1 / LocalStorage -->
-    <div v-if="isInitialLoading"
-      class="p-12 rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900/40 text-center space-y-4 shadow-xs flex flex-col items-center justify-center">
-      <Loader2 :size="36" class="animate-spin text-amber-500" />
-      <p class="text-sm font-semibold text-slate-500 dark:text-gray-400">Memuat data dokumen soal...</p>
-    </div>
+    <!-- State Awal: Loading Skeleton saat Fetch Data Soal dari D1 / LocalStorage -->
+    <KisiKisiSkeleton v-if="isInitialLoading" />
 
     <!-- State 0: Belum Ada Soal di Direktori -->
     <div v-else-if="quizHistory.length === 0"
@@ -166,27 +166,29 @@ const levelStats = computed(() => {
       </router-link>
     </div>
 
-    <!-- Main Content when Quizzes Exist -->
-    <div v-else class="space-y-6">
-
-      <!-- Selector Dokumen Soal Acuan (Jika terdapat lebih dari 1 soal di direktori) -->
-      <div v-if="quizHistory.length > 1" class="p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-white/10 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div class="flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-800 dark:text-white">
-          <BookOpen :size="16" class="text-amber-500 shrink-0" />
-          <span>Dokumen Soal Acuan:</span>
-        </div>
-        <div class="relative w-full sm:w-auto">
-          <select
-            :value="selectedQuiz?.id"
-            @change="onSelectQuizChange(($event.target as HTMLSelectElement).value)"
-            class="w-full sm:w-80 px-3.5 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-medium focus:ring-2 focus:ring-amber-500 focus:outline-none transition-all cursor-pointer"
-          >
-            <option v-for="q in quizHistory" :key="q.id" :value="q.id">
-              {{ q.subject }} - Kelas {{ q.grade }} {{ q.examName ? `(${q.examName})` : '' }} [{{ (q.results?.length || q.count || 0) }} Butir Soal]
-            </option>
-          </select>
-        </div>
+    <!-- State: Soal Terhubung Tidak Ditemukan -->
+    <div v-else-if="!selectedQuiz && !loading"
+      class="p-10 sm:p-14 rounded-3xl border border-dashed border-slate-300 dark:border-white/10 bg-white dark:bg-slate-900/40 text-center space-y-4 shadow-xs">
+      <div class="w-16 h-16 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto">
+        <FileSpreadsheet :size="32" />
       </div>
+      <div class="space-y-1.5 max-w-md mx-auto">
+        <h3 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">Soal Terhubung Tidak Ditemukan</h3>
+        <p class="text-sm sm:text-base text-slate-500 dark:text-gray-400 leading-relaxed">
+          Halaman kisi-kisi hanya menampilkan data dari dokumen soal yang terhubung. Silakan buka kisi-kisi melalui menu opsi dokumen di Direktori.
+        </p>
+      </div>
+      <router-link
+        to="/direktori"
+        class="inline-flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold rounded-xl transition-all shadow-sm cursor-pointer"
+      >
+        <FolderOpen :size="16" />
+        Buka Direktori
+      </router-link>
+    </div>
+
+    <!-- Main Content when Connected Quiz Exists -->
+    <div v-else class="space-y-6">
 
       <!-- State 1: Kisi-kisi Belum Dibuat -->
       <div v-if="!results && !loading && selectedQuiz"

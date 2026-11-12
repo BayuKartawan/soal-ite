@@ -3,6 +3,17 @@
  * Terintegrasi dengan otentikasi akun & isolasi data per user (role guru & admin).
  */
 
+import { 
+  getCachedData, 
+  setCachedData, 
+  buildCacheKey, 
+  deduplicateRequest, 
+  autoInvalidateOnMutation, 
+  invalidateCache, 
+  clearAllApiCache,
+  type CacheOptions
+} from '~/utils/apiCache'
+
 export interface ApiResponse<T = unknown> {
   success: boolean
   data?: T
@@ -58,7 +69,55 @@ function getHeaders(extra: Record<string, string> = {}): Record<string, string> 
   return headers
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+async function request<T>(
+  path: string, 
+  options: RequestInit = {}, 
+  cacheOpts?: CacheOptions
+): Promise<T> {
+  const method = (options.method || 'GET').toUpperCase()
+
+  // ─── 1. Penanganan HTTP GET dengan Smart Caching ───
+  if (method === 'GET') {
+    const ttl = cacheOpts?.ttl ?? 300_000 // default 5 menit
+    const cacheKey = buildCacheKey(`d1:${path}`)
+
+    // Cek cache lokal jika tidak forceRefresh
+    if (!cacheOpts?.forceRefresh) {
+      const cached = getCachedData<T>(cacheKey)
+      if (cached !== null) {
+        return cached
+      }
+    }
+
+    // Deduplikasi request identik yang berjalan paralel
+    return deduplicateRequest<T>(cacheKey, async () => {
+      const res = await fetch(`${WORKER_BASE_URL}${path}`, {
+        ...options,
+        headers: getHeaders(options.headers as Record<string, string>)
+      })
+
+      if (!res.ok) {
+        if (res.status === 401 && typeof window !== 'undefined') {
+          localStorage.removeItem('is_authenticated')
+          localStorage.removeItem('auth_user')
+          localStorage.removeItem('auth_token')
+          localStorage.removeItem('auth_expires_at')
+          if (window.location.pathname !== '/login') {
+            window.location.href = '/login?expired=1'
+          }
+        }
+        const err = await res.json().catch(() => ({ error: res.statusText }))
+        throw new Error((err as any).error || `HTTP ${res.status}: ${res.statusText}`)
+      }
+
+      const json: ApiResponse<T> = await res.json()
+      const data = (json.data ?? json) as T
+      setCachedData(cacheKey, data, ttl, cacheOpts?.storage || 'session')
+      return data
+    })
+  }
+
+  // ─── 2. Penanganan Mutasi (POST, PUT, DELETE, PATCH) ───
   const res = await fetch(`${WORKER_BASE_URL}${path}`, {
     ...options,
     headers: getHeaders(options.headers as Record<string, string>)
@@ -79,17 +138,22 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   }
 
   const json: ApiResponse<T> = await res.json()
-  return (json.data ?? json) as T
+  const data = (json.data ?? json) as T
+
+  // Otomatis invalidasi cache terkait agar data selalu sinkron
+  autoInvalidateOnMutation(path)
+
+  return data
 }
 
 export const d1Client = {
   // ─── Health ───
   async health(): Promise<ApiResponse> {
-    return request('/api/health/d1')
+    return request('/api/health/d1', {}, { ttl: 30_000, storage: 'memory' })
   },
 
   async healthAll(): Promise<ApiResponse> {
-    return request('/api/health/all')
+    return request('/api/health/all', {}, { ttl: 30_000, storage: 'memory' })
   },
 
   // ─── Quizzes (Soal Teks) ───
@@ -100,7 +164,7 @@ export const d1Client = {
     userId?: string | number
     limit?: number
     offset?: number
-  }) {
+  }, cacheOpts?: CacheOptions) {
     const sp = new URLSearchParams()
     if (params?.subject) sp.set('subject', params.subject)
     if (params?.grade) sp.set('grade', params.grade)
@@ -110,11 +174,11 @@ export const d1Client = {
     if (params?.offset) sp.set('offset', String(params.offset))
 
     const qs = sp.toString() ? `?${sp.toString()}` : ''
-    return request<any[]>(`/api/db/quizzes${qs}`)
+    return request<any[]>(`/api/db/quizzes${qs}`, {}, cacheOpts)
   },
 
-  async getQuizById(id: string | number) {
-    return request<any>(`/api/db/quizzes/${id}`)
+  async getQuizById(id: string | number, cacheOpts?: CacheOptions) {
+    return request<any>(`/api/db/quizzes/${id}`, {}, cacheOpts)
   },
 
   async saveQuiz(quizData: any) {
@@ -131,12 +195,12 @@ export const d1Client = {
   },
 
   // ─── Kisi-Kisi ───
-  async getKisiKisi(quizId?: string | number, userId?: string | number) {
+  async getKisiKisi(quizId?: string | number, userId?: string | number, cacheOpts?: CacheOptions) {
     const sp = new URLSearchParams()
     if (quizId) sp.set('quiz_id', String(quizId))
     if (userId) sp.set('user_id', String(userId))
     const qs = sp.toString() ? `?${sp.toString()}` : ''
-    return request<any[]>(`/api/db/kisi-kisi${qs}`)
+    return request<any[]>(`/api/db/kisi-kisi${qs}`, {}, cacheOpts)
   },
 
   async saveKisiKisi(kisiData: any) {
@@ -153,12 +217,12 @@ export const d1Client = {
   },
 
   // ─── Scans (Rekap Lembar Jawaban) ───
-  async getScans(quizId?: string | number, userId?: string | number) {
+  async getScans(quizId?: string | number, userId?: string | number, cacheOpts?: CacheOptions) {
     const sp = new URLSearchParams()
     if (quizId) sp.set('quiz_id', String(quizId))
     if (userId) sp.set('user_id', String(userId))
     const qs = sp.toString() ? `?${sp.toString()}` : ''
-    return request<any[]>(`/api/db/scans${qs}`)
+    return request<any[]>(`/api/db/scans${qs}`, {}, cacheOpts)
   },
 
   async saveScan(scanData: any) {
@@ -175,22 +239,69 @@ export const d1Client = {
   },
 
   // ─── Settings (Key-Value) ───
-  async getSettings(): Promise<Record<string, any>> {
-    return request<Record<string, any>>('/api/db/settings')
+  async getSettings(cacheOpts?: CacheOptions): Promise<Record<string, any>> {
+    return request<Record<string, any>>('/api/db/settings', {}, { ttl: 600_000, ...cacheOpts })
   },
 
-  async getSetting<T = any>(key: string): Promise<T | null> {
+  // ─── DOCX Templates & Word Placeholders (D1 Dedicated Tables) ───
+  async getDocxTemplates(cacheOpts?: CacheOptions): Promise<any[]> {
     try {
-      const res = await request<{ key: string; value: T; is_global?: boolean }>(`/api/db/settings/${key}`)
+      const res = await request<any>('/api/db/docx/templates', {}, { ttl: 300_000, ...cacheOpts })
+      const list = Array.isArray(res) ? res : res?.data
+      if (Array.isArray(list) && list.length > 0) return list
+    } catch {}
+    // Fallback ke settings jika endpoint belum siap
+    const fallback = await this.getSetting<any[]>('docx_templates', cacheOpts)
+    return Array.isArray(fallback) ? fallback : []
+  },
+
+  async saveDocxTemplate(templateData: any) {
+    try {
+      const res = await request<{ success: boolean; id: string }>('/api/db/docx/templates', {
+        method: 'POST',
+        body: JSON.stringify(templateData)
+      })
+      if (res?.success) return res
+    } catch {}
+    // Fallback ke settings
+    return this.saveSetting('docx_templates', templateData, true)
+  },
+
+  async deleteDocxTemplate(id: string) {
+    try {
+      return await request<{ success: boolean }>(`/api/db/docx/templates/${id}`, {
+        method: 'DELETE'
+      })
+    } catch {
+      return { success: false }
+    }
+  },
+
+  // (Deprecated: Tag placeholders kini statis/hardcoded di frontend)
+  async getDocxPlaceholders(_templateId?: string, _cacheOpts?: CacheOptions): Promise<any[]> {
+    return []
+  },
+
+  async getSetting<T = any>(key: string, cacheOpts?: CacheOptions): Promise<T | null> {
+    try {
+      const res = await request<{ key: string; value: T; is_global?: boolean }>(
+        `/api/db/settings/${key}`, 
+        {}, 
+        { ttl: 600_000, ...cacheOpts }
+      )
       return res.value
     } catch {
       return null
     }
   },
 
-  async getSettingDetails<T = any>(key: string): Promise<{ key: string; value: T; is_global: boolean } | null> {
+  async getSettingDetails<T = any>(key: string, cacheOpts?: CacheOptions): Promise<{ key: string; value: T; is_global: boolean } | null> {
     try {
-      return await request<{ key: string; value: T; is_global: boolean }>(`/api/db/settings/${key}`)
+      return await request<{ key: string; value: T; is_global: boolean }>(
+        `/api/db/settings/${key}`, 
+        {}, 
+        { ttl: 600_000, ...cacheOpts }
+      )
     } catch {
       return null
     }
@@ -283,5 +394,14 @@ export const d1Client = {
       method: 'POST',
       body: JSON.stringify(payload)
     })
+  },
+
+  // ─── Cache Management ───
+  invalidateCache(pattern: string | RegExp = '/api/db'): void {
+    invalidateCache(pattern)
+  },
+
+  clearCache(): void {
+    clearAllApiCache()
   }
 }

@@ -3,7 +3,7 @@
   "short_name": "SOPOQTES",
   "description": "Platform Pembuat Soal AI, Ujian Mandiri, dan Pemeriksa Lembar Jawaban",
   "id": "/",
-  "start_url": "/",
+  "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",
   "display_override": [

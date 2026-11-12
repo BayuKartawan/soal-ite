@@ -92,6 +92,9 @@ watch(() => route.path, () => {
 
     <!-- Global Notification Toast -->
     <AppNotification />
+
+    <!-- PWA Mode Splash Screen -->
+    <PwaSplashScreen />
   </div>
 </template>
 

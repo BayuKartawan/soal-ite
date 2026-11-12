@@ -1,6 +1,7 @@
 import { reactive, computed, type ComputedRef } from 'vue'
 import { useNotification, type NotificationType } from './useNotification'
 import { resetApiKeysState } from './useCommonData'
+import { clearAllApiCache } from '~/utils/apiCache'
 
 export type ToastType = 'success' | 'error' | 'info' | 'warning'
 
@@ -207,6 +208,7 @@ export function useAuth(): AuthContext {
         localStorage.removeItem('scan_history')
         localStorage.removeItem('draft_inputmanual')
         resetApiKeysState()
+        clearAllApiCache()
       }
 
       // Tetapkan masa aktif login (1 minggu = 7 hari)
@@ -276,6 +278,7 @@ export function useAuth(): AuthContext {
       localStorage.removeItem('scan_history')
       localStorage.removeItem('draft_inputmanual')
       resetApiKeysState()
+      clearAllApiCache()
     }
 
     if (reason) {

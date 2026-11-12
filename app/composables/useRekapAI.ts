@@ -4,7 +4,7 @@ import type { ScanData } from '../types/rekap'
 import type { QuizHistoryItem } from '~/types/quiz'
 import { fileToGenerativePart } from '../utils/imageCompressor'
 import { cleanKeyLetter } from './useRekapHistory'
-import { loadApiKeys, loadApiKey } from './useCommonData'
+import { loadApiKeys, loadApiKey, loadGeminiModels, currentGeminiModels } from './useCommonData'
 
 export function useRekapAI(geminiModels: { value: string; label: string }[]) {
   const loading = ref<boolean>(false)
@@ -21,6 +21,14 @@ export function useRekapAI(geminiModels: { value: string; label: string }[]) {
     const keys = await loadApiKeys()
     if (!keys || keys.length === 0) {
       throw new Error('API_KEY_MISSING')
+    }
+
+    let activeModels = geminiModels && geminiModels.length > 0 ? geminiModels : currentGeminiModels.value
+    if (!activeModels || activeModels.length === 0) {
+      activeModels = await loadGeminiModels()
+    }
+    if (!activeModels || activeModels.length === 0) {
+      throw new Error('NO_AI_MODEL')
     }
 
     loading.value = true
@@ -72,7 +80,7 @@ STRUKTUR JSON:
           const keyIndicator = keys.length > 1 ? ` (Key #${kIdx + 1})` : ''
           const genAI = new GoogleGenAI({ apiKey: currentKey })
 
-          for (const modelInfo of geminiModels) {
+          for (const modelInfo of activeModels) {
             if (success) break
 
             try {

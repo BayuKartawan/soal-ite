@@ -97,7 +97,46 @@ export async function ensureSchema(db: D1Database): Promise<void> {
       )
     `).run().catch(() => {})
 
-    // 6. Migrasi kolom user_id jika tabel sudah ada dari skema lama
+    // 6. Docx Templates (File Template di R2)
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS docx_templates (
+        id TEXT PRIMARY KEY,
+        label TEXT NOT NULL,
+        r2_key TEXT NOT NULL,
+        fallback_url TEXT,
+        description TEXT,
+        size_bytes INTEGER DEFAULT 0,
+        updated_at TEXT DEFAULT (datetime('now')),
+        created_at TEXT DEFAULT (datetime('now'))
+      )
+    `).run().catch(() => {})
+
+    // Bersihkan tabel deprecated docx_placeholders (tag kini disimpan statis/hardcoded di frontend)
+    await db.prepare('DROP TABLE IF EXISTS docx_placeholders').run().catch(() => {})
+    await db.prepare('DROP TABLE IF EXISTS docx_placeholders_new').run().catch(() => {})
+
+    // 7. Seeding template jika tabel docx_templates masih kosong
+    try {
+      const tCount = await db.prepare('SELECT count(*) as cnt FROM docx_templates').first<{ cnt: number }>()
+      if (!tCount || tCount.cnt === 0) {
+        const defaultTemplates = [
+          ['template1', 'Template Naskah Soal (Standar)', 'templates/template1.docx', '/template1.docx', 'Digunakan otomatis untuk unduh dokumen soal pada menu Soal (AI) dan Soal (Manual)'],
+          ['template-um', 'Template Naskah Ujian Madrasah (UM)', 'templates/template-um.docx', '/template-um.docx', 'Digunakan otomatis saat memilih jenis asesmen Ujian Madrasah (UM) pada menu Soal'],
+          ['template-kisi', 'Template Kisi-Kisi Asesmen', 'templates/template-kisi.docx', '/template-kisi.docx', 'Digunakan otomatis untuk unduh matriks spesifikasi dan sebaran materi pada menu Kisi-Kisi']
+        ]
+        for (const [id, label, key, fallback, desc] of defaultTemplates) {
+          await db.prepare(`
+            INSERT INTO docx_templates (id, label, r2_key, fallback_url, description)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+              label = excluded.label,
+              description = excluded.description
+          `).bind(id, label, key, fallback, desc).run().catch(() => {})
+        }
+      }
+    } catch {}
+
+    // 8. Migrasi kolom user_id jika tabel sudah ada dari skema lama
     await db.prepare('ALTER TABLE quizzes ADD COLUMN user_id INTEGER').run().catch(() => {})
     await db.prepare('ALTER TABLE kisi_kisi ADD COLUMN user_id INTEGER').run().catch(() => {})
     await db.prepare('ALTER TABLE scans ADD COLUMN user_id INTEGER').run().catch(() => {})

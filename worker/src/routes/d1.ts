@@ -6,6 +6,7 @@ import { kisiRoutes } from './db/kisi-kisi'
 import { scanRoutes } from './db/scans'
 import { settingRoutes } from './db/settings'
 import { syncRoutes } from './db/sync'
+import { docxRoutes } from './db/docx'
 
 export const d1Routes = new Hono<{ Bindings: Env }>()
 
@@ -27,6 +28,9 @@ d1Routes.route('/settings', settingRoutes)
 
 // 5. Bulk Sync (Migrasi dari LocalStorage ke D1)
 d1Routes.route('/sync', syncRoutes)
+
+// 6. Docx (Template DOCX & Tag Placeholder CRUD)
+d1Routes.route('/docx', docxRoutes)
 
 // Re-export ensureSchema helper untuk kompatibilitas
 export { ensureSchema } from '../middleware/db'

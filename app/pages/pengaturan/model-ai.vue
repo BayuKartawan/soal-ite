@@ -10,19 +10,15 @@ import {
   Save, ShieldCheck
 } from 'lucide-vue-next'
 import { 
-  DEFAULT_GEMINI_MODELS,
   loadGeminiModels,
   saveGeminiModelsToD1,
-  resetStoredGeminiModels,
   saveStoredGeminiModels,
-  currentGeminiModels,
   type GeminiModelOption 
 } from '~/composables/useCommonData'
-import { d1Client } from '~/services/d1Client'
 
 const { notify } = useNotification()
 
-const geminiModels = ref<GeminiModelOption[]>([...DEFAULT_GEMINI_MODELS])
+const geminiModels = ref<GeminiModelOption[]>([])
 const newModelName = ref<string>('')
 const newModelValue = ref<string>('')
 const modelsSaved = ref<boolean>(false)
@@ -35,24 +31,11 @@ const persistChanges = (): void => {
 const loadData = async (): Promise<void> => {
   modelsLoading.value = true
   try {
-    const details = await d1Client.getSettingDetails<GeminiModelOption[]>('gemini_models')
-    if (details && details.value && Array.isArray(details.value) && details.value.length > 0) {
-      const validModels = details.value.filter(m => m && typeof m.value === 'string' && typeof m.label === 'string' && m.value.trim() !== '')
-      if (validModels.length > 0) {
-        geminiModels.value = validModels
-        currentGeminiModels.value = validModels
-        return
-      }
-    }
-
     const remoteModels = await loadGeminiModels()
-    if (remoteModels && remoteModels.length > 0) {
-      geminiModels.value = [...remoteModels]
-    } else {
-      geminiModels.value = [...DEFAULT_GEMINI_MODELS]
-    }
-  } catch {
-    geminiModels.value = [...DEFAULT_GEMINI_MODELS]
+    geminiModels.value = [...remoteModels]
+  } catch (err: any) {
+    console.error('Gagal memuat model dari Cloudflare D1:', err)
+    geminiModels.value = []
   } finally {
     modelsLoading.value = false
   }
@@ -83,10 +66,6 @@ const addCustomModel = (): void => {
 }
 
 const removeModel = (index: number): void => {
-  if (geminiModels.value.length <= 1) {
-    notify('Minimal harus ada 1 model Gemini dalam daftar', 'warning')
-    return
-  }
   const removed = geminiModels.value[index]
   geminiModels.value.splice(index, 1)
   persistChanges()
@@ -120,7 +99,7 @@ const saveModels = async (): Promise<void> => {
   try {
     await saveGeminiModelsToD1(geminiModels.value, true)
     modelsSaved.value = true
-    notify('Daftar model Gemini berhasil disimpan untuk seluruh aplikasi!', 'success')
+    notify('Daftar model Gemini berhasil disimpan ke database!', 'success')
   } catch (err: any) {
     console.error('Gagal menyimpan daftar model ke Cloudflare D1:', err)
     notify(`Gagal menyimpan ke Cloudflare D1: ${err.message}`, 'error')
@@ -132,9 +111,9 @@ const saveModels = async (): Promise<void> => {
   }, 2000)
 }
 
-const resetModels = (): void => {
-  geminiModels.value = resetStoredGeminiModels(true)
-  notify('Daftar model dikembalikan ke pengaturan default', 'info')
+const reloadFromDatabase = async (): Promise<void> => {
+  await loadData()
+  notify('Daftar model dimuat ulang dari database', 'info')
 }
 </script>
 
@@ -166,7 +145,17 @@ const resetModels = (): void => {
       </div>
 
       <!-- Model List (Responsive on Mobile & Desktop) -->
-      <div class="space-y-3">
+      <div v-if="modelsLoading" class="space-y-3 py-4">
+        <div v-for="i in 2" :key="i" class="h-16 rounded-2xl bg-slate-100 dark:bg-slate-800/40 animate-pulse border border-slate-200/50 dark:border-white/5"></div>
+      </div>
+
+      <div v-else-if="geminiModels.length === 0" class="p-8 text-center rounded-2xl border border-dashed border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-slate-900/40 space-y-2">
+        <Bot class="w-10 h-10 text-slate-400 mx-auto opacity-60" />
+        <p class="text-sm font-semibold text-slate-700 dark:text-slate-300">Belum ada model AI Gemini di database</p>
+        <p class="text-xs text-slate-500 dark:text-gray-400">Tambahkan model AI yang sudah Anda daftarkan atau simpan melalui formulir di bawah ini.</p>
+      </div>
+
+      <div v-else class="space-y-3">
         <div
           v-for="(model, index) in geminiModels"
           :key="index"
@@ -223,7 +212,6 @@ const resetModels = (): void => {
             <button
               type="button"
               @click="removeModel(index)"
-              :disabled="geminiModels.length <= 1"
               class="p-2 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 disabled:opacity-20 cursor-pointer disabled:cursor-not-allowed transition-colors"
               title="Hapus"
             >
@@ -267,11 +255,12 @@ const resetModels = (): void => {
       <div class="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-4 border-t border-slate-100 dark:border-white/5">
         <button
           type="button"
-          @click="resetModels"
-          class="flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer transition-colors py-2"
+          @click="reloadFromDatabase"
+          :disabled="modelsLoading"
+          class="flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 disabled:opacity-40 cursor-pointer transition-colors py-2"
         >
           <RotateCcw :size="13" />
-          <span>Reset ke Default</span>
+          <span>Muat Ulang dari Database</span>
         </button>
 
         <div class="flex items-center justify-end gap-3">

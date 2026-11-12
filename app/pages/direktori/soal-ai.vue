@@ -31,6 +31,7 @@ import AppButton from '../../components/AppButton.vue'
 import SoalAiConfigForm from '../../components/soal-ai/SoalAiConfigForm.vue'
 import SoalAiQuestionCard from '../../components/soal-ai/SoalAiQuestionCard.vue'
 import SoalAiDownloadModal from '../../components/soal-ai/SoalAiDownloadModal.vue'
+import SoalAiSkeleton from '../../components/soal-ai/SoalAiSkeleton.vue'
 
 import { useSoalAiConfig } from '../../composables/useSoalAiConfig'
 import { useSoalAiGenerator } from '../../composables/useSoalAiGenerator'
@@ -41,8 +42,9 @@ import type { QuestionItem } from '~/types/quiz'
 
 const route = useRoute()
 const router = useRouter()
-const showConfig = ref<boolean>(true)
+const showConfig = ref<boolean>(!route.query.id)
 const showPercentageModal = ref<boolean>(false)
+const isLoadingQuiz = ref<boolean>(!!route.query.id)
 const { notify } = useNotification()
 
 // 1. Config Composable
@@ -57,6 +59,7 @@ const {
   activeGrades,
   isPercentageValid,
   hasValidQuestionCount,
+  isConfigValid,
   totalQuestions,
   displayExamName,
   addTopic,
@@ -137,6 +140,7 @@ const initNewQuiz = async (): Promise<void> => {
   results.value = null
   currentPage.value = 1
   showConfig.value = true
+  isLoadingQuiz.value = false
 
   const hasKey = await checkApiKey()
   if (!hasKey) {
@@ -161,13 +165,21 @@ const syncDownloadConfigToConfig = (): void => {
 onMounted(async () => {
   const historyId = route.query.id as string | undefined
   if (historyId) {
-    const loaded = await loadQuizFromHistory(historyId)
-    if (!loaded) {
+    isLoadingQuiz.value = true
+    try {
+      const loaded = await loadQuizFromHistory(historyId)
+      if (!loaded) {
+        await initNewQuiz()
+      } else {
+        currentPage.value = 1
+        showConfig.value = false
+        syncDateToDownloadConfig()
+      }
+    } catch (e) {
+      console.error('Gagal memuat kuis:', e)
       await initNewQuiz()
-    } else {
-      currentPage.value = 1
-      showConfig.value = false
-      syncDateToDownloadConfig()
+    } finally {
+      isLoadingQuiz.value = false
     }
   } else {
     await initNewQuiz()
@@ -189,15 +201,24 @@ onUnmounted(() => {
 
 watch(() => route.query.id, async (newId) => {
   if (newId) {
-    const loaded = await loadQuizFromHistory(newId as string)
-    if (!loaded) {
+    isLoadingQuiz.value = true
+    try {
+      const loaded = await loadQuizFromHistory(newId as string)
+      if (!loaded) {
+        await initNewQuiz()
+      } else {
+        currentPage.value = 1
+        showConfig.value = false
+        syncDateToDownloadConfig()
+      }
+    } catch (e) {
+      console.error('Gagal memuat kuis:', e)
       await initNewQuiz()
-    } else {
-      currentPage.value = 1
-      showConfig.value = false
-      syncDateToDownloadConfig()
+    } finally {
+      isLoadingQuiz.value = false
     }
   } else {
+    isLoadingQuiz.value = false
     await initNewQuiz()
   }
 
@@ -209,6 +230,7 @@ watch(() => route.query.id, async (newId) => {
 
 // Handlers
 const handleReset = (): void => {
+  isLoadingQuiz.value = false
   initNewQuiz()
   if (route.query.id) {
     router.replace({ query: {} })
@@ -314,8 +336,17 @@ const getFirstSectionHeader = (): string | null => {
     <div ref="headerWrapperRef">
       <PageHeader :title="config.subject ? ('Soal ' + config.subject) : 'Soal'" back-to="/direktori"
         back-label="Kembali">
+        <template #title v-if="isLoadingQuiz">
+          <div class="skeleton h-6 sm:h-7 w-48 sm:w-60 rounded-xl inline-block"></div>
+        </template>
         <template #actions>
-          <div class="grid grid-cols-2 sm:flex sm:items-center w-full sm:w-auto gap-1.5 sm:gap-2">
+          <div v-if="isLoadingQuiz" class="grid grid-cols-2 sm:flex sm:items-center w-full sm:w-auto gap-1.5 sm:gap-2">
+            <div class="skeleton h-8 w-28 sm:w-32 rounded-xl"></div>
+            <div class="skeleton h-8 w-20 sm:w-24 rounded-xl"></div>
+            <div class="skeleton h-8 w-24 sm:w-28 rounded-xl"></div>
+            <div class="skeleton h-8 w-20 sm:w-24 rounded-xl"></div>
+          </div>
+          <div v-else class="grid grid-cols-2 sm:flex sm:items-center w-full sm:w-auto gap-1.5 sm:gap-2">
             <!-- Tombol Buka / Tutup Konfigurasi -->
             <AppButton variant="secondary" size="sm" :icon="SlidersHorizontal" :icon-right="ChevronDown"
               :icon-right-class="['hidden sm:inline transition-transform duration-200', { 'rotate-180': showConfig }]"
@@ -347,11 +378,15 @@ const getFirstSectionHeader = (): string | null => {
       </PageHeader>
     </div>
 
-    <div class="flex flex-col gap-4 sm:gap-6">
+    <!-- Skeleton Loading saat membuka ID soal yang sudah dibuat -->
+    <SoalAiSkeleton v-if="isLoadingQuiz" :show-config="showConfig" />
+
+    <div v-else class="flex flex-col gap-4 sm:gap-6">
       <!-- Config Panel Form (Component) -->
       <div v-show="showConfig" class="w-full space-y-4 sm:space-y-6">
         <SoalAiConfigForm :config="config" :loading="loading" :is-ujian-madrasah="isUjianMadrasah"
           :is-percentage-valid="isPercentageValid" :has-valid-question-count="hasValidQuestionCount"
+          :is-config-valid="isConfigValid"
           :total-questions="totalQuestions" :curricula="curricula" :subjects="subjects" :grades="grades"
           :exam-types="examTypes" :topic-textareas="topicTextareas" @generate="handleGenerate" @reset="handleReset"
           @add-topic="addTopic" @remove-topic="removeTopic" @topic-input="handleTopicInput"
@@ -487,7 +522,7 @@ const getFirstSectionHeader = (): string | null => {
       leave-to-class="opacity-0 translate-y-8 scale-75"
     >
       <div
-        v-if="results && results.length > 0 && isHeaderHidden"
+        v-if="!isLoadingQuiz && results && results.length > 0 && isHeaderHidden"
         class="fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-40 flex flex-col items-end gap-3 print:hidden"
       >
       <!-- Speed Dial Actions (Stack vertically above main button) -->

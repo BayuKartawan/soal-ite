@@ -32,6 +32,7 @@ import SoalManualConfigForm from '../../components/soal-manual/SoalManualConfigF
 import SoalManualCard from '../../components/soal-manual/SoalManualCard.vue'
 import SoalManualFab from '../../components/soal-manual/SoalManualFab.vue'
 import TypographyModal from '../../components/soal-manual/TypographyModal.vue'
+import SoalManualSkeleton from '../../components/soal-manual/SoalManualSkeleton.vue'
 
 import { useNotification } from '../../composables/useNotification'
 import { useSoalManualData } from '../../composables/useSoalManualData'
@@ -42,6 +43,7 @@ import type { QuestionItem } from '~/types/quiz'
 const route = useRoute()
 const router = useRouter()
 const confirmModal = ref<any>(null)
+const isLoadingQuiz = ref<boolean>(!!route.query.id)
 
 // 1. Data & State Composable
 const {
@@ -205,9 +207,17 @@ const onSaveData = (): void => {
 onMounted(async () => {
   const queryId = route.query.id as string | undefined
   if (queryId) {
-    const loaded = await loadHistoryToEditor(queryId)
-    if (!loaded) {
+    isLoadingQuiz.value = true
+    try {
+      const loaded = await loadHistoryToEditor(queryId)
+      if (!loaded) {
+        resetToNew()
+      }
+    } catch (e) {
+      console.error('Gagal memuat kuis ke editor:', e)
       resetToNew()
+    } finally {
+      isLoadingQuiz.value = false
     }
   } else {
     resetToNew()
@@ -224,11 +234,20 @@ onUnmounted(() => {
 
 watch(() => route.query.id, async (newId) => {
   if (newId) {
-    const loaded = await loadHistoryToEditor(newId as string)
-    if (!loaded) {
+    isLoadingQuiz.value = true
+    try {
+      const loaded = await loadHistoryToEditor(newId as string)
+      if (!loaded) {
+        resetToNew()
+      }
+    } catch (e) {
+      console.error('Gagal memuat kuis ke editor:', e)
       resetToNew()
+    } finally {
+      isLoadingQuiz.value = false
     }
   } else {
+    isLoadingQuiz.value = false
     resetToNew()
   }
   triggerResizeAll()
@@ -251,8 +270,14 @@ watch([selectedFont, fontSize, currentPage], () => {
         back-to="/direktori"
         back-label="Kembali"
       >
-        <template #badge v-if="currentHistoryId">
+        <template #title v-if="isLoadingQuiz">
+          <div class="skeleton h-6 sm:h-7 w-48 sm:w-60 rounded-xl inline-block"></div>
+        </template>
+
+        <template #badge>
+          <div v-if="isLoadingQuiz" class="skeleton h-6 w-36 rounded-full inline-block"></div>
           <div
+            v-else-if="currentHistoryId"
             class="inline-flex items-center gap-2 px-3 py-1 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 rounded-full text-xs font-bold"
           >
             <span class="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span>
@@ -261,7 +286,14 @@ watch([selectedFont, fontSize, currentPage], () => {
         </template>
 
         <template #actions>
-          <div class="grid grid-cols-2 sm:flex sm:items-center w-full sm:w-auto gap-1.5 sm:gap-2">
+          <div v-if="isLoadingQuiz" class="grid grid-cols-2 sm:flex sm:items-center w-full sm:w-auto gap-1.5 sm:gap-2">
+            <div class="skeleton h-8 w-24 sm:w-28 rounded-xl"></div>
+            <div class="skeleton h-8 w-24 sm:w-28 rounded-xl"></div>
+            <div class="skeleton h-8 w-20 sm:w-24 rounded-xl"></div>
+            <div class="skeleton h-8 w-20 sm:w-24 rounded-xl"></div>
+            <div class="skeleton h-8 w-20 sm:w-24 rounded-xl"></div>
+          </div>
+          <div v-else class="grid grid-cols-2 sm:flex sm:items-center w-full sm:w-auto gap-1.5 sm:gap-2">
             <!-- Tombol Buka / Tutup Konfigurasi -->
             <AppButton
               v-if="!isFromSoalAi"
@@ -331,7 +363,10 @@ watch([selectedFont, fontSize, currentPage], () => {
       </PageHeader>
     </div>
 
-    <div class="flex flex-col gap-8">
+    <!-- Skeleton Loading saat buka ID soal manual yang sudah dibuat -->
+    <SoalManualSkeleton v-if="isLoadingQuiz" :is-from-soal-ai="isFromSoalAi" />
+
+    <div v-else class="flex flex-col gap-8">
       <!-- Config Panel -->
       <SoalManualConfigForm
         v-if="!isFromSoalAi && showConfig"
@@ -440,6 +475,7 @@ watch([selectedFont, fontSize, currentPage], () => {
 
       <!-- Floating Action Button in Bottom-Right Corner -->
       <SoalManualFab
+        v-if="!isLoadingQuiz"
         :is-from-soal-ai="isFromSoalAi"
         :is-form-valid="isFormValid"
         :save-button-text="saveButtonText"

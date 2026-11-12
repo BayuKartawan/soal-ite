@@ -22,8 +22,7 @@ const appName = 'SOPOQTES'
 // Form State
 const form = reactive({
   identifier: '',
-  password: '',
-  rememberMe: true
+  password: ''
 })
 
 const showPassword = ref<boolean>(false)
@@ -61,15 +60,12 @@ const handleLogin = async (): Promise<void> => {
   try {
     const result = await login({
       identifier: form.identifier.trim(),
-      password: form.password,
-      rememberMe: form.rememberMe
+      password: form.password
     })
 
     if (result.success) {
-      if (form.rememberMe && typeof localStorage !== 'undefined') {
+      if (typeof localStorage !== 'undefined') {
         localStorage.setItem('last_login_identifier', form.identifier.trim())
-      } else if (typeof localStorage !== 'undefined') {
-        localStorage.removeItem('last_login_identifier')
       }
       router.push('/')
     } else {
@@ -86,7 +82,7 @@ const handleLogin = async (): Promise<void> => {
 const handleQrSuccess = (credentials: { username: string; password: string }): void => {
   form.identifier = credentials.username
   form.password = credentials.password
-  if (form.rememberMe && typeof localStorage !== 'undefined') {
+  if (typeof localStorage !== 'undefined') {
     localStorage.setItem('last_login_identifier', credentials.username)
   }
 }
@@ -176,18 +172,6 @@ const handleQrFillForm = (credentials: { username: string; password: string }): 
           </div>
         </div>
 
-        <!-- Ingat Saya -->
-        <div class="flex items-center justify-between pt-0.5">
-          <label class="flex items-center gap-2 cursor-pointer select-none">
-            <input
-              v-model="form.rememberMe"
-              type="checkbox"
-              class="w-4 h-4 rounded border-slate-300 dark:border-slate-700 text-indigo-600 focus:ring-indigo-500 bg-slate-50 dark:bg-slate-950 cursor-pointer"
-            />
-            <span class="text-xs text-slate-600 dark:text-slate-400">Ingat saya</span>
-          </label>
-        </div>
-
         <!-- Tombol Masuk Form -->
         <button
           type="submit"
@@ -229,7 +213,6 @@ const handleQrFillForm = (credentials: { username: string; password: string }): 
     <!-- Modal Scan QR Code -->
     <QrLoginModal
       v-model:show="showQrModal"
-      :remember-me="form.rememberMe"
       @success="handleQrSuccess"
       @fill-form="handleQrFillForm"
     />

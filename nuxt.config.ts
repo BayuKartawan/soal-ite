@@ -29,9 +29,22 @@ export default defineNuxtConfig({
         { rel: 'manifest', href: '/manifest.webmanifest' },
         { rel: 'icon', type: 'image/png', href: '/logo-pisiki.png' },
         { rel: 'apple-touch-icon', href: '/logo-pisiki.png' },
+        { rel: 'apple-touch-startup-image', href: '/logo-pisiki.png' },
         { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
         { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' },
         { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap' },
+      ],
+      style: [
+        {
+          innerHTML: `
+            /* Mencegah white flash saat PWA pertama kali dibuka di mode standalone */
+            @media (display-mode: standalone) {
+              html, body {
+                background-color: #030712 !important;
+              }
+            }
+          `
+        }
       ],
     },
   },

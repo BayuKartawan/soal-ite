@@ -19,6 +19,7 @@ const statements = noComments
 
 const isRemote = process.argv.includes('--remote')
 const targetFlag = isRemote ? '--remote' : '--local'
+const envFlag = isRemote ? '--env production' : '--env dev'
 
 console.log(`🚀 Pembaruan Skema Database D1 (${isRemote ? 'REMOTE Cloudflare' : 'LOKAL'})`)
 console.log(`Ditemukan ${statements.length} perintah SQL di schema.sql.\n`)
@@ -29,7 +30,7 @@ for (let i = 0; i < statements.length; i++) {
   process.stdout.write(`[${i + 1}/${statements.length}] Menjalankan: ${preview}... `)
   
   const escapedStmt = stmt.replace(/"/g, '\\"')
-  const cmd = `npx wrangler d1 execute sopoqtes ${targetFlag} --command "${escapedStmt}"`
+  const cmd = `npx wrangler d1 execute sopoqtes ${envFlag} ${targetFlag} --command "${escapedStmt}"`
   
   try {
     execSync(cmd, { cwd: workerDir, stdio: 'pipe' })

@@ -5,12 +5,16 @@ import ImageModule from 'docxtemplater-image-module-free'
 import { saveAs } from 'file-saver'
 import { useCommonData } from './useCommonData'
 import { useNotification } from './useNotification'
+import { useDocxTemplates } from './useDocxTemplates'
+import { useAuth } from './useAuth'
 import type { BuatSoalConfig, DownloadConfig } from '../types/soalAi'
 import type { QuestionItem } from '~/types/quiz'
 
 export function useSoalAiDocx() {
   const { getAcademicYear } = useCommonData()
   const { notify } = useNotification()
+  const { getTemplateArrayBuffer } = useDocxTemplates()
+  const { user } = useAuth()
 
   const showDownloadModal = ref<boolean>(false)
 
@@ -54,20 +58,16 @@ export function useSoalAiDocx() {
     if (!results.value) return
 
     try {
-      let templateName = '/template1.docx'
+      let templateId = 'template1'
       const examNameLower = config.value.examName.toLowerCase()
       const customExamNameLower = config.value.examNameCustom.toLowerCase()
 
       if (examNameLower === 'ujian madrasah' || examNameLower === 'ujian amadrasah' ||
         (config.value.examName === 'Input Manual' && (customExamNameLower === 'ujian madrasah' || customExamNameLower === 'ujian amadrasah'))) {
-        templateName = '/template-um.docx'
+        templateId = 'template-um'
       }
 
-      const response = await fetch(templateName)
-      if (!response.ok) {
-        throw new Error(`Template file "public${templateName}" tidak ditemukan. Harap pastikan file tersebut sudah ada di folder public.`)
-      }
-      const content = await response.arrayBuffer()
+      const content = await getTemplateArrayBuffer(templateId)
 
       const zip = new PizZip(content)
 
@@ -149,12 +149,16 @@ export function useSoalAiDocx() {
         }
       })
 
+      const teacherName = user.value?.name || user.value?.display_name || user.value?.username || ''
+
       const data = {
         type: displayExamName.value,
         thn_ajaran: getAcademicYear(),
         subject: config.value.subject,
         grade: config.value.grade,
         curriculum: config.value.curriculum,
+        nama_guru: teacherName,
+        guru: teacherName,
         hari_tgl: formatIndonesianDate(downloadConfig.value.examDate),
         waktu: formatExamTime(downloadConfig.value.examStartTime, downloadConfig.value.examEndTime),
         total_questions: totalQuestions.value,
