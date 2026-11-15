@@ -9,6 +9,7 @@ defineProps<{
   qrDataText: string
   activeSubject: string
   activeGrade: string
+  activeExamDate?: string
   paperSizeClass: string
   isScaled: boolean
   canvasElementStyle: Record<string, string | number>
@@ -67,7 +68,7 @@ defineProps<{
           <div class="flex-1 border-b border-black h-4"></div>
         </div>
         <div class="flex items-center gap-2">
-          <span class="w-24 text-[11px] font-bold uppercase">Mapel</span>
+          <span class="w-24 text-[11px] font-bold uppercase">Pelajaran</span>
           <span>:</span>
           <div class="flex-1 border-b border-black h-4 text-[11px] font-bold px-1 uppercase leading-tight">
             {{ activeSubject }}
@@ -85,7 +86,9 @@ defineProps<{
         <div class="flex items-center gap-2">
           <span class="w-24 text-[11px] font-bold uppercase">Hari / Tanggal</span>
           <span>:</span>
-          <div class="flex-1 border-b border-black h-4"></div>
+          <div class="flex-1 border-b border-black h-4 text-[11px] font-bold px-1 uppercase leading-tight truncate">
+            {{ activeExamDate || '' }}
+          </div>
         </div>
         <div class="flex items-center gap-2">
           <span class="w-24 text-[11px] font-bold uppercase">Tanda Tangan</span>
@@ -102,37 +105,33 @@ defineProps<{
           <h3 class="text-[11px] font-bold uppercase italic">I. Pilihan Ganda</h3>
           <div class="flex items-center gap-3">
             <span class="text-[9px] font-medium italic">
-              *(Hitamkan/Silang pada kotak jawaban yang dianggap benar)
+              *(Berikan tanda silang (X) pada kotak jawaban yang dianggap benar)
             </span>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-1.5">
               <span class="text-[8px] font-medium">Contoh:</span>
-              <div class="flex gap-1">
-                <div class="w-4 h-4 border border-black flex items-center justify-center">
-                  <svg class="w-3 h-3" viewBox="0 0 12 12">
-                    <line x1="2" y1="2" x2="10" y2="10" stroke="black" stroke-width="1.5" />
-                    <line x1="10" y1="2" x2="2" y2="10" stroke="black" stroke-width="1.5" />
-                  </svg>
-                </div>
-                <span class="text-[8px] self-center">atau</span>
-                <div
-                  class="w-4 h-4 border border-black bg-black"
-                  style="-webkit-print-color-adjust: exact; print-color-adjust: exact;"
-                ></div>
+              <div class="w-4 h-4 border border-black relative overflow-hidden flex items-center justify-center">
+                <svg class="w-full h-full" viewBox="0 0 16 16" preserveAspectRatio="none">
+                  <line x1="0" y1="0" x2="16" y2="16" stroke="black" stroke-width="1.8" stroke-linecap="square" />
+                  <line x1="16" y1="0" x2="0" y2="16" stroke="black" stroke-width="1.8" stroke-linecap="square" />
+                </svg>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      <div class="grid grid-cols-4 gap-x-4 gap-y-3">
-        <div v-for="(group, groupIdx) in mcLayout" :key="groupIdx" class="border border-black p-1">
+      <div 
+        class="grid gap-2.5 sm:gap-3"
+        :style="{ gridTemplateColumns: `repeat(${mcLayout.length}, minmax(0, 1fr))` }"
+      >
+        <div v-for="(group, groupIdx) in mcLayout" :key="groupIdx" class="border border-black p-1 sm:p-1.5">
           <div v-for="n in group" :key="n" class="flex items-center gap-1 py-0.5">
-            <span class="w-5 text-[10px] font-bold text-right">{{ n }}.</span>
-            <div class="flex gap-1.5">
+            <span class="w-5 text-[10px] font-bold text-right shrink-0">{{ n }}.</span>
+            <div class="flex gap-1 sm:gap-1.5">
               <div
                 v-for="opt in options.slice(0, config.optionsPerQuestion)"
                 :key="opt"
-                class="w-5 h-5 border border-black flex items-center justify-center text-[11px] font-bold uppercase"
+                class="w-4.5 h-4.5 sm:w-5 sm:h-5 border border-black flex items-center justify-center text-[10px] sm:text-[11px] font-bold uppercase shrink-0"
               >
                 {{ opt }}
               </div>

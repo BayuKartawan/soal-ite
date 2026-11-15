@@ -11,6 +11,7 @@ definePageMeta({
 
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { Loader2 } from 'lucide-vue-next'
 import { useCommonData } from '../../composables/useCommonData'
 import LjkToolbar from '../../components/lembar-jawaban/LjkToolbar.vue'
 import LjkConfigPanel from '../../components/lembar-jawaban/LjkConfigPanel.vue'
@@ -75,6 +76,26 @@ const handleResize = () => {
 // Manual inputs when not from quiz
 const manualSubject = ref<string>('')
 const manualGrade = ref<string>('6')
+const manualExamDate = ref<string>('')
+
+const formatExamDate = (dateStr?: string): string => {
+  if (!dateStr) return ''
+  if (dateStr.includes(',')) return dateStr
+  try {
+    const d = new Date(dateStr)
+    if (!isNaN(d.getTime())) {
+      const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu']
+      const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
+      return `${days[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`
+    }
+  } catch {}
+  return dateStr
+}
+
+const activeExamDate = computed<string>(() => {
+  const rawDate = manualExamDate.value || currentQuizData.value?.examDate || currentQuizData.value?.exam_date || ''
+  return formatExamDate(rawDate)
+})
 
 const config = ref<SheetConfig>({
   mcCount: 40,
@@ -131,6 +152,9 @@ const applyQuizToLjk = (quiz: any): void => {
   config.value.isianCount = Number(isianCount)
   config.value.showUraian = Boolean(uraianCount > 0)
   config.value.optionsPerQuestion = Number(optionsCount)
+
+  // 5. Hari / Tanggal Ujian (jika guru sudah menyimpan)
+  manualExamDate.value = quiz.exam_date || quiz.examDate || ''
 }
 
 const loadQuizById = async (id: string | number): Promise<void> => {
@@ -146,6 +170,7 @@ const loadQuizById = async (id: string | number): Promise<void> => {
           ...d1Quiz,
           examName: d1Quiz.exam_name || d1Quiz.examName,
           examNameCustom: d1Quiz.exam_name_custom || d1Quiz.examNameCustom,
+          examDate: d1Quiz.exam_date || d1Quiz.examDate,
           pilganCount: d1Quiz.pilgan_count ?? d1Quiz.pilganCount,
           pilganOptions: d1Quiz.pilgan_options ?? d1Quiz.pilganOptions,
           isianCount: d1Quiz.isian_count ?? d1Quiz.isianCount,
@@ -225,6 +250,7 @@ const resetManualConfig = (): void => {
   }
   manualSubject.value = ''
   manualGrade.value = '6'
+  manualExamDate.value = ''
   config.value = {
     mcCount: 40,
     isianCount: 5,
@@ -323,7 +349,7 @@ const activeGrade = computed<string>(() => {
 })
 
 const qrDataText = computed<string>(() => 
-  `Ujian: ${displayExamName.value}\nTahun: ${automaticAcademicYear}\nMapel: ${activeSubject.value || '-'}\nWeb: ${madrasahData.website}`
+  `Ujian: ${displayExamName.value}\nTahun: ${automaticAcademicYear}\nMapel: ${activeSubject.value || '-'}\nTgl: ${activeExamDate.value || '-'}\nWeb: ${madrasahData.website}`
 )
 
 const paperSizeClass = computed<string>(() => config.value.paperSize === 'a4' ? 'a4-page' : 'f4-page')
@@ -402,12 +428,12 @@ const canvasElementStyle = computed(() => {
   }
 })
 
-const chunkArray = (total: number, chunkSize = 5): number[][] => Array.from({ length: Math.ceil(total / chunkSize) }, (_, i) => 
+const chunkArray = (total: number, chunkSize = 10): number[][] => Array.from({ length: Math.ceil(total / chunkSize) }, (_, i) => 
   Array.from({ length: Math.min(chunkSize, total - i * chunkSize) }, (_, j) => i * chunkSize + j + 1)
 )
 
-const mcLayout = computed<number[][]>(() => chunkArray(config.value.mcCount))
-const isianLayout = computed<number[][]>(() => chunkArray(config.value.isianCount))
+const mcLayout = computed<number[][]>(() => chunkArray(config.value.mcCount, 10))
+const isianLayout = computed<number[][]>(() => chunkArray(config.value.isianCount, 5))
 
 const printAnswerSheet = (): void => window.print()
 
@@ -450,9 +476,11 @@ const scrollToPreview = (): void => {
           :madrasah-info="madrasahInfo"
           v-model:manual-subject="manualSubject"
           v-model:manual-grade="manualGrade"
+          v-model:manual-exam-date="manualExamDate"
           :is-from-quiz="isFromQuiz"
           :active-subject="activeSubject"
           :active-grade="activeGrade"
+          :active-exam-date="activeExamDate"
           :exam-types="examTypes"
           :subjects="subjects"
           :grades="grades"
@@ -491,13 +519,99 @@ const scrollToPreview = (): void => {
             class="canvas-scaled-box relative transition-all duration-200"
             :style="scaledBoxStyle"
           >
+            <!-- Skeleton LJK saat memuat konfigurasi soal -->
+            <div
+              v-if="isLoadingQuiz"
+              id="f4-canvas-skeleton"
+              :class="[paperSizeClass, isScaled ? 'origin-top-left' : '']"
+              class="bg-white rounded-3xl text-black p-[8mm] lg:p-[10mm] shadow-lg shrink-0 transition-all border border-slate-200/80 animate-pulse pointer-events-none select-none print:hidden"
+              :style="canvasElementStyle"
+            >
+              <!-- Badge Info Status Loading -->
+              <div class="mb-3 flex items-center justify-center">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60 text-[11px] font-semibold shadow-2xs">
+                  <Loader2 :size="13" class="animate-spin text-indigo-600 dark:text-indigo-400" />
+                  <span>Menyesuaikan format LJK dengan butir soal...</span>
+                </div>
+              </div>
+
+              <!-- Skeleton Kop Surat -->
+              <div class="border-b-[3px] border-slate-200 pb-3 mb-4 flex items-center gap-4">
+                <div class="w-16 h-16 sm:w-20 sm:h-20 bg-slate-200 rounded-2xl shrink-0"></div>
+                <div class="flex-1 space-y-2 px-2 flex flex-col items-center">
+                  <div class="h-4 bg-slate-200 rounded-md w-3/4"></div>
+                  <div class="h-2.5 bg-slate-200 rounded-md w-1/2"></div>
+                  <div class="h-3.5 bg-slate-300 rounded-md w-2/3 mt-1.5"></div>
+                </div>
+                <div class="w-16 h-16 sm:w-20 sm:h-20 bg-slate-200 rounded-2xl shrink-0"></div>
+              </div>
+
+              <!-- Skeleton Info Siswa & Ujian (Grid 2 Kolom) -->
+              <div class="grid grid-cols-2 gap-x-10 gap-y-2 mb-5">
+                <div class="space-y-2">
+                  <div class="flex items-center gap-2">
+                    <div class="w-20 h-3 bg-slate-200 rounded"></div>
+                    <div class="flex-1 h-3 bg-slate-100 border-b border-slate-200"></div>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <div class="w-20 h-3 bg-slate-200 rounded"></div>
+                    <div class="flex-1 h-3 bg-slate-100 border-b border-slate-200"></div>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <div class="w-20 h-3 bg-slate-200 rounded"></div>
+                    <div class="flex-1 h-3 bg-slate-100 border-b border-slate-200"></div>
+                  </div>
+                </div>
+                <div class="space-y-2">
+                  <div class="flex items-center gap-2">
+                    <div class="w-20 h-3 bg-slate-200 rounded"></div>
+                    <div class="flex-1 h-3 bg-slate-100 border-b border-slate-200"></div>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <div class="w-20 h-3 bg-slate-200 rounded"></div>
+                    <div class="flex-1 h-3 bg-slate-100 border-b border-slate-200"></div>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <div class="w-20 h-3 bg-slate-200 rounded"></div>
+                    <div class="flex-1 h-3 bg-slate-100 border-b border-slate-200"></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Skeleton Section I: Pilihan Ganda (Horizontal Row, 10 nomor per kolom) -->
+              <div class="mb-5 space-y-2.5">
+                <div class="h-6 bg-slate-200 rounded-md w-full"></div>
+                <div class="grid grid-cols-4 gap-2.5 sm:gap-3">
+                  <div v-for="col in 4" :key="col" class="border border-slate-200 rounded-lg p-1.5 space-y-1 bg-slate-50/50">
+                    <div v-for="row in 10" :key="row" class="flex items-center gap-1 py-0.5">
+                      <div class="w-4 h-2.5 bg-slate-200 rounded"></div>
+                      <div class="flex gap-1">
+                        <div v-for="opt in 4" :key="opt" class="w-3.5 h-3.5 rounded-md bg-slate-200"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Skeleton Section II: Isian Singkat -->
+              <div class="space-y-2">
+                <div class="h-5 bg-slate-200 rounded-md w-full"></div>
+                <div class="space-y-1.5 pt-1">
+                  <div v-for="i in 3" :key="i" class="h-3 bg-slate-100 rounded border-b border-slate-200 w-full"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Canvas Lembar Jawaban Real -->
             <LjkSheetCanvas
+              v-show="!isLoadingQuiz"
               :config="config"
               :custom-kop="customKop"
               :display-exam-name="displayExamName"
               :qr-data-text="qrDataText"
               :active-subject="activeSubject"
               :active-grade="activeGrade"
+              :active-exam-date="activeExamDate"
               :paper-size-class="paperSizeClass"
               :is-scaled="isScaled"
               :canvas-element-style="canvasElementStyle"

@@ -16,9 +16,11 @@ const props = defineProps<{
   madrasahInfo: MadrasahInfo
   manualSubject: string
   manualGrade: string
+  manualExamDate?: string
   isFromQuiz: boolean
   activeSubject: string
   activeGrade: string
+  activeExamDate?: string
   examTypes: string[]
   subjects: string[]
   grades: GradeOption[]
@@ -29,6 +31,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'update:manualSubject', value: string): void
   (e: 'update:manualGrade', value: string): void
+  (e: 'update:manualExamDate', value: string): void
   (e: 'selectQuizId', value: string | number): void
   (e: 'reset'): void
   (e: 'scrollToPreview'): void
@@ -133,6 +136,22 @@ const quizOptions = computed(() => {
           @update:model-value="emit('update:manualGrade', $event)"
           :options="grades"
           placeholder="Pilih kelas..."
+        />
+      </div>
+
+      <!-- Hari / Tanggal Ujian -->
+      <div class="space-y-1">
+        <label class="text-[11px] font-bold text-slate-700 dark:text-gray-300 flex items-center justify-between">
+          <span>Hari / Tanggal Ujian</span>
+          <span v-if="activeExamDate" class="text-[10px] text-indigo-600 dark:text-indigo-400 font-semibold truncate max-w-44">
+            {{ activeExamDate }}
+          </span>
+        </label>
+        <input
+          :value="manualExamDate"
+          @input="emit('update:manualExamDate', ($event.target as HTMLInputElement).value)"
+          type="date"
+          class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-xl py-2 px-3 text-xs text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
         />
       </div>
 
