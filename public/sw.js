@@ -1,5 +1,5 @@
-// Service Worker untuk SOPOQTES PWA
-const CACHE_NAME = 'sopoqtes-cache-v1'
+// Service Worker untuk SopoqTes PWA
+const CACHE_NAME = 'sopoqtes-cache-v2'
 
 self.addEventListener('install', (event) => {
   self.skipWaiting()

@@ -69,7 +69,7 @@ const handleNavClick = (): void => {
   }
 }
 
-const appName = 'sopoqtes'
+const appName = 'SopoqTes'
 </script>
 
 <template>

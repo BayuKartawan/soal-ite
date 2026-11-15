@@ -17,6 +17,10 @@ docxRoutes.get('/templates', async (c) => {
       .prepare('SELECT * FROM docx_templates ORDER BY created_at ASC')
       .all<DocxTemplateRecord>()
 
+    c.header('Cache-Control', 'no-cache, no-store, must-revalidate')
+    c.header('Pragma', 'no-cache')
+    c.header('Expires', '0')
+
     return c.json({
       success: true,
       data: results || [],

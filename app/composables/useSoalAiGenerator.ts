@@ -3,9 +3,167 @@ import { useRouter } from 'vue-router'
 import { GoogleGenAI } from '@google/genai'
 import { useCommonData, loadApiKeys, loadApiKey, loadGeminiModels, currentGeminiModels } from './useCommonData'
 import { useNotification } from './useNotification'
+import { useAuth } from './useAuth'
 import type { BuatSoalConfig, TopicItem } from '../types/soalAi'
 import type { QuestionItem } from '~/types/quiz'
 import { d1Client } from '~/services/d1Client'
+
+export interface GenerationLog {
+  id: string
+  time: string
+  type: 'info' | 'success' | 'warning' | 'error'
+  message: string
+  details?: string
+}
+
+export interface GenerationAttempt {
+  modelName: string
+  modelId: string
+  keyIndex: number
+  totalKeys: number
+  attemptNumber: number
+  totalAttempts: number
+}
+
+export interface GenerationErrorData {
+  title: string
+  message: string
+  failedAttempts: { model: string; keyIndex: number; error: string }[]
+}
+
+const ATTEMPT_TIMEOUT_MS = 50_000 // Batas waktu 50 detik per percobaan request AI
+
+async function callWithTimeout<T>(
+  promise: Promise<T>,
+  timeoutMs: number,
+  signal?: AbortSignal
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    let timer: any = null
+
+    const cleanup = () => {
+      if (timer) {
+        clearTimeout(timer)
+        timer = null
+      }
+      if (signal) {
+        signal.removeEventListener('abort', onAbort)
+      }
+    }
+
+    const onAbort = () => {
+      cleanup()
+      reject(new Error('Proses pembuatan soal dibatalkan oleh pengguna.'))
+    }
+
+    if (signal?.aborted) {
+      return onAbort()
+    }
+
+    if (signal) {
+      signal.addEventListener('abort', onAbort, { once: true })
+    }
+
+    timer = setTimeout(() => {
+      cleanup()
+      reject(new Error(`Waktu tunggu terlampaui (${Math.round(timeoutMs / 1000)} detik). Server AI tidak merespons.`))
+    }, timeoutMs)
+
+    promise
+      .then((res) => {
+        cleanup()
+        resolve(res)
+      })
+      .catch((err) => {
+        cleanup()
+        reject(err)
+      })
+  })
+}
+
+function parseGeminiError(error: any): { shortMessage: string; detail: string; isQuota: boolean; isAuth: boolean; isTimeout: boolean } {
+  const rawMsg = error?.message || String(error)
+  const lower = rawMsg.toLowerCase()
+  const status = error?.status || (lower.includes('429') ? 429 : lower.includes('404') ? 404 : lower.includes('401') ? 401 : lower.includes('400') ? 400 : lower.includes('503') ? 503 : null)
+
+  if (lower.includes('dibatalkan') || lower.includes('abort')) {
+    return {
+      shortMessage: 'Dibatalkan oleh pengguna',
+      detail: rawMsg,
+      isQuota: false,
+      isAuth: false,
+      isTimeout: false
+    }
+  }
+
+  if (lower.includes('waktu tunggu') || lower.includes('timeout') || lower.includes('terlampaui')) {
+    return {
+      shortMessage: 'Waktu tunggu habis (Timeout 50s)',
+      detail: 'Model membutuhkan waktu lebih dari 50 detik tanpa memberikan respons.',
+      isQuota: false,
+      isAuth: false,
+      isTimeout: true
+    }
+  }
+
+  if (status === 429 || lower.includes('resource_exhausted') || lower.includes('quota') || lower.includes('rate limit')) {
+    return {
+      shortMessage: 'Batas kuota habis (429 Rate Limit)',
+      detail: 'Permintaan per menit (RPM) atau kuota harian untuk API Key ini telah tercapai di Google AI Studio.',
+      isQuota: true,
+      isAuth: false,
+      isTimeout: false
+    }
+  }
+
+  if (status === 401 || lower.includes('api key not valid') || lower.includes('unauthenticated')) {
+    return {
+      shortMessage: 'API Key tidak valid (401)',
+      detail: 'API Key Google Gemini salah atau sudah dinonaktifkan di Google AI Studio.',
+      isQuota: false,
+      isAuth: true,
+      isTimeout: false
+    }
+  }
+
+  if (status === 404 || lower.includes('not found')) {
+    return {
+      shortMessage: 'Model tidak ditemukan (404)',
+      detail: 'Identifier model ini tidak tersedia untuk API Key Anda atau sudah dipensiunkan oleh Google.',
+      isQuota: false,
+      isAuth: false,
+      isTimeout: false
+    }
+  }
+
+  if (status === 503 || lower.includes('overloaded') || lower.includes('unavailable')) {
+    return {
+      shortMessage: 'Server Google sedang padat (503)',
+      detail: 'Server Google AI sedang mengalami beban trafik tinggi. Silakan coba sesaat lagi.',
+      isQuota: false,
+      isAuth: false,
+      isTimeout: false
+    }
+  }
+
+  if (lower.includes('network') || lower.includes('fetch') || lower.includes('failed to fetch')) {
+    return {
+      shortMessage: 'Koneksi internet terputus',
+      detail: 'Gagal menghubungi server Google Gemini. Periksa koneksi internet Anda.',
+      isQuota: false,
+      isAuth: false,
+      isTimeout: false
+    }
+  }
+
+  return {
+    shortMessage: 'Gagal memproses butir soal',
+    detail: rawMsg,
+    isQuota: false,
+    isAuth: false,
+    isTimeout: false
+  }
+}
 
 export function useSoalAiGenerator(
   config: Ref<BuatSoalConfig>,
@@ -21,8 +179,56 @@ export function useSoalAiGenerator(
   const loading = ref<boolean>(false)
   const loadingMessage = ref<string>('')
   const showApiKeyModal = ref<boolean>(false)
+  const showProgressModal = ref<boolean>(false)
   const results = ref<QuestionItem[] | null>(null)
   const currentHistoryId = ref<string | number | null>(null)
+
+  const generationLogs = ref<GenerationLog[]>([])
+  const elapsedSeconds = ref<number>(0)
+  const currentAttempt = ref<GenerationAttempt | null>(null)
+  const generationError = ref<GenerationErrorData | null>(null)
+
+  let timerInterval: any = null
+  let currentAbortController: AbortController | null = null
+  let isAborted = false
+
+  const addLog = (type: 'info' | 'success' | 'warning' | 'error', message: string, details?: string) => {
+    const now = new Date()
+    const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`
+    generationLogs.value.push({
+      id: Math.random().toString(36).substring(2, 9),
+      time: timeStr,
+      type,
+      message,
+      details
+    })
+  }
+
+  const cancelGeneration = (): void => {
+    isAborted = true
+    if (currentAbortController) {
+      try {
+        currentAbortController.abort()
+      } catch {}
+    }
+    if (timerInterval) {
+      clearInterval(timerInterval)
+      timerInterval = null
+    }
+    addLog('warning', 'Pembuatan soal dibatalkan oleh pengguna.')
+    loading.value = false
+    showProgressModal.value = false
+    generationError.value = null
+    notify('Proses pembuatan soal dibatalkan', 'info')
+  }
+
+  const closeProgressModal = (): void => {
+    showProgressModal.value = false
+    if (loading.value) {
+      cancelGeneration()
+    }
+    generationError.value = null
+  }
 
   const normalizeQuestions = (data: any): QuestionItem[] => {
     if (!Array.isArray(data)) return []
@@ -72,8 +278,19 @@ export function useSoalAiGenerator(
       const history: any[] = JSON.parse(localStorage.getItem('quiz_history') || '[]')
       const idToUse = customId || currentHistoryId.value || Date.now()
       const existingEntry = history.find(h => h.id.toString() === idToUse.toString())
+      const { user } = useAuth()
+      const creatorName = existingEntry?.creator_name || existingEntry?.creatorName || (user.value?.role !== 'admin' ? (user.value?.display_name || user.value?.name || user.value?.username) : '') || ''
+      const creatorUsername = existingEntry?.creator_username || existingEntry?.creatorUsername || (user.value?.role !== 'admin' ? user.value?.username : '') || ''
+      const userId = existingEntry?.user_id || existingEntry?.userId || (user.value?.role !== 'admin' ? user.value?.id : undefined)
+
       const newEntry = {
         id: idToUse,
+        user_id: userId,
+        userId: userId,
+        creator_name: creatorName,
+        creatorName: creatorName,
+        creator_username: creatorUsername,
+        creatorUsername: creatorUsername,
         date: existingEntry?.date || new Date().toISOString(),
         lastModified: new Date().toISOString(),
         subject: config.value.subject,
@@ -300,8 +517,22 @@ export function useSoalAiGenerator(
       return
     }
 
+    isAborted = false
     loading.value = true
-    loadingMessage.value = 'Mempersiapkan data materi...'
+    showProgressModal.value = true
+    generationError.value = null
+    generationLogs.value = []
+    elapsedSeconds.value = 0
+    currentAttempt.value = null
+    currentAbortController = new AbortController()
+
+    if (timerInterval) clearInterval(timerInterval)
+    timerInterval = setInterval(() => {
+      elapsedSeconds.value++
+    }, 1000)
+
+    addLog('info', `Memulai pembuatan ${totalQuestions.value} butir soal ${config.value.subject || ''}...`)
+    loadingMessage.value = 'Mempersiapkan data materi & format...'
     if (onSuccessPageReset) {
       onSuccessPageReset()
     }
@@ -470,42 +701,63 @@ PENTING: Berikan HANYA JSON array tanpa penjelasan tambahan, tanpa markdown code
 
       let success = false
       let lastError: any = null
+      const totalKeys = keys.length
+      const totalModels = activeModels.length
+      const totalPossibleAttempts = totalKeys * totalModels
+      let attemptCount = 0
+      const failedAttempts: { model: string; keyIndex: number; error: string }[] = []
 
       // Rolling per API Key jika limit atau error
       for (let kIdx = 0; kIdx < keys.length; kIdx++) {
-        if (success) break
+        if (success || isAborted || currentAbortController?.signal.aborted) break
         const currentKey = keys[kIdx]
-        const keyIndicator = keys.length > 1 ? ` (Key #${kIdx + 1})` : ''
+        const keyIndicator = totalKeys > 1 ? ` (Key #${kIdx + 1}/${totalKeys})` : ''
         const genAI = new GoogleGenAI({ apiKey: currentKey })
 
         for (const modelInfo of activeModels) {
-          if (success) break
+          if (success || isAborted || currentAbortController?.signal.aborted) break
+          attemptCount++
+
+          currentAttempt.value = {
+            modelName: modelInfo.label,
+            modelId: modelInfo.value,
+            keyIndex: kIdx + 1,
+            totalKeys,
+            attemptNumber: attemptCount,
+            totalAttempts: totalPossibleAttempts
+          }
+
+          loadingMessage.value = `Menyusun soal menggunakan ${modelInfo.label}${keyIndicator}...`
+          addLog('info', `Mencoba model ${modelInfo.label}${keyIndicator} (Percobaan ${attemptCount}/${totalPossibleAttempts})...`)
 
           try {
-            console.log(`Mencoba model ${modelInfo.label} (${modelInfo.value})${keyIndicator}...`)
-            loadingMessage.value = `Menyusun soal menggunakan ${modelInfo.label}${keyIndicator}...`
-            const response = await genAI.models.generateContent({
-              model: modelInfo.value,
-              contents: prompt,
-              config: {
-                responseMimeType: "application/json",
-                maxOutputTokens: 8192,
-                temperature: 0.2,
-              }
-            })
+            const response = await callWithTimeout(
+              genAI.models.generateContent({
+                model: modelInfo.value,
+                contents: prompt,
+                config: {
+                  responseMimeType: "application/json",
+                  maxOutputTokens: 8192,
+                  temperature: 0.2,
+                }
+              }),
+              ATTEMPT_TIMEOUT_MS,
+              currentAbortController?.signal
+            )
+
+            if (isAborted || currentAbortController?.signal.aborted) break
+
             const text = response.text || ''
+            addLog('info', `Respons diterima dari ${modelInfo.label} (${text.length} karakter). Memvalidasi struktur JSON...`)
 
             const jsonMatch = text.match(/\[[\s\S]*\]/)
             const jsonToParse = jsonMatch ? jsonMatch[0] : text
 
+            let parsedResults: any = null
             try {
-              const parsedResults = JSON.parse(jsonToParse)
-              handleParsedResults(parsedResults, modelInfo)
-              success = true
-              break
+              parsedResults = JSON.parse(jsonToParse)
             } catch (parseError) {
-              console.warn(`Gagal parse JSON langsung dari ${modelInfo.label}, mencoba sanitasi...`, parseError)
-
+              addLog('warning', `Format JSON ${modelInfo.label} memerlukan sanitasi karakter...`)
               try {
                 const sanitizedJson = jsonToParse.replace(/"((?:[^"\\]|\\.)*)"/g, (match, content) => {
                   const cleanedContent = content
@@ -515,29 +767,86 @@ PENTING: Berikan HANYA JSON array tanpa penjelasan tambahan, tanpa markdown code
                   return `"${cleanedContent}"`
                 })
 
-                const parsedResults = JSON.parse(sanitizedJson)
-                handleParsedResults(parsedResults, modelInfo)
-                success = true
-                break
+                parsedResults = JSON.parse(sanitizedJson)
               } catch (sanitizedError: any) {
-                throw new Error(`Format JSON dari ${modelInfo.label} tetap tidak valid setelah sanitasi: ${sanitizedError?.message || 'Error tidak diketahui'}`)
+                throw new Error(`Format JSON dari ${modelInfo.label} tidak valid: ${sanitizedError?.message || 'Error tidak diketahui'}`)
               }
             }
-          } catch (error) {
-            console.warn(`Gagal menggunakan model ${modelInfo.label}${keyIndicator}:`, error)
+
+            handleParsedResults(parsedResults, modelInfo)
+            addLog('success', `Berhasil! ${parsedResults.length} butir soal tersusun rapi menggunakan ${modelInfo.label}.`)
+            loadingMessage.value = `Selesai! ${parsedResults.length} butir soal berhasil dibuat.`
+            success = true
+
+            // Beri jeda 800ms agar user melihat status sukses sebelum modal auto-close
+            setTimeout(() => {
+              if (showProgressModal.value && !generationError.value) {
+                showProgressModal.value = false
+              }
+            }, 800)
+
+            break
+          } catch (error: any) {
+            if (isAborted || currentAbortController?.signal.aborted) {
+              addLog('warning', 'Pembuatan soal dihentikan oleh pengguna.')
+              break
+            }
+
+            const parsed = parseGeminiError(error)
+            const errorDesc = `${parsed.shortMessage}${parsed.detail ? `: ${parsed.detail}` : ''}`
+            failedAttempts.push({
+              model: modelInfo.label,
+              keyIndex: kIdx + 1,
+              error: errorDesc
+            })
+
+            addLog('warning', `⚠️ Model ${modelInfo.label}${keyIndicator} gagal: ${parsed.shortMessage}`)
+            console.warn(`[Soal AI] Gagal pada ${modelInfo.label}${keyIndicator}:`, error)
             lastError = error
+
+            if (parsed.isQuota) {
+              addLog('info', `ℹ️ Kuota ${modelInfo.label} terbatas, beralih otomatis ke model/key cadangan...`)
+            }
           }
         }
       }
 
-      if (!success) {
-        throw lastError || new Error('Semua model Gemini dan API Key yang tersedia gagal memproses permintaan. Silakan periksa kuota atau token API Anda.')
+      if (!success && !isAborted && !currentAbortController?.signal.aborted) {
+        const isAllQuota = failedAttempts.length > 0 && failedAttempts.every(a => a.error.toLowerCase().includes('kuota') || a.error.includes('429'))
+        const summaryTitle = isAllQuota
+          ? 'Batas Kuota Google AI Studio Tercapai'
+          : 'Semua Model AI & API Key Gagal Merespons'
+
+        const summaryMessage = isAllQuota
+          ? 'Semua model Gemini yang dicoba telah mencapai batas kuota (Rate Limit 429) pada API Key Anda. Silakan tambahkan API Key cadangan baru di menu Pengaturan atau coba lagi beberapa saat kemudian.'
+          : (lastError?.message || 'Sistem telah mencoba seluruh model dan API Key yang tersedia namun tidak ada yang berhasil merespons dengan format yang valid.')
+
+        generationError.value = {
+          title: summaryTitle,
+          message: summaryMessage,
+          failedAttempts
+        }
+
+        addLog('error', `❌ ${summaryTitle}: ${summaryMessage}`)
+        notify(summaryTitle, 'error')
       }
     } catch (error: any) {
-      console.error(error)
-      notify('Terjadi kesalahan: ' + (error?.message || 'Error tidak diketahui'), 'error')
+      if (!isAborted && !currentAbortController?.signal.aborted) {
+        console.error(error)
+        addLog('error', `Error tak terduga: ${error?.message || error}`)
+        notify('Terjadi kesalahan: ' + (error?.message || 'Error tidak diketahui'), 'error')
+      }
     } finally {
       loading.value = false
+      if (isAborted) {
+        showProgressModal.value = false
+        generationError.value = null
+      }
+      if (timerInterval) {
+        clearInterval(timerInterval)
+        timerInterval = null
+      }
+      currentAbortController = null
       if (results.value) {
         localStorage.removeItem('draft_buatsoal')
       }
@@ -589,8 +898,15 @@ PENTING: Berikan HANYA JSON array tanpa penjelasan tambahan, tanpa markdown code
     loading,
     loadingMessage,
     showApiKeyModal,
+    showProgressModal,
+    generationLogs,
+    elapsedSeconds,
+    currentAttempt,
+    generationError,
     results,
     currentHistoryId,
+    cancelGeneration,
+    closeProgressModal,
     normalizeQuestions,
     saveToHistory,
     loadQuizFromHistory,

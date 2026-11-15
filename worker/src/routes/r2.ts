@@ -83,7 +83,15 @@ r2Routes.get('/get/*', async (c) => {
     const headers = new Headers()
     object.writeHttpMetadata(headers)
     headers.set('etag', object.httpEtag)
-    headers.set('cache-control', 'public, max-age=3600')
+
+    // Untuk file template (.docx) di R2, jangan di-cache oleh browser/proxy agar pembaruan template langsung aktif
+    if (key.includes('templates/') || key.endsWith('.docx')) {
+      headers.set('cache-control', 'no-cache, no-store, must-revalidate')
+      headers.set('pragma', 'no-cache')
+      headers.set('expires', '0')
+    } else {
+      headers.set('cache-control', 'public, max-age=3600')
+    }
 
     return new Response(object.body, { headers })
   } catch (err: any) {

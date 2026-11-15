@@ -28,6 +28,10 @@ settingRoutes.get('/', async (c) => {
       try {
         const { results: userSettings } = await db.prepare('SELECT key, value FROM user_settings WHERE user_id = ?').bind(currentUser.id).all<{ key: string; value: string }>()
         for (const u of userSettings) {
+          // Setting yang berstatus global sistem (gemini_models, docx_templates) tidak boleh ditimpa oleh user_settings
+          if (u.key === 'gemini_models' || u.key === 'docx_templates') {
+            continue
+          }
           try {
             mapped[u.key] = JSON.parse(u.value)
           } catch {
@@ -53,8 +57,20 @@ settingRoutes.get('/:key', async (c) => {
     let rawValue: string | null = null
     let isGlobal = false
 
-    // 1. Coba baca dari user_settings jika user terotentikasi
-    if (currentUser) {
+    // Khusus setting yang berstatus global sistem (gemini_models, docx_templates):
+    // Prioritaskan tabel settings global terlebih dahulu!
+    const isSystemGlobalKey = key === 'gemini_models' || key === 'docx_templates'
+
+    if (isSystemGlobalKey) {
+      const globalRow = await db.prepare('SELECT value FROM settings WHERE key = ?').bind(key).first<{ value: string }>()
+      if (globalRow) {
+        rawValue = globalRow.value
+        isGlobal = true
+      }
+    }
+
+    // 1. Coba baca dari user_settings jika belum didapat dan user terotentikasi
+    if (rawValue === null && currentUser) {
       try {
         const userRow = await db.prepare('SELECT value FROM user_settings WHERE user_id = ? AND key = ?').bind(currentUser.id, key).first<{ value: string }>()
         if (userRow) {
@@ -273,12 +289,22 @@ settingRoutes.post('/', async (c) => {
       }
     }
 
-    // Jika admin meminta simpan secara global
-    if (currentUser.role === 'admin' && isGlobal) {
+    const isAdmin = currentUser.role?.toLowerCase() === 'admin' || currentUser.username?.toLowerCase() === 'admin'
+    const isSystemGlobalKey = key === 'gemini_models' || key === 'docx_templates'
+
+    // Jika admin meminta simpan secara global atau jika key adalah global sistem
+    if (isAdmin && (isGlobal || isSystemGlobalKey)) {
       await db.prepare(`
         INSERT INTO settings (key, value, updated_at) VALUES (?, ?, datetime('now'))
         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')
       `).bind(key, value).run()
+
+      // Hapus override di user_settings agar tidak membayangi konfigurasi global baru
+      if (isSystemGlobalKey) {
+        await db.prepare('DELETE FROM user_settings WHERE key = ?').bind(key).run()
+      } else {
+        await db.prepare('DELETE FROM user_settings WHERE user_id = ? AND key = ?').bind(currentUser.id, key).run()
+      }
 
       return c.json({ success: true, message: `Setting global ${key} berhasil disimpan`, scope: 'global' })
     }
@@ -291,7 +317,7 @@ settingRoutes.post('/', async (c) => {
 
     // Proteksi keamanan: Jika admin menyimpan setting pribadi (isGlobal = false),
     // hapus setting lama di tabel global khusus untuk gemini_api_key agar tidak bocor ke user lain!
-    if (currentUser.role === 'admin' && !isGlobal && key === 'gemini_api_key') {
+    if (isAdmin && !isGlobal && key === 'gemini_api_key') {
       await db.prepare('DELETE FROM settings WHERE key = ?').bind(key).run()
     }
 
@@ -312,9 +338,16 @@ settingRoutes.delete('/:key', async (c) => {
 
     const key = c.req.param('key')
     const isGlobal = c.req.query('global') === 'true'
+    const isAdmin = currentUser.role?.toLowerCase() === 'admin' || currentUser.username?.toLowerCase() === 'admin'
+    const isSystemGlobalKey = key === 'gemini_models' || key === 'docx_templates'
 
-    if (currentUser.role === 'admin' && isGlobal) {
+    if (isAdmin && (isGlobal || isSystemGlobalKey)) {
       await db.prepare('DELETE FROM settings WHERE key = ?').bind(key).run()
+      if (isSystemGlobalKey) {
+        await db.prepare('DELETE FROM user_settings WHERE key = ?').bind(key).run()
+      } else {
+        await db.prepare('DELETE FROM user_settings WHERE user_id = ? AND key = ?').bind(currentUser.id, key).run()
+      }
       return c.json({ success: true, message: `Setting global ${key} berhasil dihapus` })
     }
 

@@ -26,15 +26,29 @@ export async function enrichWithCreatorInfo<T extends { user_id?: number | null;
 
   try {
     const placeholders = userIds.map(() => '?').join(',')
-    const stmt = authDb.prepare(
-      `SELECT id, username, display_name FROM users WHERE id IN (${placeholders})`
-    ).bind(...userIds)
-
-    const { results } = await stmt.all<{ id: number; username: string; display_name: string | null }>()
-
     const userMap = new Map<number, { username: string; display_name: string | null }>()
-    for (const u of (results || [])) {
-      userMap.set(u.id, u)
+
+    try {
+      // Coba query dengan join ke data_gtk untuk mendapatkan nama guru secara akurat jika display_name kosong
+      const stmt = authDb.prepare(
+        `SELECT u.id, u.username, COALESCE(u.display_name, g.nama, u.username) AS display_name
+         FROM users u
+         LEFT JOIN data_gtk g ON u.gtk_id = g.id
+         WHERE u.id IN (${placeholders})`
+      ).bind(...userIds)
+      const { results } = await stmt.all<{ id: number; username: string; display_name: string | null }>()
+      for (const u of (results || [])) {
+        userMap.set(u.id, u)
+      }
+    } catch {
+      // Fallback tanpa join jika data_gtk belum ada di database auth
+      const stmt = authDb.prepare(
+        `SELECT id, username, display_name FROM users WHERE id IN (${placeholders})`
+      ).bind(...userIds)
+      const { results } = await stmt.all<{ id: number; username: string; display_name: string | null }>()
+      for (const u of (results || [])) {
+        userMap.set(u.id, u)
+      }
     }
 
     for (const item of items) {
@@ -60,9 +74,19 @@ export async function enrichSingleWithCreatorInfo<T extends { user_id?: number |
   }
 
   try {
-    const u = await authDb.prepare(
-      'SELECT id, username, display_name FROM users WHERE id = ?'
-    ).bind(item.user_id).first<{ id: number; username: string; display_name: string | null }>()
+    let u: { id: number; username: string; display_name: string | null } | null = null
+    try {
+      u = await authDb.prepare(
+        `SELECT u.id, u.username, COALESCE(u.display_name, g.nama, u.username) AS display_name
+         FROM users u
+         LEFT JOIN data_gtk g ON u.gtk_id = g.id
+         WHERE u.id = ?`
+      ).bind(item.user_id).first<{ id: number; username: string; display_name: string | null }>()
+    } catch {
+      u = await authDb.prepare(
+        'SELECT id, username, display_name FROM users WHERE id = ?'
+      ).bind(item.user_id).first<{ id: number; username: string; display_name: string | null }>()
+    }
 
     if (u) {
       item.creator_name = u.display_name || u.username

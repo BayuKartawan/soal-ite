@@ -1,26 +1,49 @@
 {
-  "name": "sopoqtes oleh bayu",
-  "short_name": "SOPOQTES",
+  "name": "SopoqTes",
+  "short_name": "SopoqTes",
   "description": "Platform Pembuat Soal AI, Ujian Mandiri, dan Pemeriksa Lembar Jawaban",
   "id": "/",
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",
   "display_override": [
-    "fullscreen",
     "standalone",
     "window-controls-overlay"
   ],
   "orientation": "any",
-  "background_color": "#0f172a",
+  "background_color": "#030712",
   "theme_color": "#4f46e5",
   "categories": ["education", "productivity"],
   "icons": [
     {
-      "src": "/logo-pisiki.png",
-      "sizes": "192x192 200x200 512x512",
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/logo-pisiki.png",
+      "sizes": "200x200",
+      "type": "image/png",
+      "purpose": "any"
     },
     {
       "src": "/favicon.ico",
@@ -29,4 +52,3 @@
     }
   ]
 }
-

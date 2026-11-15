@@ -222,7 +222,10 @@ export function useDocxTemplates() {
       await d1Client.saveDocxTemplate(item).catch(() => {})
     }
     await d1Client.saveSetting('docx_templates', templates, true)
-    invalidateCache('/api/db')
+    invalidateCache('/api/db/docx')
+    invalidateCache('/docx')
+    invalidateCache('templates')
+    clearAllApiCache()
   }
 
   /**
@@ -266,19 +269,25 @@ export function useDocxTemplates() {
     await saveTemplates([...currentTemplates.value])
 
     clearAllApiCache()
+    await loadTemplates(true)
 
     return {
       success: true,
-      url: r2Client.getPublicUrl(key)
+      url: `${r2Client.getPublicUrl(key)}?v=${new Date(targetTemplate.updatedAt).getTime()}`
     }
   }
 
   /**
    * Ambil ArrayBuffer file template untuk diproses oleh Docxtemplater & PizZip.
    */
-  const getTemplateArrayBuffer = async (templateIdOrType: string): Promise<ArrayBuffer> => {
-    if (currentTemplates.value.length === 0) {
-      await loadTemplates()
+  const getTemplateArrayBuffer = async (
+    templateIdOrType: string,
+    forceRefresh: boolean = false
+  ): Promise<ArrayBuffer> => {
+    // Selalu sinkronkan metadata dari D1 jika forceRefresh atau belum ada updatedAt dari D1
+    const hasLoadedFromDb = currentTemplates.value.some(t => !!t.updatedAt)
+    if (!hasLoadedFromDb || forceRefresh) {
+      await loadTemplates(forceRefresh).catch(() => {})
     }
 
     let match = currentTemplates.value.find(t => t.id === templateIdOrType)
@@ -291,13 +300,23 @@ export function useDocxTemplates() {
       )
     }
 
+    // Jika template belum memiliki updatedAt (masih default lokal), coba refresh sekali dari database D1
+    if (!match?.updatedAt && !forceRefresh) {
+      await loadTemplates(true).catch(() => {})
+      match = currentTemplates.value.find(t => t.id === (match?.id || templateIdOrType)) || match
+    }
+
+    // Gunakan timestamp updatedAt sebagai cache-buster unik agar perubahan di database langsung mengunduh file baru
+    const versionParam = match?.updatedAt 
+      ? `?v=${new Date(match.updatedAt).getTime()}` 
+      : `?v=${Date.now()}`
     const fallbackUrl = match?.fallbackUrl || (templateIdOrType.startsWith('/') ? templateIdOrType : `/${templateIdOrType}`)
 
     // 1. Coba ambil dari R2 via public URL jika file terdaftar
     if (match?.r2Key) {
       try {
-        const r2Url = r2Client.getPublicUrl(match.r2Key)
-        const buffer = await cachedFetchArrayBuffer(r2Url)
+        const r2Url = `${r2Client.getPublicUrl(match.r2Key)}${versionParam}`
+        const buffer = await cachedFetchArrayBuffer(r2Url, { forceRefresh })
         if (buffer && buffer.byteLength > 100) {
           return buffer
         }
@@ -308,7 +327,8 @@ export function useDocxTemplates() {
 
     // 2. Fallback ke file statis di folder public (jika file masih tersedia saat transisi)
     try {
-      const fallbackBuffer = await cachedFetchArrayBuffer(fallbackUrl)
+      const fallbackUrlWithVersion = `${fallbackUrl}${versionParam}`
+      const fallbackBuffer = await cachedFetchArrayBuffer(fallbackUrlWithVersion, { forceRefresh })
       if (fallbackBuffer && fallbackBuffer.byteLength > 100) {
         return fallbackBuffer
       }

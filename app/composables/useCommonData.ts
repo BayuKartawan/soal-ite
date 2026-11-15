@@ -24,6 +24,7 @@ export interface CommonData {
 
 import { ref } from 'vue'
 import { d1Client } from '~/services/d1Client'
+import { invalidateCache } from '~/utils/apiCache'
 
 // State reaktif
 export const currentApiKey = ref<string>('')
@@ -119,9 +120,9 @@ export function getStoredApiKeys(): string[] {
   return []
 }
 
-export async function loadGeminiModels(): Promise<GeminiModelOption[]> {
+export async function loadGeminiModels(forceRefresh: boolean = false): Promise<GeminiModelOption[]> {
   try {
-    const models = await d1Client.getSetting<GeminiModelOption[]>('gemini_models')
+    const models = await d1Client.getSetting<GeminiModelOption[]>('gemini_models', { forceRefresh })
     if (models && Array.isArray(models)) {
       const validModels = models.filter(m => m && typeof m.value === 'string' && typeof m.label === 'string' && m.value.trim() !== '')
       currentGeminiModels.value = validModels
@@ -137,6 +138,8 @@ export async function loadGeminiModels(): Promise<GeminiModelOption[]> {
 export async function saveGeminiModelsToD1(models: GeminiModelOption[], isGlobal: boolean = true): Promise<void> {
   currentGeminiModels.value = models
   await d1Client.saveSetting('gemini_models', models, isGlobal)
+  invalidateCache('gemini_models')
+  invalidateCache('/api/db/settings')
 }
 
 export function getStoredGeminiModels(): GeminiModelOption[] {
@@ -146,10 +149,12 @@ export function getStoredGeminiModels(): GeminiModelOption[] {
 export function saveStoredGeminiModels(models: GeminiModelOption[], isGlobal: boolean = true): void {
   currentGeminiModels.value = models
   d1Client.saveSetting('gemini_models', models, isGlobal).catch(console.warn)
+  invalidateCache('gemini_models')
+  invalidateCache('/api/db/settings')
 }
 
 export async function resetStoredGeminiModels(isGlobal: boolean = true): Promise<GeminiModelOption[]> {
-  return await loadGeminiModels()
+  return await loadGeminiModels(true)
 }
 
 export function useCommonData(): CommonData {

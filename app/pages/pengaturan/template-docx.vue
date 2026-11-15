@@ -125,7 +125,7 @@ watch(
 
 onMounted(async () => {
   await Promise.all([
-    loadTemplates(),
+    loadTemplates(true),
     loadPlaceholders()
   ])
 })
@@ -186,7 +186,9 @@ const handleFileChange = async (event: Event): Promise<void> => {
 // Download file template yang sedang aktif
 const downloadActiveTemplate = (): void => {
   const item = activeTemplate.value
-  const url = item.inR2 ? r2Client.getPublicUrl(item.r2Key) : (item.fallbackUrl || `/${item.id}.docx`)
+  const version = item.updatedAt ? new Date(item.updatedAt).getTime() : Date.now()
+  const rawUrl = item.inR2 ? r2Client.getPublicUrl(item.r2Key) : (item.fallbackUrl || `/${item.id}.docx`)
+  const url = `${rawUrl}${rawUrl.includes('?') ? '&' : '?'}v=${version}`
   const link = document.createElement('a')
   link.href = url
   link.download = `${item.id}.docx`
@@ -218,10 +220,12 @@ const handleSaveEditTemplate = async (): Promise<void> => {
     currentTemplates.value[idx] = {
       ...currentTemplates.value[idx],
       label: templateForm.value.label.trim(),
-      description: templateForm.value.description.trim()
+      description: templateForm.value.description.trim(),
+      updatedAt: new Date().toISOString()
     }
 
     await saveTemplates([...currentTemplates.value])
+    await loadTemplates(true)
     showEditTemplateModal.value = false
     notify('Informasi template berhasil diperbarui!', 'success')
   }

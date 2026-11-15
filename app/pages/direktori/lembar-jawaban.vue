@@ -36,7 +36,7 @@ const madrasahData = {
   nsm: '111252030083',
   npsn: '60721906',
   akreditasi: 'B',
-  website: 'https://minwpenyenggir.netlify.app',
+  website: 'https://minwpenyenggir.vercel.app/',
   email: 'minwpenyenggir1985@gmail.com'
 }
 

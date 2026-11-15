@@ -41,7 +41,7 @@ const isActive = (path: string): boolean => {
 </script>
 
 <template>
-  <nav v-if="!route.meta?.hideMobileNav" class="fixed bottom-0 left-0 right-0 z-50 lg:hidden bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-t border-slate-200 dark:border-white/10 px-2 py-1.5 shadow-lg shadow-black/5 print:hidden">
+  <nav v-if="!route.meta?.hideMobileNav" class="fixed bottom-0 left-0 right-0 z-50 lg:hidden bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-t border-slate-200 dark:border-white/10 px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom,0px))] shadow-lg shadow-black/5 print:hidden">
     <div class="grid grid-cols-3 gap-1 items-center max-w-sm mx-auto">
       <NuxtLink
         v-for="item in navItems"

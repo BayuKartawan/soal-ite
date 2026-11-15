@@ -165,7 +165,15 @@ export function invalidateCache(pattern: string | RegExp): void {
     }
   }
 
-  // 2. Bersihkan sessionStorage
+  // 2. Bersihkan binary cache
+  for (const key of binaryCache.keys()) {
+    const match = isRegex ? pattern.test(key) : key.includes(pattern)
+    if (match) {
+      binaryCache.delete(key)
+    }
+  }
+
+  // 3. Bersihkan sessionStorage
   if (typeof window !== 'undefined' && typeof sessionStorage !== 'undefined') {
     try {
       const keysToRemove: string[] = []
@@ -207,8 +215,14 @@ export function autoInvalidateOnMutation(urlOrPath: string): void {
   if (normalized.includes('/images') || normalized.includes('/image')) {
     invalidateCache('/api/images')
   }
+  if (normalized.includes('/docx') || normalized.includes('/templates') || normalized.includes('/template')) {
+    invalidateCache('/api/db/docx')
+    invalidateCache('templates')
+    binaryCache.clear()
+  }
   if (normalized.includes('/r2')) {
     invalidateCache('/api/r2')
+    binaryCache.clear()
   }
   if (normalized.includes('/sync')) {
     clearAllApiCache()
@@ -283,6 +297,23 @@ export async function cachedFetch<T = any>(
 }
 
 /**
+ * Hapus cache binary (opsional berdasarkan pola)
+ */
+export function clearBinaryCache(pattern?: string | RegExp): void {
+  if (!pattern) {
+    binaryCache.clear()
+    return
+  }
+  const isRegex = pattern instanceof RegExp
+  for (const key of binaryCache.keys()) {
+    const match = isRegex ? pattern.test(key) : key.includes(pattern)
+    if (match) {
+      binaryCache.delete(key)
+    }
+  }
+}
+
+/**
  * Cache khusus untuk file binary statis (seperti template docx) agar tidak di-download berulang-ulang
  */
 export async function cachedFetchArrayBuffer(
@@ -295,7 +326,15 @@ export async function cachedFetchArrayBuffer(
   }
 
   return deduplicateRequest<ArrayBuffer>(`bin:${url}`, async () => {
-    const res = await fetch(url)
+    const fetchInit: RequestInit = {}
+    if (cacheOpts.forceRefresh) {
+      fetchInit.cache = 'no-cache'
+      fetchInit.headers = {
+        'Pragma': 'no-cache',
+        'Cache-Control': 'no-cache'
+      }
+    }
+    const res = await fetch(url, fetchInit)
     if (!res.ok) {
       throw new Error(`Gagal mengunduh file binary (${url}): ${res.statusText}`)
     }

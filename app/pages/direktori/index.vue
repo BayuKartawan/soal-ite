@@ -218,11 +218,52 @@ onUnmounted(() => {
   document.removeEventListener('keydown', handleKeydown)
 })
 
+/**
+ * Ambil singkatan zona waktu perangkat pengguna (WIB, WITA, WIT, atau GMT offset)
+ */
+const getTimezoneLabel = (): string => {
+  try {
+    const offset = -new Date().getTimezoneOffset()
+    if (offset === 420) return 'WIB'
+    if (offset === 480) return 'WITA'
+    if (offset === 540) return 'WIT'
+    const hours = offset / 60
+    return hours >= 0 ? `GMT+${hours}` : `GMT${hours}`
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * Konversi string tanggal/waktu dari database SQLite D1 ke objek Date lokal pengguna yang tepat.
+ * SQLite datetime('now') menghasilkan format 'YYYY-MM-DD HH:MM:SS' dalam UTC tanpa akhiran 'Z'.
+ * Jika diparsing langsung oleh new Date(), JavaScript memperlakukannya sebagai waktu lokal (bukan UTC),
+ * sehingga jam yang tampil salah (mengikuti angka UTC server mentah).
+ * Dengan menambahkan 'Z', browser mengonversinya secara otomatis ke zona waktu lokal tempat pengguna berada.
+ */
+const parseToLocalDate = (dateStr?: string | number | Date): Date | null => {
+  if (!dateStr) return null
+  if (dateStr instanceof Date) return isNaN(dateStr.getTime()) ? null : dateStr
+  if (typeof dateStr === 'number') {
+    const d = new Date(dateStr)
+    return isNaN(d.getTime()) ? null : d
+  }
+  let str = String(dateStr).trim()
+  if (!str) return null
+
+  // Jika format SQLite 'YYYY-MM-DD HH:MM:SS' atau 'YYYY-MM-DDTHH:MM:SS' tanpa penanda zona waktu
+  if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(str)) {
+    str = str.replace(' ', 'T') + 'Z'
+  }
+
+  const d = new Date(str)
+  return isNaN(d.getTime()) ? null : d
+}
+
 const getAcademicYear = (dateStr?: string, storedYear?: string): string => {
   if (storedYear) return storedYear
-  if (!dateStr) return '-'
-  const d = new Date(dateStr)
-  if (isNaN(d.getTime())) return '-'
+  const d = parseToLocalDate(dateStr)
+  if (!d) return '-'
   const year = d.getFullYear()
   const month = d.getMonth() + 1
   const startYear = month >= 7 ? year : year - 1
@@ -319,9 +360,17 @@ const filteredFiles = computed<DirectoryFile[]>(() => {
 
   // Sort
   if (sortBy.value === 'newest') {
-    result.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+    result.sort((a, b) => {
+      const timeA = parseToLocalDate(b.date)?.getTime() || 0
+      const timeB = parseToLocalDate(a.date)?.getTime() || 0
+      return timeA - timeB
+    })
   } else if (sortBy.value === 'oldest') {
-    result.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+    result.sort((a, b) => {
+      const timeA = parseToLocalDate(a.date)?.getTime() || 0
+      const timeB = parseToLocalDate(b.date)?.getTime() || 0
+      return timeA - timeB
+    })
   } else if (sortBy.value === 'name') {
     result.sort((a, b) => a.title.localeCompare(b.title))
   }
@@ -330,19 +379,18 @@ const filteredFiles = computed<DirectoryFile[]>(() => {
 })
 
 const formatDate = (dateStr?: string): string => {
-  if (!dateStr) return '-'
-  const d = new Date(dateStr)
-  if (isNaN(d.getTime())) return '-'
+  const d = parseToLocalDate(dateStr)
+  if (!d) return '-'
   return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
-const formatTime = (dateStr?: string): string => {
-  if (!dateStr) return '-'
-  const d = new Date(dateStr)
-  if (isNaN(d.getTime())) return '-'
+const formatTime = (dateStr?: string, includeTz: boolean = true): string => {
+  const d = parseToLocalDate(dateStr)
+  if (!d) return '-'
   const hours = String(d.getHours()).padStart(2, '0')
   const minutes = String(d.getMinutes()).padStart(2, '0')
-  return `${hours}:${minutes}`
+  const tz = includeTz ? getTimezoneLabel() : ''
+  return tz ? `${hours}:${minutes} ${tz}` : `${hours}:${minutes}`
 }
 
 const openFile = (file: DirectoryFile): void => {

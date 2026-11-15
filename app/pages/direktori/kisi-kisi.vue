@@ -25,7 +25,8 @@ import {
   Target,
   BarChart3,
   Info,
-  Loader2
+  Loader2,
+  User
 } from 'lucide-vue-next'
 import ApiKeyModal from '../../components/ApiKeyModal.vue'
 import KisiTable from '../../components/kisi-kisi/KisiTable.vue'
@@ -248,6 +249,12 @@ const levelStats = computed(() => {
             <!-- Nama Ujian -->
             <span v-if="displayExamName" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-gray-300">
               <span>{{ displayExamName }}</span>
+            </span>
+
+            <!-- Guru Pembuat / Penyusun -->
+            <span v-if="selectedQuiz.creator_name || (selectedQuiz as any).creatorName" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/40" title="Guru Pembuat Soal">
+              <User :size="13" />
+              <span>Guru: {{ selectedQuiz.creator_name || (selectedQuiz as any).creatorName }}</span>
             </span>
           </div>
 

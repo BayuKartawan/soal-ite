@@ -64,7 +64,7 @@ export function useSoalManualDocx() {
         templateId = 'template-um'
       }
 
-      const content = await getTemplateArrayBuffer(templateId)
+      const content = await getTemplateArrayBuffer(templateId, true)
       const zip = new PizZip(content)
 
       const imageOptions = {
@@ -162,7 +162,35 @@ export function useSoalManualDocx() {
       })
 
       const totalQuestions = questions.length
-      const teacherName = user.value?.name || user.value?.display_name || user.value?.username || ''
+
+      // 1. Tentukan Nama Guru Pembuat Soal
+      let teacherName =
+        (config as any).creator_name ||
+        (config as any).creatorName ||
+        (config as any).nama_guru ||
+        (config as any).guru ||
+        (config as any).teacher_name ||
+        ''
+
+      if (!teacherName && typeof window !== 'undefined') {
+        try {
+          const hist: any[] = JSON.parse(localStorage.getItem('quiz_history') || '[]')
+          const found = hist.find(h => 
+            h.subject === config.subject && 
+            h.grade === config.grade &&
+            (h.examName === config.examName || !h.examName)
+          )
+          if (found?.creator_name || found?.creatorName) {
+            teacherName = found.creator_name || found.creatorName
+          }
+        } catch {}
+      }
+
+      if (!teacherName) {
+        if (user.value?.role !== 'admin') {
+          teacherName = user.value?.display_name || user.value?.name || user.value?.username || ''
+        }
+      }
 
       const data = {
         type: displayExamName,
@@ -172,6 +200,8 @@ export function useSoalManualDocx() {
         curriculum: config.curriculum,
         nama_guru: teacherName,
         guru: teacherName,
+        penyusun: teacherName,
+        author: teacherName,
         hari_tgl: formatIndonesianDate(config.examDate),
         waktu: formatExamTime(config.examStartTime, config.examEndTime),
         total_questions: totalQuestions,

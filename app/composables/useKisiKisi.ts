@@ -3,6 +3,7 @@ import { useRoute } from 'vue-router'
 import { GoogleGenAI } from '@google/genai'
 import { useCommonData, loadApiKeys, loadGeminiModels, currentGeminiModels } from './useCommonData'
 import { useNotification } from './useNotification'
+import { useAuth } from './useAuth'
 import type { KisiResultItem } from '../types/kisiKisi'
 import type { QuizHistoryItem } from '~/types/quiz'
 import { d1Client } from '~/services/d1Client'
@@ -173,8 +174,11 @@ export function useKisiKisi() {
   const ensureQuizDetails = async (quiz: QuizHistoryItem): Promise<QuizHistoryItem> => {
     if (!quiz) return quiz
 
-    // Jika sudah memiliki butir soal lengkap, gunakan langsung
-    if (Array.isArray(quiz.results) && quiz.results.length > 0) {
+    // Ambil detail lengkap jika results belum ada ATAU nama guru pembuat (creator_name) belum ada
+    const needsResults = !Array.isArray(quiz.results) || quiz.results.length === 0
+    const needsCreator = !quiz.creator_name && !(quiz as any).creatorName
+
+    if (!needsResults && !needsCreator) {
       return quiz
     }
 
@@ -187,11 +191,22 @@ export function useKisiKisi() {
         try {
           const localQuizzes: QuizHistoryItem[] = JSON.parse(localStorage.getItem('quiz_history') || '[]')
           const match = localQuizzes.find(q => q.id?.toString() === quizIdStr)
-          if (match && Array.isArray(match.results) && match.results.length > 0) {
-            quiz.results = match.results
+          if (match) {
+            if (needsResults && Array.isArray(match.results) && match.results.length > 0) {
+              quiz.results = match.results
+            }
             if (match.topics && (!quiz.topics || quiz.topics.length === 0)) quiz.topics = match.topics
             if (match.gradePercentages && !quiz.gradePercentages) quiz.gradePercentages = match.gradePercentages
-            return quiz
+            if ((match.creator_name || (match as any).creatorName) && !quiz.creator_name) {
+              quiz.creator_name = match.creator_name || (match as any).creatorName
+            }
+            if ((match.creator_username || (match as any).creatorUsername) && !quiz.creator_username) {
+              quiz.creator_username = match.creator_username || (match as any).creatorUsername
+            }
+            if ((match.user_id || (match as any).userId) && !quiz.user_id) {
+              quiz.user_id = match.user_id || (match as any).userId
+            }
+            if (!needsResults && quiz.creator_name) return quiz
           }
         } catch (localErr) {
           console.warn('Gagal membaca quiz dari localStorage:', localErr)
@@ -201,12 +216,17 @@ export function useKisiKisi() {
       // 2. Ambil detail lengkap dari Cloudflare D1 (GET /api/db/quizzes/:id)
       try {
         const d1Quiz = await d1Client.getQuizById(quiz.id)
-        if (d1Quiz && Array.isArray(d1Quiz.results) && d1Quiz.results.length > 0) {
-          quiz.results = d1Quiz.results
+        if (d1Quiz) {
+          if (Array.isArray(d1Quiz.results) && d1Quiz.results.length > 0) {
+            quiz.results = d1Quiz.results
+          }
           if (d1Quiz.topics && (!quiz.topics || quiz.topics.length === 0)) quiz.topics = d1Quiz.topics
           if (d1Quiz.grade_percentages || d1Quiz.gradePercentages) {
             quiz.gradePercentages = d1Quiz.grade_percentages || d1Quiz.gradePercentages
           }
+          if (d1Quiz.creator_name) quiz.creator_name = d1Quiz.creator_name
+          if (d1Quiz.creator_username) quiz.creator_username = d1Quiz.creator_username
+          if (d1Quiz.user_id) quiz.user_id = d1Quiz.user_id
           return quiz
         }
       } catch (d1Err) {
@@ -227,6 +247,9 @@ export function useKisiKisi() {
 
     // 1. Cek langsung di objek quiz
     if (quiz.kisiKisi && Array.isArray(quiz.kisiKisi.results) && quiz.kisiKisi.results.length > 0) {
+      if ((quiz.kisiKisi.creator_name || (quiz.kisiKisi as any).creatorName) && !quiz.creator_name) {
+        quiz.creator_name = quiz.kisiKisi.creator_name || (quiz.kisiKisi as any).creatorName
+      }
       return {
         results: consolidateKisiItems(quiz.kisiKisi.results),
         date: quiz.kisiKisi.date
@@ -250,7 +273,20 @@ export function useKisiKisi() {
           quiz.kisiKisi = {
             results: consolidated,
             date: match.date || match.created_at || new Date().toISOString(),
-            totalSoal: match.total_soal ?? match.count ?? consolidated.reduce((acc, c) => acc + (Number(c.jumlah) || 1), 0)
+            totalSoal: match.total_soal ?? match.count ?? consolidated.reduce((acc, c) => acc + (Number(c.jumlah) || 1), 0),
+            creator_name: match.creator_name || match.creatorName,
+            creator_username: match.creator_username || match.creatorUsername,
+            user_id: match.user_id || match.userId
+          }
+
+          if ((match.creator_name || match.creatorName) && !quiz.creator_name) {
+            quiz.creator_name = match.creator_name || match.creatorName
+          }
+          if ((match.creator_username || match.creatorUsername) && !quiz.creator_username) {
+            quiz.creator_username = match.creator_username || match.creatorUsername
+          }
+          if ((match.user_id || match.userId) && !quiz.user_id) {
+            quiz.user_id = match.user_id || match.userId
           }
 
           // Sinkronkan ke quiz_history di localStorage
@@ -258,6 +294,7 @@ export function useKisiKisi() {
           const qIdx = allQuizzes.findIndex(q => q.id.toString() === qId)
           if (qIdx !== -1) {
             allQuizzes[qIdx].kisiKisi = quiz.kisiKisi
+            if (quiz.creator_name) allQuizzes[qIdx].creator_name = quiz.creator_name
             localStorage.setItem('quiz_history', JSON.stringify(allQuizzes))
           }
           return {
@@ -289,11 +326,24 @@ export function useKisiKisi() {
       try {
         const d1KisiList = await d1Client.getKisiKisi(quiz.id)
         if (Array.isArray(d1KisiList) && d1KisiList.length > 0 && Array.isArray(d1KisiList[0].results) && d1KisiList[0].results.length > 0) {
-          const consolidated = consolidateKisiItems(d1KisiList[0].results)
+          const firstKisi = d1KisiList[0]
+          const consolidated = consolidateKisiItems(firstKisi.results)
           quiz.kisiKisi = {
             results: consolidated,
-            date: d1KisiList[0].created_at || new Date().toISOString(),
-            totalSoal: d1KisiList[0].total_soal || consolidated.reduce((acc, c) => acc + (Number(c.jumlah) || 1), 0)
+            date: firstKisi.created_at || new Date().toISOString(),
+            totalSoal: firstKisi.total_soal || consolidated.reduce((acc, c) => acc + (Number(c.jumlah) || 1), 0),
+            creator_name: firstKisi.creator_name,
+            creator_username: firstKisi.creator_username,
+            user_id: firstKisi.user_id
+          }
+          if (firstKisi.creator_name && !quiz.creator_name) {
+            quiz.creator_name = firstKisi.creator_name
+          }
+          if (firstKisi.creator_username && !quiz.creator_username) {
+            quiz.creator_username = firstKisi.creator_username
+          }
+          if (firstKisi.user_id && !quiz.user_id) {
+            quiz.user_id = firstKisi.user_id
           }
           results.value = consolidated
         }
@@ -302,7 +352,7 @@ export function useKisiKisi() {
       }
     }
 
-    // 2. Pastikan butir soal terisi penuh di background
+    // 2. Pastikan butir soal dan info creator terisi penuh di background
     await ensureQuizDetails(quiz)
   }
 
@@ -332,17 +382,43 @@ export function useKisiKisi() {
               examDate: d1Quiz.exam_date || d1Quiz.examDate,
               date: d1Quiz.created_at || d1Quiz.date || new Date().toISOString(),
               count: d1Quiz.total_count ?? d1Quiz.count ?? (d1Quiz.results ? d1Quiz.results.length : 0),
-              results: d1Quiz.results || []
+              results: d1Quiz.results || [],
+              creator_name: d1Quiz.creator_name,
+              creator_username: d1Quiz.creator_username,
+              user_id: d1Quiz.user_id
             }
           }
         } catch (e) {
           console.warn('Gagal mengambil quiz dari D1 di loadFromQuiz:', e)
         }
+      } else if (!foundQuiz.creator_name && !foundQuiz.creatorName) {
+        // Jika ditemukan di local tapi belum ada creator_name, lengkapi dari D1
+        try {
+          const d1Quiz = await d1Client.getQuizById(quizId)
+          if (d1Quiz?.creator_name) {
+            foundQuiz.creator_name = d1Quiz.creator_name
+            foundQuiz.creator_username = d1Quiz.creator_username
+            foundQuiz.user_id = d1Quiz.user_id
+          }
+        } catch {}
       }
 
       if (foundQuiz) {
         quizHistory.value.unshift(foundQuiz)
         qIdx = 0
+      }
+    } else {
+      // Jika sudah ada di history tapi creator_name belum terisi, coba ambil dari D1
+      const existingQuiz = quizHistory.value[qIdx]
+      if (existingQuiz && !existingQuiz.creator_name && !existingQuiz.creatorName) {
+        try {
+          const d1Quiz = await d1Client.getQuizById(quizId)
+          if (d1Quiz?.creator_name) {
+            existingQuiz.creator_name = d1Quiz.creator_name
+            existingQuiz.creator_username = d1Quiz.creator_username
+            existingQuiz.user_id = d1Quiz.user_id
+          }
+        } catch {}
       }
     }
 
@@ -366,22 +442,35 @@ export function useKisiKisi() {
   const saveToHistory = (data: KisiResultItem[]): void => {
     if (!selectedQuiz.value) return
     try {
+      const { user } = useAuth()
       const consolidatedData = consolidateKisiItems(data)
       const quizIdStr = selectedQuiz.value.id.toString()
       const totalSoal = consolidatedData.reduce((acc, item) => acc + (parseInt(String(item.jumlah || item.JumlahSoal || 1)) || 1), 0)
       const nowIso = new Date().toISOString()
 
+      const creatorName = selectedQuiz.value.creator_name || (selectedQuiz.value as any).creatorName || (user.value?.role !== 'admin' ? (user.value?.display_name || user.value?.name || user.value?.username) : '') || ''
+      const creatorUsername = selectedQuiz.value.creator_username || (selectedQuiz.value as any).creatorUsername || (user.value?.role !== 'admin' ? user.value?.username : '') || ''
+      const userId = selectedQuiz.value.user_id || (selectedQuiz.value as any).userId || (user.value?.role !== 'admin' ? user.value?.id : undefined)
+
       // 1. Simpan ke quiz_history
       selectedQuiz.value.kisiKisi = {
         results: consolidatedData,
         date: nowIso,
-        totalSoal
+        totalSoal,
+        creator_name: creatorName,
+        creator_username: creatorUsername,
+        user_id: userId
+      }
+
+      if (creatorName && !selectedQuiz.value.creator_name) {
+        selectedQuiz.value.creator_name = creatorName
       }
 
       const allQuizzes: QuizHistoryItem[] = JSON.parse(localStorage.getItem('quiz_history') || '[]')
       const qIdx = allQuizzes.findIndex(q => q.id.toString() === quizIdStr)
       if (qIdx !== -1) {
         allQuizzes[qIdx].kisiKisi = selectedQuiz.value.kisiKisi
+        if (creatorName && !allQuizzes[qIdx].creator_name) allQuizzes[qIdx].creator_name = creatorName
         localStorage.setItem('quiz_history', JSON.stringify(allQuizzes))
       }
 
@@ -391,6 +480,12 @@ export function useKisiKisi() {
         id: quizIdStr, // <=== ID KISI-KISI SAMA DENGAN ID SOAL!
         quizId: quizIdStr,
         quiz_id: quizIdStr,
+        user_id: userId,
+        userId: userId,
+        creator_name: creatorName,
+        creatorName: creatorName,
+        creator_username: creatorUsername,
+        creatorUsername: creatorUsername,
         date: nowIso,
         subject: selectedQuiz.value.subject,
         grade: selectedQuiz.value.grade,
@@ -629,7 +724,10 @@ Format output WAJIB HANYA berupa JSON Array objek tanpa markdown code block:
         examDate: q.exam_date || q.examDate,
         date: q.created_at || q.date || new Date().toISOString(),
         count: q.total_count ?? q.count ?? (q.results ? q.results.length : 0),
-        results: q.results || []
+        results: q.results || [],
+        creator_name: q.creator_name || q.creatorName,
+        creator_username: q.creator_username || q.creatorUsername,
+        user_id: q.user_id || q.userId
       }))
 
       // 2. Ambil quiz dari localStorage untuk melengkapi data butir soal dan item offline/baru
@@ -655,7 +753,10 @@ Format output WAJIB HANYA berupa JSON Array objek tanpa markdown code block:
             ...existing,
             ...q,
             // Prioritaskan results yang sudah ada isi butir soalnya
-            results: (existing.results && existing.results.length > 0) ? existing.results : (q.results || [])
+            results: (existing.results && existing.results.length > 0) ? existing.results : (q.results || []),
+            creator_name: q.creator_name || existing.creator_name || (existing as any).creatorName,
+            creator_username: q.creator_username || existing.creator_username || (existing as any).creatorUsername,
+            user_id: q.user_id || existing.user_id || (existing as any).userId
           })
         } else {
           mergedMap.set(idStr, q)
@@ -677,7 +778,19 @@ Format output WAJIB HANYA berupa JSON Array objek tanpa markdown code block:
             quiz.kisiKisi = {
               results: match.results,
               date: match.created_at || match.date || new Date().toISOString(),
-              totalSoal: match.total_soal ?? match.count ?? match.results.length
+              totalSoal: match.total_soal ?? match.count ?? match.results.length,
+              creator_name: match.creator_name || (match as any).creatorName,
+              creator_username: match.creator_username || (match as any).creatorUsername,
+              user_id: match.user_id || (match as any).userId
+            }
+            if ((match.creator_name || (match as any).creatorName) && !quiz.creator_name) {
+              quiz.creator_name = match.creator_name || (match as any).creatorName
+            }
+            if ((match.creator_username || (match as any).creatorUsername) && !quiz.creator_username) {
+              quiz.creator_username = match.creator_username || (match as any).creatorUsername
+            }
+            if ((match.user_id || (match as any).userId) && !quiz.user_id) {
+              quiz.user_id = match.user_id || (match as any).userId
             }
           }
         })

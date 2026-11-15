@@ -28,6 +28,15 @@ export interface QuestionItem {
 
 export interface QuizHistoryItem {
   id: string | number
+  user_id?: number | null
+  userId?: number | null
+  creator_name?: string | null
+  creatorName?: string | null
+  creator_username?: string | null
+  creatorUsername?: string | null
+  nama_guru?: string | null
+  guru?: string | null
+  teacher_name?: string | null
   subject?: string
   grade?: string
   curriculum?: string
@@ -44,6 +53,10 @@ export interface QuizHistoryItem {
     results: any[]
     date: string
     totalSoal?: number
+    creator_name?: string | null
+    creatorName?: string | null
+    creator_username?: string | null
+    user_id?: number | null
   }
   [key: string]: any
 }

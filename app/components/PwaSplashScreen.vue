@@ -25,15 +25,15 @@ onMounted(() => {
     isPwaMode.value = true
     isVisible.value = true
 
-    // Animasikan progress bar secara dinamis
+    // Animasikan progress bar secara dinamis dan responsif
     const progressInterval = setInterval(() => {
-      if (loadingProgress.value < 85) {
-        loadingProgress.value += Math.floor(Math.random() * 16) + 12
-        if (loadingProgress.value > 85) loadingProgress.value = 85
+      if (loadingProgress.value < 90) {
+        loadingProgress.value += Math.floor(Math.random() * 20) + 15
+        if (loadingProgress.value > 90) loadingProgress.value = 90
       }
-    }, 140)
+    }, 80)
 
-    // Tutup splash screen setelah ~1.6 detik
+    // Tutup splash screen setelah aplikasi siap (~800ms)
     setTimeout(() => {
       clearInterval(progressInterval)
       loadingProgress.value = 100
@@ -44,9 +44,9 @@ onMounted(() => {
 
         setTimeout(() => {
           isVisible.value = false
-        }, 700)
-      }, 250)
-    }, 1500)
+        }, 500)
+      }, 150)
+    }, 750)
   }
 })
 </script>
@@ -54,7 +54,7 @@ onMounted(() => {
 <template>
   <div
     v-if="isVisible"
-    class="fixed inset-0 z-[99999] flex flex-col items-center justify-between p-6 sm:p-8 bg-slate-950 text-white select-none overflow-hidden transition-all duration-700 ease-out"
+    class="fixed inset-0 z-[99999] flex flex-col items-center justify-between p-6 sm:p-8 bg-[#030712] text-white select-none overflow-hidden transition-all duration-500 ease-out"
     :class="[
       isFading ? 'opacity-0 scale-105 pointer-events-none' : 'opacity-100 scale-100'
     ]"
@@ -71,10 +71,10 @@ onMounted(() => {
       <!-- Logo Container with Glowing Ring -->
       <div class="relative mb-6">
         <div class="absolute -inset-2 bg-gradient-to-r from-indigo-500 to-violet-600 rounded-3xl blur-xl opacity-50 animate-pulse"></div>
-        <div class="relative w-24 h-24 sm:w-28 sm:h-28 rounded-3xl p-3.5 bg-slate-900/90 border border-white/10 shadow-2xl backdrop-blur-md flex items-center justify-center">
+        <div class="relative w-24 h-24 sm:w-28 sm:h-28 rounded-3xl p-3 bg-slate-900/90 border border-white/10 shadow-2xl backdrop-blur-md flex items-center justify-center">
           <img
-            src="/logo-pisiki.png"
-            alt="Logo SOPOQTES"
+            src="/pwa-192x192.png"
+            alt="Logo SopoqTes"
             class="w-full h-full object-contain filter drop-shadow-md"
           />
         </div>
@@ -82,7 +82,7 @@ onMounted(() => {
 
       <!-- App Name -->
       <h1 class="text-2xl sm:text-3xl font-black tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-white via-indigo-100 to-indigo-300">
-        SOPOQTES
+        SopoqTes
       </h1>
 
       <!-- Subtitle -->

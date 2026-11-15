@@ -81,8 +81,16 @@ kisiRoutes.post('/', async (c) => {
       }, 403)
     }
 
-    const targetUserId = existing?.user_id ?? currentUser.id
     const quiz_id = String(body.quiz_id || body.quizId || id)
+    let quizUserId: number | undefined = undefined
+    if (quiz_id) {
+      try {
+        const quizRow = await db.prepare('SELECT user_id FROM quizzes WHERE id = ?').bind(quiz_id).first<{ user_id: number }>()
+        if (quizRow?.user_id) quizUserId = quizRow.user_id
+      } catch {}
+    }
+
+    const targetUserId = existing?.user_id ?? (body.user_id ? Number(body.user_id) : undefined) ?? quizUserId ?? currentUser.id
     const subject = body.subject || ''
     const grade = String(body.grade || '')
     const curriculum = body.curriculum || 'Kurikulum Merdeka'

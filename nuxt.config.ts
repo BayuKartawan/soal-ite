@@ -12,24 +12,23 @@ export default defineNuxtConfig({
 
   app: {
     head: {
-      title: 'sopoqtes oleh bayu',
+      title: 'SopoqTes',
       meta: [
         { charset: 'UTF-8' },
-        { name: 'viewport', content: 'width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes' },
-        // PWA Standalone / Fullscreen & Mobile Meta Tags
+        { name: 'viewport', content: 'width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover' },
+        // PWA Standalone & Mobile Meta Tags (Active Notification/Status Bar)
         { name: 'theme-color', content: '#4f46e5' },
         { name: 'mobile-web-app-capable', content: 'yes' },
         { name: 'apple-mobile-web-app-capable', content: 'yes' },
-        { name: 'apple-mobile-web-app-status-bar-style', content: 'black-translucent' },
-        { name: 'apple-mobile-web-app-title', content: 'SOPOQTES' },
-        { name: 'application-name', content: 'SOPOQTES' },
+        { name: 'apple-mobile-web-app-status-bar-style', content: 'default' },
+        { name: 'apple-mobile-web-app-title', content: 'SopoqTes' },
+        { name: 'application-name', content: 'SopoqTes' },
         { name: 'msapplication-TileColor', content: '#4f46e5' },
       ],
       link: [
         { rel: 'manifest', href: '/manifest.webmanifest' },
-        { rel: 'icon', type: 'image/png', href: '/logo-pisiki.png' },
-        { rel: 'apple-touch-icon', href: '/logo-pisiki.png' },
-        { rel: 'apple-touch-startup-image', href: '/logo-pisiki.png' },
+        { rel: 'icon', type: 'image/png', href: '/pwa-192x192.png' },
+        { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
         { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
         { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' },
         { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap' },

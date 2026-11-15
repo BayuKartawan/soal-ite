@@ -28,11 +28,14 @@ const persistChanges = (): void => {
   saveStoredGeminiModels(geminiModels.value, true)
 }
 
-const loadData = async (): Promise<void> => {
+const loadData = async (force: boolean = true): Promise<void> => {
   modelsLoading.value = true
   try {
-    const remoteModels = await loadGeminiModels()
-    geminiModels.value = [...remoteModels]
+    const remoteModels = await loadGeminiModels(force)
+    geminiModels.value = remoteModels.map(m => ({
+      label: m.label,
+      value: m.value
+    }))
   } catch (err: any) {
     console.error('Gagal memuat model dari Cloudflare D1:', err)
     geminiModels.value = []
@@ -42,7 +45,7 @@ const loadData = async (): Promise<void> => {
 }
 
 onMounted(() => {
-  loadData()
+  loadData(true)
 })
 
 const addCustomModel = (): void => {
@@ -97,7 +100,12 @@ const saveModels = async (): Promise<void> => {
 
   modelsLoading.value = true
   try {
-    await saveGeminiModelsToD1(geminiModels.value, true)
+    const cleaned = geminiModels.value.map(m => ({
+      label: m.label.trim(),
+      value: m.value.trim()
+    }))
+    geminiModels.value = cleaned
+    await saveGeminiModelsToD1(cleaned, true)
     modelsSaved.value = true
     notify('Daftar model Gemini berhasil disimpan ke database!', 'success')
   } catch (err: any) {
@@ -112,7 +120,7 @@ const saveModels = async (): Promise<void> => {
 }
 
 const reloadFromDatabase = async (): Promise<void> => {
-  await loadData()
+  await loadData(true)
   notify('Daftar model dimuat ulang dari database', 'info')
 }
 </script>
@@ -178,6 +186,7 @@ const reloadFromDatabase = async (): Promise<void> => {
               placeholder="Nama Model"
               class="w-full sm:flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-xl py-2 px-3 text-xs sm:text-sm font-semibold text-slate-900 dark:text-white outline-none focus:border-indigo-500"
               title="Nama tampilan model"
+              @keydown.enter="saveModels"
             />
 
             <input
@@ -186,6 +195,7 @@ const reloadFromDatabase = async (): Promise<void> => {
               placeholder="Identifier API"
               class="w-full sm:flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-xl py-2 px-3 text-xs sm:text-sm font-mono text-slate-600 dark:text-gray-300 outline-none focus:border-indigo-500"
               title="Identifier resmi dari Google"
+              @keydown.enter="saveModels"
             />
           </div>
 

@@ -3,6 +3,7 @@ import { useRoute, useRouter } from 'vue-router'
 import type { ManualConfig } from '../types/soalManual'
 import type { QuestionItem, QuizHistoryItem } from '~/types/quiz'
 import { d1Client } from '~/services/d1Client'
+import { useAuth } from './useAuth'
 
 export function useSoalManualData() {
   const route = useRoute()
@@ -282,9 +283,20 @@ export function useSoalManualData() {
 
       const existingEntry = currentHistoryId.value ? history.find(h => h.id.toString() === currentHistoryId.value!.toString()) : null
       const entryId = currentHistoryId.value || Date.now()
+      const { user } = useAuth()
+      const creatorName = existingEntry?.creator_name || existingEntry?.creatorName || (user.value?.role !== 'admin' ? (user.value?.display_name || user.value?.name || user.value?.username) : '') || ''
+      const creatorUsername = existingEntry?.creator_username || existingEntry?.creatorUsername || (user.value?.role !== 'admin' ? user.value?.username : '') || ''
+      const userId = existingEntry?.user_id || existingEntry?.userId || (user.value?.role !== 'admin' ? user.value?.id : undefined)
+
       const entry: any = {
         ...existingEntry,
         id: entryId,
+        user_id: userId,
+        userId: userId,
+        creator_name: creatorName,
+        creatorName: creatorName,
+        creator_username: creatorUsername,
+        creatorUsername: creatorUsername,
         date: existingEntry?.date || new Date().toISOString(),
         lastModified: new Date().toISOString(),
         subject: config.value.subject,

@@ -12,6 +12,7 @@ interface Props {
   isPercentageValid: boolean
   hasValidQuestionCount: boolean
   isConfigValid?: boolean
+  hasGenerated?: boolean
   totalQuestions: number
   curricula: any[]
   subjects: any[]
@@ -244,15 +245,16 @@ const emit = defineEmits<{
     </div>
 
     <div class="flex gap-2.5 sm:gap-3">
-      <AppButton variant="secondary" :icon="RotateCcw" label="Reset"
+      <AppButton v-if="!hasGenerated" variant="secondary" :icon="RotateCcw" label="Reset"
         title="Reset konfigurasi dan kosongkan semua data isian"
         class="flex-none sm:flex-1 py-2.5 sm:py-4 px-3 sm:px-6 text-xs sm:text-sm" @click="emit('reset')" />
-      <AppButton variant="primary" :loading="loading" loading-text="Memproses..." :icon="Sparkles"
+      <AppButton variant="primary" :loading="loading" loading-text="Memproses..." :icon="hasGenerated ? RotateCcw : Sparkles"
         icon-class="group-hover:rotate-12 transition-transform"
-        :label="isUjianMadrasah && !isPercentageValid ? 'Cek Persentase' : 'Buat Soal'"
-        :title="isUjianMadrasah && !isPercentageValid ? 'Harap atur persentase materi hingga total 100%' : 'Generate butir-butir soal otomatis menggunakan AI Gemini'"
+        :label="isUjianMadrasah && !isPercentageValid ? 'Cek Persentase' : (hasGenerated ? 'Buat Ulang' : 'Buat Soal')"
+        :title="isUjianMadrasah && !isPercentageValid ? 'Harap atur persentase materi hingga total 100%' : (hasGenerated ? 'Generate ulang butir-butir soal menggunakan AI Gemini' : 'Generate butir-butir soal otomatis menggunakan AI Gemini')"
         :disabled="loading || (isConfigValid !== undefined ? !isConfigValid : (!config.subject || config.topics.every(t => !t.text) || !hasValidQuestionCount || (isUjianMadrasah && !isPercentageValid)))"
-        class="flex-1 sm:flex-2 py-2.5 sm:py-4 text-xs sm:text-sm group font-semibold"
+        :class="[hasGenerated ? 'w-full' : 'flex-1 sm:flex-2']"
+        class="py-2.5 sm:py-4 text-xs sm:text-sm group font-semibold justify-center"
         @click="emit('generate')" />
     </div>
 

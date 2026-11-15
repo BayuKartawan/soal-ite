@@ -133,6 +133,8 @@ syncRoutes.post('/', async (c) => {
     // 4. Settings
     if (body.settings && typeof body.settings === 'object') {
       for (const [k, v] of Object.entries(body.settings)) {
+        // Jangan sinkronkan setting yang bersifat global sistem ke tabel user_settings
+        if (k === 'gemini_models' || k === 'docx_templates') continue
         const valStr = typeof v === 'object' ? JSON.stringify(v) : String(v)
         statements.push(db.prepare(`
           INSERT INTO user_settings (user_id, key, value, updated_at) VALUES (?, ?, ?, datetime('now'))

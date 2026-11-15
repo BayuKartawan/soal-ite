@@ -31,6 +31,7 @@ import AppButton from '../../components/AppButton.vue'
 import SoalAiConfigForm from '../../components/soal-ai/SoalAiConfigForm.vue'
 import SoalAiQuestionCard from '../../components/soal-ai/SoalAiQuestionCard.vue'
 import SoalAiDownloadModal from '../../components/soal-ai/SoalAiDownloadModal.vue'
+import SoalAiProgressModal from '../../components/soal-ai/SoalAiProgressModal.vue'
 import SoalAiSkeleton from '../../components/soal-ai/SoalAiSkeleton.vue'
 
 import { useSoalAiConfig } from '../../composables/useSoalAiConfig'
@@ -74,8 +75,15 @@ const {
   loading,
   loadingMessage,
   showApiKeyModal,
+  showProgressModal,
+  generationLogs,
+  elapsedSeconds,
+  currentAttempt,
+  generationError,
   results,
   currentHistoryId,
+  cancelGeneration,
+  closeProgressModal,
   loadQuizFromHistory,
   generateQuestions,
   saveToHistory,
@@ -387,6 +395,7 @@ const getFirstSectionHeader = (): string | null => {
         <SoalAiConfigForm :config="config" :loading="loading" :is-ujian-madrasah="isUjianMadrasah"
           :is-percentage-valid="isPercentageValid" :has-valid-question-count="hasValidQuestionCount"
           :is-config-valid="isConfigValid"
+          :has-generated="!!(results && results.length > 0)"
           :total-questions="totalQuestions" :curricula="curricula" :subjects="subjects" :grades="grades"
           :exam-types="examTypes" :topic-textareas="topicTextareas" @generate="handleGenerate" @reset="handleReset"
           @add-topic="addTopic" @remove-topic="removeTopic" @topic-input="handleTopicInput"
@@ -412,19 +421,38 @@ const getFirstSectionHeader = (): string | null => {
 
         <!-- Loading State -->
         <div v-if="loading"
-          class="min-h-72 sm:min-h-96 rounded-2xl sm:rounded-3xl border border-slate-300 dark:border-white/10 flex flex-col items-center justify-center p-6 sm:p-12 text-center bg-white/40 dark:bg-slate-900/20">
-          <div class="relative w-16 h-16 sm:w-24 sm:h-24 mb-4 sm:mb-8">
+          class="min-h-72 sm:min-h-96 rounded-2xl sm:rounded-3xl border border-slate-300 dark:border-white/10 flex flex-col items-center justify-center p-6 sm:p-12 text-center bg-white/40 dark:bg-slate-900/20 space-y-4">
+          <div class="relative w-16 h-16 sm:w-20 sm:h-20">
             <div class="absolute inset-0 rounded-full border-4 border-indigo-500/20"></div>
             <div class="absolute inset-0 rounded-full border-4 border-indigo-500 border-t-transparent animate-spin">
             </div>
             <div class="absolute inset-3 sm:inset-4 rounded-full bg-indigo-500/10 flex items-center justify-center">
-              <BrainCircuit :size="22" class="text-indigo-400 sm:w-8 sm:h-8" />
+              <BrainCircuit :size="22" class="text-indigo-400 sm:w-8 sm:h-8 animate-pulse" />
             </div>
           </div>
-          <h3 class="text-base sm:text-xl font-bold text-slate-900 dark:text-white mb-1.5 sm:mb-2">
-            AI sedang memproses...
-          </h3>
-          <p class="text-xs sm:text-sm text-slate-500 dark:text-gray-500">{{ loadingMessage }}</p>
+          <div class="space-y-1 max-w-md">
+            <h3 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+              AI sedang menyusun butir soal...
+            </h3>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-gray-400">{{ loadingMessage }}</p>
+          </div>
+
+          <div class="flex items-center gap-2 pt-1">
+            <AppButton
+              variant="secondary"
+              size="sm"
+              label="Lihat Log & Status"
+              class="btn-xs sm:btn-sm"
+              @click="showProgressModal = true"
+            />
+            <button
+              type="button"
+              @click="cancelGeneration"
+              class="px-3.5 py-1.5 rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-rose-200 dark:border-rose-900/40 transition-colors cursor-pointer"
+            >
+              Batalkan
+            </button>
+          </div>
         </div>
 
         <!-- Results List -->
@@ -437,6 +465,10 @@ const getFirstSectionHeader = (): string | null => {
               <span
                 class="px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-semibold bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-200/60 dark:border-indigo-500/20">
                 {{ results.length }} butir
+              </span>
+              <span v-if="config.model"
+                class="hidden sm:inline-flex px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-semibold bg-purple-50 dark:bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-200/60 dark:border-purple-500/20">
+                AI: {{ config.model }}
               </span>
             </div>
 
@@ -504,6 +536,21 @@ const getFirstSectionHeader = (): string | null => {
       @update:show="val => showPercentageModal = val" />
     <SoalAiDownloadModal :show="showDownloadModal" :download-config="downloadConfig" @close="showDownloadModal = false"
       @download="handleDownload" />
+    <SoalAiProgressModal
+      :is-open="showProgressModal"
+      :loading="loading"
+      :loading-message="loadingMessage"
+      :logs="generationLogs"
+      :elapsed-seconds="elapsedSeconds"
+      :current-attempt="currentAttempt"
+      :error="generationError"
+      :subject-title="config.subject ? ('Soal ' + config.subject) : 'Soal Evaluasi'"
+      :total-questions="totalQuestions"
+      @cancel="cancelGeneration"
+      @retry="handleGenerate"
+      @close="closeProgressModal"
+      @open-api-settings="router.push('/pengaturan/api-key')"
+    />
 
     <!-- Backdrop for click-away -->
     <div
