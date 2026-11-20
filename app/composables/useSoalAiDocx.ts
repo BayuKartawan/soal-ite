@@ -17,6 +17,7 @@ export function useSoalAiDocx() {
   const { user } = useAuth()
 
   const showDownloadModal = ref<boolean>(false)
+  const isDownloading = ref<boolean>(false)
 
   const downloadConfig = ref<DownloadConfig>({
     examDate: '',
@@ -55,8 +56,9 @@ export function useSoalAiDocx() {
     displayExamName: Ref<string>,
     totalQuestions: Ref<number>
   ): Promise<void> => {
-    if (!results.value) return
+    if (!results.value || isDownloading.value) return
 
+    isDownloading.value = true
     try {
       let templateId = 'template1'
       const examNameLower = config.value.examName.toLowerCase()
@@ -217,12 +219,15 @@ export function useSoalAiDocx() {
     } catch (error: any) {
       console.error(error)
       notify('Gagal mendownload DOCX: ' + (error?.message || 'Error tidak diketahui'), 'error')
+    } finally {
+      isDownloading.value = false
     }
   }
 
   return {
     showDownloadModal,
     downloadConfig,
+    isDownloading,
     formatIndonesianDate,
     formatExamTime,
     downloadAsDocx

@@ -24,6 +24,8 @@ export function useSoalManualData() {
   const currentHistoryId = ref<string | number | null>(null)
   const sourceModel = ref<string | null>(null)
   const showConfig = ref<boolean>(true)
+  const isSaving = ref<boolean>(false)
+  const isProcessingImage = ref<boolean>(false)
 
   const isFromSoalAi = computed<boolean>(() => {
     return route.query.from === 'soal-ai' || (!!sourceModel.value && sourceModel.value !== 'manual')
@@ -197,51 +199,161 @@ export function useSoalManualData() {
     questions.value.splice(index, 1)
   }
 
-  const handleImageUpload = (event: Event, index: number): void => {
+  const processImageFile = (file: File): Promise<{ dataUrl: string; width: number; height: number; name: string }> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onerror = () => reject(new Error('Gagal membaca file gambar'))
+      reader.onload = (e) => {
+        const img = new Image()
+        img.onerror = () => reject(new Error('Gagal memproses format gambar'))
+        img.onload = () => {
+          try {
+            const MAX_WIDTH = 800
+            const MAX_HEIGHT = 800
+            let width = img.width
+            let height = img.height
+
+            // Skala proporsional jika melebihi batas resolusi wajar soal
+            if (width > MAX_WIDTH || height > MAX_HEIGHT) {
+              const ratio = Math.min(MAX_WIDTH / width, MAX_HEIGHT / height)
+              width = Math.round(width * ratio)
+              height = Math.round(height * ratio)
+            }
+
+            const canvas = document.createElement('canvas')
+            canvas.width = width
+            canvas.height = height
+
+            const ctx = canvas.getContext('2d')
+            if (!ctx) {
+              reject(new Error('Canvas context tidak tersedia'))
+              return
+            }
+
+            ctx.imageSmoothingEnabled = true
+            ctx.imageSmoothingQuality = 'high'
+            ctx.fillStyle = '#ffffff'
+            ctx.fillRect(0, 0, width, height)
+            ctx.drawImage(img, 0, 0, width, height)
+
+            // Utamakan JPEG 0.82: sangat tajam untuk cetak/docx dan ukuran sangat hemat (~40KB - 80KB)
+            let dataUrl = canvas.toDataURL('image/jpeg', 0.82)
+
+            // Jika file asli PNG dan ukuran PNG kecil (< 150KB), pertahankan format PNG
+            if (file.type === 'image/png') {
+              const pngUrl = canvas.toDataURL('image/png')
+              if (pngUrl.length < 150 * 1024) {
+                dataUrl = pngUrl
+              }
+            }
+
+            // Jika masih > 250KB, kompresi lebih lanjut ke 0.72 agar aman di D1 & localStorage
+            if (dataUrl.length > 250 * 1024) {
+              dataUrl = canvas.toDataURL('image/jpeg', 0.72)
+            }
+
+            resolve({
+              dataUrl,
+              width,
+              height,
+              name: file.name
+            })
+          } catch (err) {
+            reject(err)
+          }
+        }
+        img.src = e.target?.result as string
+      }
+      reader.readAsDataURL(file)
+    })
+  }
+
+  const compressDataUrlIfNeeded = async (dataUrl: string, maxDim: number = 800): Promise<string> => {
+    if (!dataUrl || !dataUrl.startsWith('data:image')) return dataUrl
+    // Jika ukuran sudah kecil (< 150KB), tidak perlu dikompresi ulang
+    if (dataUrl.length < 150 * 1024) return dataUrl
+
+    return new Promise((resolve) => {
+      const img = new Image()
+      img.onload = () => {
+        try {
+          let width = img.width
+          let height = img.height
+          if (width > maxDim || height > maxDim) {
+            const ratio = Math.min(maxDim / width, maxDim / height)
+            width = Math.round(width * ratio)
+            height = Math.round(height * ratio)
+          }
+          const canvas = document.createElement('canvas')
+          canvas.width = width
+          canvas.height = height
+          const ctx = canvas.getContext('2d')
+          if (!ctx) return resolve(dataUrl)
+
+          ctx.imageSmoothingEnabled = true
+          ctx.imageSmoothingQuality = 'high'
+          ctx.fillStyle = '#ffffff'
+          ctx.fillRect(0, 0, width, height)
+          ctx.drawImage(img, 0, 0, width, height)
+
+          const compressed = canvas.toDataURL('image/jpeg', 0.8)
+          resolve(compressed.length < dataUrl.length ? compressed : dataUrl)
+        } catch {
+          resolve(dataUrl)
+        }
+      }
+      img.onerror = () => resolve(dataUrl)
+      img.src = dataUrl
+    })
+  }
+
+  const handleImageUpload = async (event: Event, indexOrId: number | string): Promise<void> => {
     const target = event.target as HTMLInputElement
     const file = target.files?.[0]
     if (!file) return
 
-    const reader = new FileReader()
-    reader.onload = (e) => {
-      const img = new Image()
-      img.onload = () => {
-        const canvas = document.createElement('canvas')
-        let width = img.width
-        let height = img.height
+    // Reset input value agar jika user upload file yang sama tetap memicu event change
+    target.value = ''
 
-        const TARGET_WIDTH = 1012
-        if (width > TARGET_WIDTH) {
-          height = Math.round((height * TARGET_WIDTH) / width)
-          width = TARGET_WIDTH
-        }
-
-        canvas.width = width
-        canvas.height = height
-
-        const ctx = canvas.getContext('2d')
-        if (ctx) {
-          ctx.imageSmoothingEnabled = true
-          ctx.imageSmoothingQuality = 'high'
-          ctx.fillStyle = 'white'
-          ctx.fillRect(0, 0, width, height)
-          ctx.drawImage(img, 0, 0, width, height)
-        }
-
-        questions.value[index].gambar = canvas.toDataURL('image/png')
-        questions.value[index].gambarName = file.name
-        questions.value[index].gambarWidth = width
-        questions.value[index].gambarHeight = height
-      }
-      img.src = e.target?.result as string
+    let targetIndex = -1
+    if (typeof indexOrId === 'number' && indexOrId >= 0 && indexOrId < questions.value.length) {
+      targetIndex = indexOrId
+    } else {
+      targetIndex = questions.value.findIndex(q => q.id === indexOrId)
     }
-    reader.readAsDataURL(file)
+
+    if (targetIndex === -1 || !questions.value[targetIndex]) {
+      console.error('Target question tidak ditemukan untuk upload gambar:', indexOrId)
+      return
+    }
+
+    isProcessingImage.value = true
+    try {
+      const processed = await processImageFile(file)
+      questions.value[targetIndex].gambar = processed.dataUrl
+      questions.value[targetIndex].gambarName = processed.name
+      questions.value[targetIndex].gambarWidth = processed.width
+      questions.value[targetIndex].gambarHeight = processed.height
+    } catch (err) {
+      console.error('Gagal memproses gambar:', err)
+    } finally {
+      isProcessingImage.value = false
+    }
   }
 
-  const removeImageAt = (index: number): void => {
-    if (questions.value[index]) {
-      questions.value[index].gambar = null
-      questions.value[index].gambarName = ''
+  const removeImageAt = (indexOrId: number | string): void => {
+    let targetIndex = -1
+    if (typeof indexOrId === 'number' && indexOrId >= 0 && indexOrId < questions.value.length) {
+      targetIndex = indexOrId
+    } else {
+      targetIndex = questions.value.findIndex(q => q.id === indexOrId)
+    }
+
+    if (targetIndex !== -1 && questions.value[targetIndex]) {
+      questions.value[targetIndex].gambar = null
+      questions.value[targetIndex].gambarName = ''
+      questions.value[targetIndex].gambarWidth = 324
+      questions.value[targetIndex].gambarHeight = 200
     }
   }
 
@@ -259,8 +371,15 @@ export function useSoalManualData() {
     }
   }
 
-  const saveData = (showToast: (msg: string, type: 'success' | 'error' | 'info') => void): boolean => {
+  const saveData = async (showToast: (msg: string, type: 'success' | 'error' | 'info') => void): Promise<boolean> => {
+    if (isProcessingImage.value) {
+      showToast('Sedang memproses gambar, mohon tunggu sebentar...', 'info')
+      return false
+    }
+    if (isSaving.value) return false
     if (!isFormValid.value) return false
+
+    isSaving.value = true
 
     try {
       const history: any[] = JSON.parse(localStorage.getItem('quiz_history') || '[]')
@@ -269,12 +388,26 @@ export function useSoalManualData() {
       let noIsian = 1
       let noUraian = 1
 
-      const sortedForSave = questions.value.map(q => {
+      // Pastikan semua gambar dalam soal telah dikompresi agar tidak melebihi kuota D1 / localStorage
+      const sortedForSave = await Promise.all(questions.value.map(async (q) => {
         let no = 1
         if (q.tipe === 'pilgan') no = noPilgan++
         if (q.tipe === 'isian') no = noIsian++
         if (q.tipe === 'uraian') no = noUraian++
-        return { ...q, no }
+
+        let gambar = q.gambar
+        if (gambar && gambar.startsWith('data:image') && gambar.length > 150 * 1024) {
+          gambar = await compressDataUrlIfNeeded(gambar)
+        }
+
+        return { ...q, no, gambar }
+      }))
+
+      // Update gambar di state lokal agar tetap sinkron dan hemat memori
+      sortedForSave.forEach((sq, i) => {
+        if (questions.value[i] && sq.gambar) {
+          questions.value[i].gambar = sq.gambar
+        }
       })
 
       const pilganCount = questions.value.filter(q => q.tipe === 'pilgan').length
@@ -287,6 +420,9 @@ export function useSoalManualData() {
       const creatorName = existingEntry?.creator_name || existingEntry?.creatorName || (user.value?.role !== 'admin' ? (user.value?.display_name || user.value?.name || user.value?.username) : '') || ''
       const creatorUsername = existingEntry?.creator_username || existingEntry?.creatorUsername || (user.value?.role !== 'admin' ? user.value?.username : '') || ''
       const userId = existingEntry?.user_id || existingEntry?.userId || (user.value?.role !== 'admin' ? user.value?.id : undefined)
+
+      const hasAnyGambar = sortedForSave.some(q => !!q.gambar) || existingEntry?.include_gambar === 1 || existingEntry?.includeGambar === true
+      const hasAnyWacana = Boolean(existingEntry?.includeWacana ?? (existingEntry?.include_wacana === 1))
 
       const entry: any = {
         ...existingEntry,
@@ -313,10 +449,10 @@ export function useSoalManualData() {
         isianCount: isianCount,
         uraianCount: uraianCount,
         model: existingEntry?.model || sourceModel.value || 'manual',
-        includeWacana: Boolean(existingEntry?.includeWacana ?? (existingEntry?.include_wacana === 1)),
-        includeGambar: Boolean(existingEntry?.includeGambar ?? (existingEntry?.include_gambar === 1)),
-        include_wacana: (existingEntry?.include_wacana === 1 || existingEntry?.includeWacana === true) ? 1 : 0,
-        include_gambar: (existingEntry?.include_gambar === 1 || existingEntry?.includeGambar === true) ? 1 : 0,
+        includeWacana: hasAnyWacana,
+        includeGambar: hasAnyGambar,
+        include_wacana: hasAnyWacana ? 1 : 0,
+        include_gambar: hasAnyGambar ? 1 : 0,
         results: sortedForSave,
         count: questions.value.length,
         kisiKisi: existingEntry?.kisiKisi
@@ -341,20 +477,64 @@ export function useSoalManualData() {
       const updatedHistory = history.slice(0, 30)
       const isUpdate = !!currentHistoryId.value
 
-      localStorage.setItem('quiz_history', JSON.stringify(updatedHistory))
+      // 1. Simpan ke LocalStorage secara aman dengan penanganan quota exceeded
+      try {
+        localStorage.setItem('quiz_history', JSON.stringify(updatedHistory))
+      } catch (storageErr) {
+        console.warn('localStorage penuh saat menyimpan riwayat kuis, membersihkan data gambar lama...', storageErr)
+        // Bersihkan data base64 gambar dari riwayat selain kuis yang sedang aktif
+        const cleanedHistory = updatedHistory.map((item, idx) => {
+          if (item.id === entryId || idx === 0) return item
+          if (item.results && Array.isArray(item.results)) {
+            return {
+              ...item,
+              results: item.results.map((rq: any) => {
+                if (rq.gambar && rq.gambar.length > 500) {
+                  return { ...rq, gambar: null, gambarName: rq.gambarName || '' }
+                }
+                return rq
+              })
+            }
+          }
+          return item
+        })
+        try {
+          localStorage.setItem('quiz_history', JSON.stringify(cleanedHistory))
+        } catch {
+          // Jika masih penuh, kurangi jumlah riwayat menjadi 10
+          try {
+            localStorage.setItem('quiz_history', JSON.stringify(cleanedHistory.slice(0, 10)))
+          } catch {
+            console.warn('Ruang penyimpanan browser (localStorage) penuh, data utama tetap disimpan ke Cloudflare D1.')
+          }
+        }
+      }
       localStorage.removeItem('draft_inputmanual')
 
-      // Simpan ke Cloudflare D1
-      d1Client.saveQuiz(entry).catch((err) => {
-        console.warn('Gagal menyimpan otomatis ke Cloudflare D1:', err?.message || err)
-      })
+      // 2. Simpan ke Cloudflare D1 secara asynchronous
+      let d1Success = false
+      let d1Error: any = null
+      try {
+        await d1Client.saveQuiz(entry)
+        d1Success = true
+      } catch (err: any) {
+        d1Error = err
+        console.warn('Gagal menyimpan ke Cloudflare D1:', err?.message || err)
+      }
 
-      showToast(`Soal berhasil ${isUpdate ? 'diperbarui' : 'disimpan'} ke database Cloudflare D1!`, 'success')
-      return true
-    } catch (e) {
+      if (d1Success) {
+        showToast(`Soal berhasil ${isUpdate ? 'diperbarui' : 'disimpan'} ke database Cloudflare D1!`, 'success')
+        return true
+      } else {
+        showToast(`Soal tersimpan di browser lokal, namun sinkronisasi server gagal: ${d1Error?.message || 'Koneksi terputus'}`, 'info')
+        return true
+      }
+    } catch (e: any) {
       console.error('Failed to save manual questions:', e)
-      showToast('Gagal menyimpan soal.', 'error')
+      showToast(e?.message || 'Gagal menyimpan soal.', 'error')
       return false
+    } finally {
+      isSaving.value = false
     }
   }
 
@@ -379,6 +559,8 @@ export function useSoalManualData() {
     saveButtonText,
     displayExamName,
     isFormValid,
+    isSaving,
+    isProcessingImage,
     normalizeQuestions,
     loadHistoryToEditor,
     resetToNew,

@@ -57,6 +57,8 @@ const {
   saveButtonText,
   displayExamName,
   isFormValid,
+  isSaving,
+  isProcessingImage,
   loadHistoryToEditor,
   resetToNew,
   addQuestion: addQuestionItem,
@@ -200,8 +202,8 @@ const onDownloadDocx = (): void => {
   )
 }
 
-const onSaveData = (): void => {
-  executeSaveData(showToast)
+const onSaveData = async (): Promise<void> => {
+  await executeSaveData(showToast)
 }
 
 onMounted(async () => {
@@ -325,9 +327,11 @@ watch([selectedFont, fontSize, currentPage], () => {
               :variant="isFromSoalAi ? 'primary' : 'secondary'"
               size="sm"
               :icon="Save"
-              :label="saveButtonText"
+              :label="isSaving ? 'Menyimpan...' : saveButtonText"
+              :loading="isSaving"
+              :loading-text="'Menyimpan...'"
               :title="`${saveButtonText} progres butir soal`"
-              :disabled="!isFormValid || questions.length === 0"
+              :disabled="!isFormValid || questions.length === 0 || isSaving || isProcessingImage"
               class="btn-xs sm:btn-sm justify-center text-[11px] sm:text-xs last:odd:col-span-2 sm:last:odd:col-span-1"
               :class="{ 'bg-emerald-600! text-white! border-emerald-600! hover:bg-emerald-700!': isFromSoalAi }"
               @click="onSaveData"
@@ -478,6 +482,7 @@ watch([selectedFont, fontSize, currentPage], () => {
         v-if="!isLoadingQuiz"
         :is-from-soal-ai="isFromSoalAi"
         :is-form-valid="isFormValid"
+        :is-saving="isSaving"
         :save-button-text="saveButtonText"
         :selected-font="selectedFont"
         :is-header-hidden="isHeaderHidden"

@@ -1,5 +1,30 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
+
+const props = withDefaults(defineProps<{
+  duration?: number
+}>(), {
+  duration: undefined
+})
+
+const runtimeConfig = useRuntimeConfig()
+const appConfig = useAppConfig()
+
+// Ambil durasi splash screen dari props, runtimeConfig, appConfig, atau fallback default 2000ms
+const splashDuration = computed(() => {
+  if (props.duration !== undefined && props.duration > 0) {
+    return props.duration
+  }
+  const configDuration = Number(runtimeConfig.public?.pwaSplashDuration)
+  if (!isNaN(configDuration) && configDuration > 0) {
+    return configDuration
+  }
+  const appConfigDuration = Number((appConfig as any)?.pwa?.splashDuration)
+  if (!isNaN(appConfigDuration) && appConfigDuration > 0) {
+    return appConfigDuration
+  }
+  return 2000
+})
 
 const isVisible = ref<boolean>(false)
 const isFading = ref<boolean>(false)
@@ -25,15 +50,25 @@ onMounted(() => {
     isPwaMode.value = true
     isVisible.value = true
 
-    // Animasikan progress bar secara dinamis dan responsif
+    // Cek apakah ada parameter durasi khusus di URL (?duration=3000) untuk pengujian fleksibel
+    const customParamDuration = urlParams.get('duration') ? Number(urlParams.get('duration')) : null
+    const duration = Math.max(500, (customParamDuration && !isNaN(customParamDuration) && customParamDuration > 0)
+      ? customParamDuration
+      : splashDuration.value
+    )
+
+    // Animasikan progress bar secara dinamis dan responsif sesuai durasi splash screen
+    const stepInterval = 40 // ms
+    const totalSteps = Math.max(1, Math.floor((duration * 0.85) / stepInterval))
+    const increment = 90 / totalSteps
+
     const progressInterval = setInterval(() => {
       if (loadingProgress.value < 90) {
-        loadingProgress.value += Math.floor(Math.random() * 20) + 15
-        if (loadingProgress.value > 90) loadingProgress.value = 90
+        loadingProgress.value = Math.min(90, Math.round(loadingProgress.value + increment))
       }
-    }, 80)
+    }, stepInterval)
 
-    // Tutup splash screen setelah aplikasi siap (~800ms)
+    // Tutup splash screen setelah durasi tercapai
     setTimeout(() => {
       clearInterval(progressInterval)
       loadingProgress.value = 100
@@ -46,7 +81,7 @@ onMounted(() => {
           isVisible.value = false
         }, 500)
       }, 150)
-    }, 750)
+    }, duration)
   }
 })
 </script>
@@ -54,14 +89,14 @@ onMounted(() => {
 <template>
   <div
     v-if="isVisible"
-    class="fixed inset-0 z-[99999] flex flex-col items-center justify-between p-6 sm:p-8 bg-[#030712] text-white select-none overflow-hidden transition-all duration-500 ease-out"
+    class="fixed inset-0 z-99999 flex flex-col items-center justify-between p-6 sm:p-8 bg-[#030712] text-white select-none overflow-hidden transition-all duration-500 ease-out"
     :class="[
       isFading ? 'opacity-0 scale-105 pointer-events-none' : 'opacity-100 scale-100'
     ]"
   >
     <!-- Ambient Radial Glow Backdrop -->
-    <div class="absolute top-[-15%] left-1/2 -translate-x-1/2 w-[500px] h-[500px] bg-indigo-600/20 rounded-full blur-3xl pointer-events-none"></div>
-    <div class="absolute bottom-[-15%] left-1/2 -translate-x-1/2 w-[400px] h-[400px] bg-violet-600/15 rounded-full blur-3xl pointer-events-none"></div>
+    <div class="absolute top-[-15%] left-1/2 -translate-x-1/2 w-125 h-125 bg-indigo-600/20 rounded-full blur-3xl pointer-events-none"></div>
+    <div class="absolute bottom-[-15%] left-1/2 -translate-x-1/2 w-100 h-100 bg-violet-600/15 rounded-full blur-3xl pointer-events-none"></div>
 
     <!-- Top Spacer for balanced layout -->
     <div class="w-full h-8"></div>
@@ -70,7 +105,7 @@ onMounted(() => {
     <div class="flex flex-col items-center text-center max-w-sm px-4 z-10">
       <!-- Logo Container with Glowing Ring -->
       <div class="relative mb-6">
-        <div class="absolute -inset-2 bg-gradient-to-r from-indigo-500 to-violet-600 rounded-3xl blur-xl opacity-50 animate-pulse"></div>
+        <div class="absolute -inset-2 bg-linear-to-r from-indigo-500 to-violet-600 rounded-3xl blur-xl opacity-50 animate-pulse"></div>
         <div class="relative w-24 h-24 sm:w-28 sm:h-28 rounded-3xl p-3 bg-slate-900/90 border border-white/10 shadow-2xl backdrop-blur-md flex items-center justify-center">
           <img
             src="/pwa-192x192.png"
@@ -81,7 +116,7 @@ onMounted(() => {
       </div>
 
       <!-- App Name -->
-      <h1 class="text-2xl sm:text-3xl font-black tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-white via-indigo-100 to-indigo-300">
+      <h1 class="text-2xl sm:text-3xl font-black tracking-wider text-transparent bg-clip-text bg-linear-to-r from-white via-indigo-100 to-indigo-300">
         SopoqTes
       </h1>
 
@@ -94,7 +129,7 @@ onMounted(() => {
       <div class="w-48 sm:w-56 mt-8 space-y-2">
         <div class="h-1.5 w-full bg-slate-800/80 rounded-full overflow-hidden border border-white/5">
           <div
-            class="h-full bg-gradient-to-r from-indigo-500 via-indigo-400 to-violet-500 rounded-full transition-all duration-300 ease-out"
+            class="h-full bg-linear-to-r from-indigo-500 via-indigo-400 to-violet-500 rounded-full transition-all duration-300 ease-out"
             :style="{ width: `${loadingProgress}%` }"
           ></div>
         </div>

@@ -5,6 +5,7 @@ import { Plus, Download, Printer, Save, Type } from 'lucide-vue-next'
 const props = defineProps<{
   isFromSoalAi: boolean
   isFormValid: boolean
+  isSaving?: boolean
   saveButtonText: string
   selectedFont: 'regular' | 'arabic'
   isHeaderHidden: boolean
@@ -145,7 +146,7 @@ const handleFabDownload = (): void => {
               <button
                 type="button"
                 @click="handleFabSave"
-                :disabled="!isFormValid"
+                :disabled="!isFormValid || isSaving"
                 class="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white shadow-lg hover:shadow-emerald-500/30 flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95 cursor-pointer"
                 :title="`${saveButtonText} Progres`"
                 :aria-label="saveButtonText"

@@ -3,11 +3,11 @@ definePageMeta({
   name: 'Direktori'
 })
 
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { 
   FolderOpen, FileText, FileSpreadsheet, Sparkles, Trash2, Search, 
-  Filter, Plus, Clock, ChevronRight, MoreVertical, 
+  Filter, Plus, Clock, ChevronLeft, ChevronRight, MoreVertical, 
   PenLine, Download, FilePlus,
   ClipboardList, ChevronDown, ListChecks, User
 } from 'lucide-vue-next'
@@ -378,6 +378,54 @@ const filteredFiles = computed<DirectoryFile[]>(() => {
   return result
 })
 
+const itemsPerPage = ref<number>(20)
+const currentPage = ref<number>(1)
+const tableTopRef = ref<HTMLElement | null>(null)
+
+const totalPages = computed<number>(() => {
+  return Math.ceil(filteredFiles.value.length / itemsPerPage.value) || 1
+})
+
+const paginatedFiles = computed<DirectoryFile[]>(() => {
+  const start = (currentPage.value - 1) * itemsPerPage.value
+  return filteredFiles.value.slice(start, start + itemsPerPage.value)
+})
+
+const visiblePages = computed<(number | string)[]>(() => {
+  const total = totalPages.value
+  const current = currentPage.value
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, i) => i + 1)
+  }
+  if (current <= 4) {
+    return [1, 2, 3, 4, 5, '...', total]
+  }
+  if (current >= total - 3) {
+    return [1, '...', total - 4, total - 3, total - 2, total - 1, total]
+  }
+  return [1, '...', current - 1, current, current + 1, '...', total]
+})
+
+const goToPage = async (page: number): Promise<void> => {
+  if (page >= 1 && page <= totalPages.value) {
+    currentPage.value = page
+    await nextTick()
+    if (tableTopRef.value) {
+      tableTopRef.value.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }
+}
+
+watch([searchQuery, sortBy, selectedTeacherFilter], () => {
+  currentPage.value = 1
+})
+
+watch(totalPages, (newTotal) => {
+  if (currentPage.value > newTotal) {
+    currentPage.value = Math.max(1, newTotal)
+  }
+})
+
 const formatDate = (dateStr?: string): string => {
   const d = parseToLocalDate(dateStr)
   if (!d) return '-'
@@ -670,7 +718,7 @@ const navigateToBuatSoal = (): void => {
     </div>
 
     <!-- File List -->
-    <div v-else-if="filteredFiles.length > 0" class="space-y-4">
+    <div v-else-if="filteredFiles.length > 0" ref="tableTopRef" class="space-y-4 scroll-mt-6">
       <!-- Desktop Table View (Wide Screen) -->
       <div class="hidden md:block bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-3xl overflow-hidden shadow-xs">
         <div class="overflow-x-auto">
@@ -688,12 +736,12 @@ const navigateToBuatSoal = (): void => {
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 dark:divide-white/5">
-              <tr v-for="(file, idx) in filteredFiles" :key="file.type + '-' + file.id"
+              <tr v-for="(file, idx) in paginatedFiles" :key="file.type + '-' + file.id"
                 @click="openFile(file)"
                 class="hover:bg-slate-50/80 dark:hover:bg-white/5 transition-colors cursor-pointer group">
                 <!-- No -->
                 <td class="py-3.5 px-4 text-center font-bold text-slate-400 dark:text-gray-500 text-xs">
-                  {{ idx + 1 }}
+                  {{ (currentPage - 1) * itemsPerPage + idx + 1 }}
                 </td>
 
                 <!-- Mapel -->
@@ -765,7 +813,7 @@ const navigateToBuatSoal = (): void => {
       <!-- Mobile Card View (Minimalist & Space-saving) -->
       <div class="md:hidden space-y-2.5">
         <div
-          v-for="(file, idx) in filteredFiles"
+          v-for="(file, idx) in paginatedFiles"
           :key="file.type + '-' + file.id"
           @click="openFile(file)"
           class="p-3.5 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900/60 hover:border-indigo-500/30 transition-all cursor-pointer shadow-xs active:scale-[0.99] space-y-2.5"
@@ -812,6 +860,64 @@ const navigateToBuatSoal = (): void => {
               TA {{ file.academicYear }}
             </span>
           </div>
+        </div>
+      </div>
+
+      <!-- Pagination Controls (Max 20 list per page) -->
+      <div
+        v-if="filteredFiles.length > 0"
+        class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-2xl px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-xs"
+      >
+        <!-- Info Dokumen -->
+        <div class="text-xs text-slate-500 dark:text-gray-400 font-medium text-center sm:text-left">
+          Menampilkan <span class="font-bold text-slate-700 dark:text-gray-200">{{ (currentPage - 1) * itemsPerPage + 1 }}</span>
+          sampai <span class="font-bold text-slate-700 dark:text-gray-200">{{ Math.min(currentPage * itemsPerPage, filteredFiles.length) }}</span>
+          dari <span class="font-bold text-slate-700 dark:text-gray-200">{{ filteredFiles.length }}</span> dokumen
+        </div>
+
+        <!-- Navigation Buttons -->
+        <div v-if="totalPages > 1" class="flex items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            @click="goToPage(currentPage - 1)"
+            :disabled="currentPage === 1"
+            class="p-2 rounded-xl border border-slate-200 dark:border-white/10 text-slate-600 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer flex items-center justify-center active:scale-95 shadow-2xs"
+            title="Halaman sebelumnya"
+          >
+            <ChevronLeft :size="16" />
+          </button>
+
+          <div class="flex items-center gap-1">
+            <template v-for="(p, pIdx) in visiblePages" :key="pIdx">
+              <span
+                v-if="p === '...'"
+                class="w-8 h-8 flex items-center justify-center text-xs font-bold text-slate-400 dark:text-gray-500 select-none"
+              >
+                ...
+              </span>
+              <button
+                v-else
+                type="button"
+                @click="goToPage(Number(p))"
+                :class="currentPage === p
+                  ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm shadow-indigo-500/20'
+                  : 'text-slate-600 dark:text-gray-300 border-slate-200 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-slate-800'"
+                class="w-8 h-8 rounded-xl flex items-center justify-center text-xs font-bold border transition-all cursor-pointer active:scale-95"
+              >
+                {{ p }}
+              </button>
+            </template>
+          </div>
+
+          <button
+            type="button"
+            @click="goToPage(currentPage + 1)"
+            :disabled="currentPage === totalPages"
+            class="p-2 rounded-xl border border-slate-200 dark:border-white/10 text-slate-600 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer flex items-center justify-center active:scale-95 shadow-2xs"
+            title="Halaman berikutnya"
+          >
+            <ChevronRight :size="16" />
+          </button>
         </div>
       </div>
     </div>

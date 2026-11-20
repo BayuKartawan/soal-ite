@@ -72,12 +72,19 @@ export default defineNuxtConfig({
     },
   },
 
+  appConfig: {
+    pwa: {
+      splashDuration: 2000, // Durasi splash screen PWA dalam milidetik (default: 2000ms / 2 detik)
+    },
+  },
+
   runtimeConfig: {
     workerUrl: process.env.WORKER_URL || process.env.VITE_WORKER_URL || 'http://127.0.0.1:8787',
     workerApiKey: process.env.WORKER_API_KEY || process.env.VITE_WORKER_API_KEY || '',
     public: {
       workerUrl: process.env.VITE_WORKER_URL || '',
       workerApiKey: process.env.VITE_WORKER_API_KEY || '',
+      pwaSplashDuration: Number(process.env.NUXT_PUBLIC_PWA_SPLASH_DURATION || 2000), // Durasi splash screen PWA dalam milidetik
     },
   },
 

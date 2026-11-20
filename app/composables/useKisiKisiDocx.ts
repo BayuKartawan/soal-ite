@@ -1,3 +1,4 @@
+import { ref } from 'vue'
 import PizZip from 'pizzip'
 import Docxtemplater from 'docxtemplater'
 import { saveAs } from 'file-saver'
@@ -14,14 +15,16 @@ export function useKisiKisiDocx() {
   const { notify } = useNotification()
   const { getTemplateArrayBuffer } = useDocxTemplates()
   const { user } = useAuth()
+  const isDownloading = ref<boolean>(false)
 
   const downloadDocx = async (
     selectedQuiz: QuizHistoryItem | null,
     results: KisiResultItem[] | null,
     displayExamName: string
   ): Promise<void> => {
-    if (!results || !selectedQuiz) return
+    if (!results || !selectedQuiz || isDownloading.value) return
 
+    isDownloading.value = true
     try {
       const subject = selectedQuiz.subject
       const grade = selectedQuiz.grade
@@ -121,10 +124,13 @@ export function useKisiKisiDocx() {
     } catch (error: any) {
       console.error(error)
       notify('Gagal mendownload DOCX: ' + (error?.message || 'Error tidak diketahui'), 'error')
+    } finally {
+      isDownloading.value = false
     }
   }
 
   return {
+    isDownloading,
     downloadDocx
   }
 }

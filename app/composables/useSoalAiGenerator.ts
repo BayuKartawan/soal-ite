@@ -325,7 +325,31 @@ export function useSoalAiGenerator(
       }
 
       const updatedHistory = history.slice(0, 30)
-      localStorage.setItem('quiz_history', JSON.stringify(updatedHistory))
+      try {
+        localStorage.setItem('quiz_history', JSON.stringify(updatedHistory))
+      } catch (storageErr) {
+        console.warn('localStorage penuh saat menyimpan riwayat kuis, membersihkan data gambar lama...', storageErr)
+        try {
+          const cleanedHistory = updatedHistory.map((item, idx) => {
+            if (item.id === idToUse || idx === 0) return item
+            if (item.results && Array.isArray(item.results)) {
+              return {
+                ...item,
+                results: item.results.map((rq: any) => {
+                  if (rq.gambar && rq.gambar.length > 500) {
+                    return { ...rq, gambar: null, gambarName: rq.gambarName || '' }
+                  }
+                  return rq
+                })
+              }
+            }
+            return item
+          })
+          localStorage.setItem('quiz_history', JSON.stringify(cleanedHistory))
+        } catch {
+          // Abaikan jika masih penuh agar tidak menghambat D1
+        }
+      }
       currentHistoryId.value = idToUse
 
       // Simpan ke Cloudflare D1

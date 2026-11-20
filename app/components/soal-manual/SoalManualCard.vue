@@ -12,8 +12,8 @@ const props = defineProps<{
 
 defineEmits<{
   (e: 'remove', index: number): void
-  (e: 'upload-image', event: Event, index: number): void
-  (e: 'remove-image', index: number): void
+  (e: 'upload-image', event: Event, index: number | string): void
+  (e: 'remove-image', index: number | string): void
   (e: 'paste-pilgan', event: ClipboardEvent, index: number): void
 }>()
 
@@ -91,7 +91,7 @@ const hasImageTag = (text?: string): boolean => {
         />
         <button
           type="button"
-          @click="$emit('remove-image', question.originalIndex ?? 0)"
+          @click="$emit('remove-image', question.originalIndex !== undefined ? question.originalIndex : (question.id ?? 0))"
           class="absolute -top-2 -right-2 p-1 bg-red-500 text-white rounded-full shadow-sm hover:bg-red-600 transition-colors"
         >
           <X :size="14" />
@@ -108,7 +108,7 @@ const hasImageTag = (text?: string): boolean => {
           type="file"
           accept="image/*"
           class="hidden"
-          @change="$emit('upload-image', $event, question.originalIndex ?? 0)"
+          @change="$emit('upload-image', $event, question.originalIndex !== undefined ? question.originalIndex : (question.id ?? 0))"
         />
       </label>
     </div>

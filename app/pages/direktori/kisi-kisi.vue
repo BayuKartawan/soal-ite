@@ -51,10 +51,10 @@ const {
   generateKisiKisi
 } = useKisiKisi()
 
-const { downloadDocx } = useKisiKisiDocx()
+const { isDownloading: isDownloadingDocx, downloadDocx } = useKisiKisiDocx()
 
-const handleDownloadDocx = (): void => {
-  downloadDocx(selectedQuiz.value, results.value, displayExamName.value)
+const handleDownloadDocx = async (): Promise<void> => {
+  await downloadDocx(selectedQuiz.value, results.value, displayExamName.value)
 }
 
 // Fase Kurikulum Merdeka (Fase A: Kelas 1-2, Fase B: Kelas 3-4, Fase C: Kelas 5-6)
@@ -134,9 +134,12 @@ const levelStats = computed(() => {
             variant="primary"
             size="sm"
             :icon="Download"
-            label="Unduh"
+            :label="isDownloadingDocx ? 'Menyiapkan...' : 'Unduh'"
+            :loading="isDownloadingDocx"
+            :loading-text="'Menyiapkan...'"
             title="Unduh kisi-kisi ke format Word (.docx)"
             class="justify-center text-xs sm:text-sm font-semibold"
+            :disabled="isDownloadingDocx || loading || loadingQuizDetails"
             @click="handleDownloadDocx"
           />
         </div>

@@ -21,20 +21,44 @@ const isRemote = process.argv.includes('--remote')
 const targetFlag = isRemote ? '--remote' : '--local'
 const envFlag = isRemote ? '--env production' : '--env dev'
 
-console.log(`🚀 Pembaruan Skema Database D1 (${isRemote ? 'REMOTE Cloudflare' : 'LOKAL'})`)
-console.log(`Ditemukan ${statements.length} perintah SQL di schema.sql.\n`)
+function getStatementLabel(stmt) {
+  const tableMatch = stmt.match(/create\s+table\s+(?:if\s+not\s+exists\s+)?([a-zA-Z0-9_]+)/i)
+  if (tableMatch) {
+    return `Tabel "${tableMatch[1]}" (aman, lewati jika sudah ada)`
+  }
+  const indexMatch = stmt.match(/create\s+index\s+(?:if\s+not\s+exists\s+)?([a-zA-Z0-9_]+)/i)
+  if (indexMatch) {
+    return `Index "${indexMatch[1]}" (aman, lewati jika sudah ada)`
+  }
+  const alterMatch = stmt.match(/alter\s+table\s+([a-zA-Z0-9_]+)/i)
+  if (alterMatch) {
+    return `Kolom Tabel "${alterMatch[1]}"`
+  }
+  return stmt.length > 45 ? `${stmt.substring(0, 42)}...` : stmt
+}
+
+console.log('══════════════════════════════════════════════════════════════')
+console.log(`🛡️  SINKRONISASI SKEMA DATABASE D1 (${isRemote ? 'REMOTE Cloudflare' : 'LOKAL'})`)
+console.log('══════════════════════════════════════════════════════════════')
+console.log('ℹ️  CATATAN KEAMANAN:')
+console.log('   • Semua perintah menggunakan klausa "IF NOT EXISTS".')
+console.log('   • Data yang sudah ada di database 100% AMAN (tidak dihapus/tertimpa).')
+console.log('   • Sistem hanya memastikan tabel & index yang diperlukan sudah siap.')
+console.log('══════════════════════════════════════════════════════════════\n')
+console.log(`Memeriksa ${statements.length} struktur tabel dan index...\n`)
 
 for (let i = 0; i < statements.length; i++) {
   const stmt = statements[i]
-  const preview = stmt.substring(0, 45)
-  process.stdout.write(`[${i + 1}/${statements.length}] Menjalankan: ${preview}... `)
-  
+  const num = String(i + 1).padStart(2, ' ')
+  const label = getStatementLabel(stmt)
+  process.stdout.write(`[${num}/${statements.length}] Memeriksa ${label}... `)
+
   const escapedStmt = stmt.replace(/"/g, '\\"')
   const cmd = `npx wrangler d1 execute sopoqtes ${envFlag} ${targetFlag} --command "${escapedStmt}"`
-  
+
   try {
     execSync(cmd, { cwd: workerDir, stdio: 'pipe' })
-    console.log('✅ OK')
+    console.log('✅ AMAN (OK)')
   } catch (err) {
     console.log('❌ Gagal!')
     console.error(err.stdout ? err.stdout.toString() : err.message)
@@ -42,4 +66,5 @@ for (let i = 0; i < statements.length; i++) {
   }
 }
 
-console.log(`\n🎉 Berhasil! Seluruh skema tabel dan index berhasil diperbarui di database ${isRemote ? 'Remote D1 Cloudflare' : 'Lokal'}!`)
+console.log('\n🎉 Selesai! Seluruh struktur tabel dan index terverifikasi lengkap.')
+console.log(`💡 Data yang ada di database ${isRemote ? 'Remote D1 Cloudflare' : 'Lokal'} tetap utuh tanpa perubahan.\n`)

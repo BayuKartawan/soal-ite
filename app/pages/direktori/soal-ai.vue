@@ -95,6 +95,7 @@ const {
 const {
   showDownloadModal,
   downloadConfig,
+  isDownloading: isDownloadingDocx,
   downloadAsDocx
 } = useSoalAiDocx()
 
@@ -252,12 +253,12 @@ const handleGenerate = (): void => {
   })
 }
 
-const handleDownload = (): void => {
+const handleDownload = async (): Promise<void> => {
   syncDownloadConfigToConfig()
   if (results.value && currentHistoryId.value) {
     saveToHistory(results.value, currentHistoryId.value)
   }
-  downloadAsDocx(results, config, displayExamName, totalQuestions)
+  await downloadAsDocx(results, config, displayExamName, totalQuestions)
 }
 
 const handleEditInSoalManual = (): void => {
@@ -377,7 +378,11 @@ const getFirstSectionHeader = (): string | null => {
               @click="goToKisiKisi" />
 
             <!-- Tombol Unduh DOCX -->
-            <AppButton v-if="results && results.length > 0" variant="primary" size="sm" :icon="Download" label="Unduh"
+            <AppButton v-if="results && results.length > 0" variant="primary" size="sm" :icon="Download"
+              :label="isDownloadingDocx ? 'Mengunduh...' : 'Unduh'"
+              :loading="isDownloadingDocx"
+              :loading-text="'Mengunduh...'"
+              :disabled="isDownloadingDocx"
               title="Unduh soal ke format dokumen Microsoft Word (.docx)"
               class="btn-xs sm:btn-sm justify-center text-[11px] sm:text-xs last:odd:col-span-2 sm:last:odd:col-span-1"
               @click="showDownloadModal = true" />
@@ -534,7 +539,7 @@ const getFirstSectionHeader = (): string | null => {
     <ApiKeyModal :show="showApiKeyModal" @close="handleCloseApiKeyModal" />
     <PercentageModal :show="showPercentageModal" :activeGrades="activeGrades" v-model="config.gradePercentages"
       @update:show="val => showPercentageModal = val" />
-    <SoalAiDownloadModal :show="showDownloadModal" :download-config="downloadConfig" @close="showDownloadModal = false"
+    <SoalAiDownloadModal :show="showDownloadModal" :download-config="downloadConfig" :is-downloading="isDownloadingDocx" @close="showDownloadModal = false"
       @download="handleDownload" />
     <SoalAiProgressModal
       :is-open="showProgressModal"

@@ -6,9 +6,12 @@ import type { DownloadConfig } from '../../types/soalAi'
 interface Props {
   show: boolean
   downloadConfig: DownloadConfig
+  isDownloading?: boolean
 }
 
-defineProps<Props>()
+withDefaults(defineProps<Props>(), {
+  isDownloading: false
+})
 
 const emit = defineEmits<{
   (e: 'close'): void
@@ -29,7 +32,7 @@ const formatExamTime = (start?: string, end?: string): string => {
 
 <template>
   <div v-if="show" class="fixed inset-0 z-100 flex items-center justify-center p-3 sm:p-4">
-    <div class="absolute inset-0 bg-slate-900/60 animate-in fade-in duration-300" @click="emit('close')">
+    <div class="absolute inset-0 bg-slate-900/60 animate-in fade-in duration-300" @click="!isDownloading && emit('close')">
     </div>
     <div
       class="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl sm:rounded-[2.5rem] shadow-2xl border border-slate-200 dark:border-white/10 overflow-hidden animate-in zoom-in-95 duration-300">
@@ -39,8 +42,8 @@ const formatExamTime = (start?: string, end?: string): string => {
             <h3 class="text-base sm:text-xl font-bold text-slate-900 dark:text-white">Konfigurasi Ujian</h3>
             <p class="text-[11px] sm:text-xs text-slate-500 dark:text-gray-400">Lengkapi data untuk header soal di Word</p>
           </div>
-          <button @click="emit('close')"
-            class="p-1.5 sm:p-2 hover:bg-slate-100 dark:hover:bg-white/5 rounded-full transition-colors">
+          <button :disabled="isDownloading" @click="!isDownloading && emit('close')"
+            class="p-1.5 sm:p-2 hover:bg-slate-100 dark:hover:bg-white/5 rounded-full transition-colors disabled:opacity-40 cursor-pointer">
             <X :size="18" class="text-slate-400" />
           </button>
         </div>
@@ -75,15 +78,19 @@ const formatExamTime = (start?: string, end?: string): string => {
         </div>
 
         <div class="pt-2 sm:pt-4 flex flex-col gap-2 sm:gap-3">
-          <AppButton variant="primary" :icon="Download" label="Unduh Sekarang"
+          <AppButton variant="primary" :icon="Download"
+            :label="isDownloading ? 'Menyiapkan Dokumen...' : 'Unduh Sekarang'"
+            :loading="isDownloading"
+            :loading-text="'Menyiapkan Dokumen...'"
             title="Proses dan unduh naskah soal berformat DOCX" block
             class="py-2.5 sm:py-4 text-xs sm:text-base font-semibold"
-            :disabled="!downloadConfig.examDate || !downloadConfig.examStartTime || !downloadConfig.examEndTime"
+            :disabled="isDownloading || !downloadConfig.examDate || !downloadConfig.examStartTime || !downloadConfig.examEndTime"
             @click="emit('download')" />
           <AppButton variant="ghost" size="sm" label="Batal"
             title="Batalkan proses unduh dan kembali ke tampilan soal" block
             class="btn-xs sm:btn-sm py-2 text-slate-400 hover:text-slate-600 dark:hover:text-gray-200 uppercase tracking-widest text-[10px] sm:text-xs"
-            @click="emit('close')" />
+            :disabled="isDownloading"
+            @click="!isDownloading && emit('close')" />
         </div>
       </div>
     </div>
